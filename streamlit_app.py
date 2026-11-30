@@ -243,17 +243,12 @@ def _img_stretch(img_data, caption=None):
         st.image(img_data, caption=caption, use_container_width=True)
     except TypeError:
         st.image(img_data, caption=caption, width="stretch")
-
-
 # ═══════════════════════════════════════════════════════════════════════
 # 🔐 الأمان
 # ═══════════════════════════════════════════════════════════════════════
 
-
 def _sha256(s: str) -> str:
     return hashlib.sha256(str(s).encode("utf-8")).hexdigest()
-
-
 def audit_log(event: str, details: str = ""):
     try:
         with open("tawor_audit.log", "a", encoding="utf-8") as f:
@@ -321,8 +316,6 @@ def generate_csrf_token() -> str:
     if "csrf_token" not in st.session_state:
         st.session_state["csrf_token"] = base64.b64encode(os.urandom(32)).decode("utf-8")
     return st.session_state["csrf_token"]
-
-
 def _sanitize_message(msg: Optional[str], max_len: int = 500) -> str:
     if not msg:
         return ""
@@ -342,12 +335,9 @@ def _safe_username() -> str:
         }.get(role, "زائر")
         st.session_state["chat_username"] = f"{prefix}_{random.randint(1000, 9999)}"
     return st.session_state["chat_username"]
-
-
 # ═══════════════════════════════════════════════════════════════════════
 # 📚 المراجع العلمية
-# ═══════════════════════════════════════════════════════════════════════
-
+# ══════════════════════════════════════════════════════════════════════
 STANDARD_REFERENCES = {
     "أبقار_حليب_عالي": {
         "primary": "NRC (2001) — Nutrient Requirements of Dairy Cattle, 7th Ed.",
@@ -719,12 +709,8 @@ def _fallback_animal_limits(animal_type: str) -> Dict[str, Tuple[float, float]]:
 
 def _fallback_oil_ingredients() -> Set[str]:
     return {"زيت صويا", "زيت ذرة", "زيت نباتي", "دهن حيواني"}
-
-
 def _fallback_oil_standard(key: str) -> Dict[str, float]:
     return {"min": 0.0, "max": 5.0}
-
-
 def _get_requirement_for_nlp(animal_type: str, production_type: str) -> Dict[str, float]:
     try:
         req = None
@@ -759,8 +745,6 @@ def _get_requirement_for_nlp(animal_type: str, production_type: str) -> Dict[str
         }
     except Exception:
         return {"ME": 3000.0, "CP": 18.0, "DP": 14.0}
-
-
 def _diagnose_nlp_failure(
     me_vals: np.ndarray,
     cp_vals: np.ndarray,
@@ -788,13 +772,9 @@ def _diagnose_nlp_failure(
             "🔧 ارفع سقف المكوّنات الأساسية (max_per_ing)",
         ],
     }
-
-
 # ═══════════════════════════════════════════════════════════════════════
 # NLP محسّن (مع إصلاح تجميع التحذيرات والحدود)
 # ═══════════════════════════════════════════════════════════════════════
-
-
 def nlp_optimize_feed(
     ingredient_names: List[str],
     ingredient_data: Dict[str, Dict[str, float]],
@@ -1303,8 +1283,6 @@ ANIMAL_PHOTOS = {
         "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Coturnix_coturnix_%28aka%29.jpg/1024px-Coturnix_coturnix_%28aka%29.jpg",
     ],
 }
-
-
 @st.cache_data(ttl=86400, show_spinner=False)
 def _load_real_animal_photo(animal_type: str) -> Optional[bytes]:
     """تحميل صورة فوتوغرافية حقيقية للحيوان (محلياً أولاً ثم من الإنترنت)."""
@@ -1550,8 +1528,6 @@ def draw_tape_guide(animal_type: str) -> Optional[io.BytesIO]:
         return buf
     except Exception:
         return None
-
-
 def weight_tape_widget(
     animal_type: str, key_prefix: str, default_weight: Optional[float] = None
 ) -> float:
@@ -1799,8 +1775,6 @@ def get_styled_owner_photo_bytes(target_path: str = OWNER_PHOTO_FILE) -> Optiona
                 return f.read()
         except Exception:
             return None
-
-
 def generate_official_pdf_stamp_png(
     title: str = "ختم معتمد — دراسة جدوى",
     subtitle: str = "عبدالقادر إسماعيل تاور",
@@ -2291,8 +2265,6 @@ def get_oil_ingredients():
 
 def get_total_ingredient_count():
     return len(_get_ingredient_lookup())
-
-
 MAX_OIL_PERCENTAGE = {
     "دواجن_بادي": {"max": 8.0, "optimal": 5.0, "source": "Ross 308"},
     "دواجن_نامي": {"max": 7.0, "optimal": 4.5, "source": "Ross 308"},
@@ -2527,7 +2499,6 @@ def get_horse_requirements(t, weight_kg=450.0):
         return AnimalRequirement(12.5, 16, 68, 32, 20, 5.5, 8, .8, .45, "فرسات مرضعات", "")
     return AnimalRequirement(7.2, 9.5, 53, 46, 29, 3.5, 8, .45, .28, "خيول صيانة", "")
 
-
 def get_poultry_requirements(strain, age_weeks=1):
     if strain == "لاحم":
         if age_weeks <= 1:
@@ -2553,7 +2524,6 @@ def get_quail_requirements(strain, age_weeks=1):
         return AnimalRequirement(18.5, 22, 72, 9, 4.5, 5, 6, .9, .5, "سمان نامي", "")
     return AnimalRequirement(17, 20, 70, 10, 5, 4.5, 6, .85, .45, "سمان ناهي", "")
 
-
 def get_fish_requirements(species, stage):
     if "بادئ" in stage or "زريعة" in stage:
         return AnimalRequirement(32, 40, 72, 8, 4, 10, 11, 1.5, .9, f"{species} بادئ", "")
@@ -2578,8 +2548,6 @@ def requirement_to_standard(req):
 # ═══════════════════════════════════════════════════════════════════════
 # الحسابات
 # ═══════════════════════════════════════════════════════════════════════
-
-
 def compute_formula_nutrients(formula):
     totals = {k: 0.0 for k in ["CP", "DP", "SE", "NDF", "ADF", "EE", "ASH", "Ca", "P", "Lys", "Met"]}
     if not isinstance(formula, dict):
@@ -3070,8 +3038,6 @@ def match_ingredient_name(text):
         if k in tl:
             return v
     return None
-
-
 def analyze_existing_formula(formula, animal_type, production_type):
     if not formula or sum(float(v) for v in formula.values()) <= 0:
         return {"success": False, "message": "التركيبة فارغة"}
@@ -3345,7 +3311,6 @@ def formulate_milk_replacer(animal, volume=100.0, selected=None):
         "warning": warning,
         "targets": {k: std.get(k, 0) for k in ["CP", "Fat", "Lactose", "Ca", "P", "Lys", "Met"]},
     }
-
 
 # ═══ OCR ═══
 def _preprocess_image_variants(img):
@@ -3819,13 +3784,9 @@ def _append_pdf_stamp_and_photo_block(story, font_name: str, supervisor: str, su
         story.append(sig_tbl)
     except Exception:
         pass
-
-
 # ═══════════════════════════════════════════════════════════════════════
 # PDF Generator
 # ═══════════════════════════════════════════════════════════════════════
-
-
 class PDFGenerator:
     def __init__(self):
         self.font_name = _get_font_name()
@@ -4960,11 +4921,7 @@ def _read_pdf_bytes(request_id: str) -> Optional[bytes]:
     except Exception:
         pass
     return None
-
-
-# ═══ أزرار التواصل والاستشارة ═══
-
-
+# ═══ أزرار التواصل والاستشارة ══
 def render_consultation_buttons(key_suffix: str = ""):
     supervisor = _safe_sanitize(_get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور"), 80)
     supervisor_title = _safe_sanitize(
@@ -5250,13 +5207,9 @@ def render_pdf_requests_admin():
                 st.markdown(f"❌ **{req['doc_title']}** — {req['user_name']} ({req['created_at']})")
                 if req.get("rejection_reason"):
                     st.caption(f"السبب: {req['rejection_reason']}")
-
-
 # ═══════════════════════════════════════════════════════════════════════
 # ✅ v11.11.0 — الفيديو التعريفي
 # ═══════════════════════════════════════════════════════════════════════
-
-
 def get_intro_video_path() -> Optional[str]:
     for p in ["intro_video.mp4", "intro.mp4", "تعريفي.mp4", "tutorial.mp4", "video/intro.mp4"]:
         if os.path.exists(p):
@@ -9286,8 +9239,6 @@ if "🎬 الاستديو" in tab_map:
                             st.rerun()
         except Exception as e:
             st.error(f"⚠️ {e}")
-
-
 # ═══ 📚 المراجع ═══
 if "📚 المراجع" in tab_map:
     with tab_map["📚 المراجع"]:
@@ -9398,8 +9349,6 @@ if "📖 الدليل" in tab_map:
             )
         except Exception as e:
             st.error(f"⚠️ {e}")
-
-
 # ═══════════════════════════════════════════════════════════════════════
 # التذييل
 # ═══════════════════════════════════════════════════════════════════════
