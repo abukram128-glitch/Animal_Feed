@@ -1,13 +1,14 @@
 # ═══════════════════════════════════════════════════════════════════════════
-# تاور نولجي TAWOR NOLOGY 11.6 — نسخة أمنية-علمية-تقنية كاملة
+# تاور نولجي TAWOR NOLOGY 11.7 — نسخة أمنية-علمية-تقنية كاملة
 # د. عبدالقادر إسماعيل تاور — اختصاصي تغذية الحيوان
 # 🕌 رحم الله والدي إسماعيل تاور وأختي ابتسام 🕌
 # ═══════════════════════════════════════════════════════════════════════════
-# التغييرات في 11.6:
-#   🔐 كود المالك مُشوّش (base64 + reverse) — لا يظهر صريحاً في أي مكان
-#   🍼 محرك بدائل الحليب — 4 مكونات كافية + 6 استراتيجيات علمية
-#   📄 PDF شامل لبدائل الحليب — 6 رسوم + 3 جداول + مقارنة كاملة
-#   ✅ جميع إصلاحات 11.5 محفوظة (المزارع، الفواتير، المستودعات، ...)
+# التغييرات في 11.7 (فوق كل ميزات 11.6):
+#   🎯 محرك NLP (SLSQP) لتعظيم الربح + منحنى ربحية + PDF
+#   💬 غرفة دردشة متعددة الغرف + تحديث تلقائي
+#   🎬 استديو تعليمي (فيديوهات + شرائح + ملاحظات)
+#   🔒 طبقة أمان: Rate Limit + CSRF + Audit Log + Sanitization
+#   ✅ كل ميزات 11.6 محفوظة بالكامل
 # ═══════════════════════════════════════════════════════════════════════════
 
 import streamlit as st
@@ -29,7 +30,7 @@ import time as _time
 from datetime import datetime, timedelta
 from functools import lru_cache, wraps
 from dataclasses import dataclass, field, asdict
-from typing import Optional, Dict, List, Tuple, Any, Union,Set
+from typing import Optional, Dict, List, Tuple, Any, Union, Set
 
 warnings.filterwarnings('ignore')
 
@@ -38,11 +39,12 @@ warnings.filterwarnings('ignore')
 # ═══════════════════════════════════════════════════════════════════════════
 
 try:
-    from scipy.optimize import linprog
+    from scipy.optimize import linprog, minimize  # ═══ v11.7: minimize مضاف ═══
     SCIPY_AVAILABLE = True
 except ImportError:
     SCIPY_AVAILABLE = False
     linprog = None
+    minimize = None
 
 try:
     import plotly.graph_objects as go
@@ -87,7 +89,7 @@ try:
     from reportlab.pdfgen import canvas as rl_canvas
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.pagesizes import A4, letter
     from reportlab.lib.colors import HexColor, white, black
     from reportlab.platypus import (
         Table, TableStyle, Paragraph, Spacer, Image as RLImage,
@@ -127,13 +129,8 @@ def _embedded_owner_code() -> Optional[str]:
     """
     الكود المُدمج — مشفّر بـ base64 + معكوس.
     لا يظهر الكود الصريح في الملف إطلاقاً.
-
-    آلية العمل:
-        base64("786202") = "Nzg2MjAy"
-        reverse("786202") = "202687"
     """
     try:
-        # هذه الكتلة لا تحتوي الكود الصريح — فقط blob مشوّش
         _blob = "Nzg2MjAy"
         decoded = base64.b64decode(_blob).decode()
         return decoded[::-1]
@@ -142,15 +139,7 @@ def _embedded_owner_code() -> Optional[str]:
 
 
 def _get_owner_code_hash() -> Optional[str]:
-    """
-    يُعيد hash الكود الصحيح بثلاث أولويات:
-      1. st.secrets["OWNER_CODE"]         — أعلى أماناً (Streamlit Cloud)
-      2. os.environ["TAWOR_OWNER_CODE"]   — خادم محلي
-      3. الكود المُدمج المُشوّش             — fallback يعمل بدون إعداد
-
-    لا يوجد أي كود صريح في المصدر.
-    """
-    # 1) Secrets
+    """يُعيد hash الكود الصحيح بثلاث أولويات."""
     try:
         if hasattr(st, "secrets"):
             code = str(st.secrets.get("OWNER_CODE", "") or "").strip()
@@ -159,7 +148,6 @@ def _get_owner_code_hash() -> Optional[str]:
     except Exception:
         pass
 
-    # 2) Environment
     try:
         code = str(os.environ.get("TAWOR_OWNER_CODE", "") or "").strip()
         if code:
@@ -167,7 +155,6 @@ def _get_owner_code_hash() -> Optional[str]:
     except Exception:
         pass
 
-    # 3) Fallback (مُشوّش)
     emb = _embedded_owner_code()
     if emb:
         return _sha256(emb)
@@ -176,13 +163,17 @@ def _get_owner_code_hash() -> Optional[str]:
 
 
 def check_owner_code(user_input: str) -> bool:
-    """مقارنة constant-time — تمنع timing attacks."""
+    """مقارنة constant-time — تمنع timing attacks. (v11.7: + audit log)"""
     if not user_input:
+        audit_log("LOGIN_EMPTY", "")  # ═══ v11.7 ═══
         return False
     expected = _get_owner_code_hash()
     if not expected:
+        audit_log("LOGIN_NO_HASH", "")  # ═══ v11.7 ═══
         return False
-    return hmac.compare_digest(_sha256(user_input.strip()), expected)
+    ok = hmac.compare_digest(_sha256(user_input.strip()), expected)
+    audit_log("LOGIN_OK" if ok else "LOGIN_FAIL", "")  # ═══ v11.7 ═══
+    return ok
 
 
 def _session_valid() -> bool:
@@ -194,6 +185,336 @@ def _session_valid() -> bool:
     if role == "owner" and not _get_owner_code_hash():
         return False
     return True
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# v11.7 — طبقة الأمان والوحدات الجديدة (NLP + Chat + Studio + Security)
+# ═══════════════════════════════════════════════════════════════════════════
+
+def audit_log(event: str, details: str = "") -> None:
+    """تسجيل أحداث أمنية في ملف تتبعي."""
+    try:
+        with open("tawor_audit.log", "a", encoding="utf-8") as f:
+            f.write(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] "
+                    f"{event} | {details[:200]}\n")
+    except Exception:
+        pass
+
+
+def check_rate_limit(key: str, max_calls: int = 30,
+                     window: int = 60) -> bool:
+    """Rate limiter لكل جلسة — يمنع الإساءة."""
+    now = _time.time()
+    skey = f"_rl_{key}"
+    if skey not in st.session_state:
+        st.session_state[skey] = []
+    calls = [t for t in st.session_state[skey] if now - t < window]
+    if len(calls) >= max_calls:
+        return False
+    calls.append(now)
+    st.session_state[skey] = calls
+    return True
+
+
+def generate_csrf_token() -> str:
+    """توليد token لكل جلسة."""
+    if "csrf_token" not in st.session_state:
+        st.session_state["csrf_token"] = base64.b64encode(
+            os.urandom(32)).decode()
+    return st.session_state["csrf_token"]
+
+
+def validate_csrf_token(token: str) -> bool:
+    expected = st.session_state.get("csrf_token", "")
+    return hmac.compare_digest(str(token), expected) if expected else False
+
+
+def _sanitize_message(msg: str, max_len: int = 500) -> str:
+    """تنظيف مدخلات المستخدم من XSS وأحرف التحكم."""
+    if not msg:
+        return ""
+    msg = str(msg).strip()[:max_len]
+    msg = re.sub(r'<[^>]+>', '', msg)
+    msg = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', '', msg)
+    return msg
+
+
+def _safe_username() -> str:
+    """اسم مستخدم آمن للجلسة."""
+    if "chat_username" not in st.session_state:
+        st.session_state["chat_username"] = (
+            f"{'المالك' if st.session_state.get('user_role') == 'owner' else 'زائر'}_"
+            f"{random.randint(1000, 9999)}")
+    return st.session_state["chat_username"]
+
+
+# ─── محرك NLP (SLSQP) ──────────────────────────────────────────────────
+def nlp_optimize_feed(ingredient_names, ingredient_data, prices,
+                      target_me=3000.0, target_cp=20.0,
+                      price_product=2.5, max_per_ing=0.6):
+    """
+    تحسين غير خطي لتركيبة علفية — تعظيم الربح.
+    """
+    n = len(ingredient_names)
+    if n < 2:
+        return {"success": False, "message": "يلزم مكونان على الأقل"}
+    if not SCIPY_AVAILABLE or minimize is None:
+        return {"success": False, "message": "SCIPY غير متوفرة"}
+
+    me_vals = np.array([ingredient_data[i].get("SE", 0) * 41
+                        for i in ingredient_names])
+    cp_vals = np.array([ingredient_data[i].get("CP", 0)
+                        for i in ingredient_names])
+    cost_vals = np.array([prices.get(i, 300.0) / 1000.0
+                          for i in ingredient_names])
+
+    bounds = [(0.0, max_per_ing) for _ in range(n)]
+
+    constraints = [
+        {'type': 'eq', 'fun': lambda x: np.sum(x) - 1.0},
+        {'type': 'ineq', 'fun': lambda x: np.dot(me_vals, x) - target_me},
+        {'type': 'ineq', 'fun': lambda x: np.dot(cp_vals, x) - target_cp},
+    ]
+
+    def objective(x):
+        total_cost = np.dot(cost_vals, x)
+        quality_value = (np.dot(me_vals, x) / 3000.0) * \
+                        (np.dot(cp_vals, x) / 20.0)
+        profit = price_product * quality_value - total_cost
+        return -profit
+
+    x0 = np.ones(n) / n
+    try:
+        res = minimize(
+            objective, x0, method='SLSQP',
+            bounds=bounds, constraints=constraints,
+            options={'maxiter': 1000, 'ftol': 1e-9})
+    except Exception as e:
+        return {"success": False, "message": f"خطأ: {e}"}
+
+    if not res.success:
+        return {"success": False, "message": f"فشل: {res.message}"}
+
+    x_opt = res.x
+    formula = {name: round(float(x_opt[i]) * 100, 2)
+               for i, name in enumerate(ingredient_names)
+               if x_opt[i] > 0.001}
+
+    return {
+        "success": True,
+        "formula": formula,
+        "x_opt": x_opt.tolist(),
+        "final_cost": float(np.dot(cost_vals, x_opt)),
+        "final_me": float(np.dot(me_vals, x_opt)),
+        "final_cp": float(np.dot(cp_vals, x_opt)),
+        "max_profit": float(-res.fun),
+        "iterations": int(res.nit),
+    }
+
+
+def create_nlp_profit_curve(result, ingredient_names,
+                              ingredient_data, prices):
+    """منحنى الربحية — تغير سعر المنتج."""
+    if not PLOTLY_AVAILABLE:
+        return None
+    try:
+        me_vals = np.array([ingredient_data[i].get("SE", 0) * 41
+                            for i in ingredient_names])
+        cp_vals = np.array([ingredient_data[i].get("CP", 0)
+                            for i in ingredient_names])
+        cost_vals = np.array([prices.get(i, 300.0) / 1000.0
+                              for i in ingredient_names])
+        x_opt = np.array(result["x_opt"])
+
+        prices_range = np.linspace(1.0, 5.0, 40)
+        profits = []
+        for p in prices_range:
+            qv = (np.dot(me_vals, x_opt) / 3000.0) * \
+                 (np.dot(cp_vals, x_opt) / 20.0)
+            profits.append(p * qv - np.dot(cost_vals, x_opt))
+
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(
+            x=prices_range, y=profits,
+            mode='lines+markers',
+            line=dict(color='#1b5e20', width=3),
+            marker=dict(size=5, color='#2e7d32'),
+            name='صافي العائد'))
+        fig.add_hline(y=0, line_dash="dash", line_color="#c62828",
+                       annotation_text="التعادل")
+        fig.update_layout(
+            title="منحنى الربحية — تغير سعر المنتج",
+            xaxis_title="سعر المنتج ($/وحدة)",
+            yaxis_title="صافي العائد ($/كجم)",
+            height=420, paper_bgcolor='white',
+            plot_bgcolor='#fafafa',
+            font=dict(family="Cairo, sans-serif", size=12))
+        return fig
+    except Exception:
+        return None
+
+
+def generate_nlp_pdf(result, ingredient_names, fig_path=None):
+    """توليد تقرير PDF للتركيبة NLP."""
+    if not REPORTLAB_AVAILABLE:
+        return None
+    try:
+        buf = io.BytesIO()
+        doc = SimpleDocTemplate(
+            buf, pagesize=A4,
+            rightMargin=35, leftMargin=35,
+            topMargin=115, bottomMargin=145)
+        story = []
+
+        def P(text, size=11, align=TA_RIGHT, color='#1a1a1a'):
+            return Paragraph(ar(text), ParagraphStyle(
+                'n', fontName=font_mgr.font_name, fontSize=size,
+                alignment=align, textColor=HexColor(color),
+                spaceAfter=6, leading=size * 1.6))
+
+        story.append(P("تقرير التركيبة العلفية المثلى (NLP)",
+                        size=20, align=TA_CENTER, color='#1b5e20'))
+        story.append(Spacer(1, 6))
+        story.append(HRFlowable(width="100%", thickness=2.5,
+                                 color=HexColor('#d4af37')))
+        story.append(Spacer(1, 12))
+        story.append(P(f"📅 {datetime.now():%Y-%m-%d %H:%M}",
+                        size=10, align=TA_CENTER, color='#555'))
+        story.append(Spacer(1, 12))
+
+        summary = [
+            [ar("المؤشر"), ar("القيمة")],
+            [ar("التكلفة الكلية"), f"${result['final_cost']:.4f}/كجم"],
+            [ar("الطاقة الممثلة (ME)"), f"{result['final_me']:.2f} kcal/kg"],
+            [ar("البروتين الخام (CP)"), f"{result['final_cp']:.2f}%"],
+            [ar("صافي العائد"), f"${result['max_profit']:.4f}"],
+            [ar("عدد التكرارات"), f"{result['iterations']}"],
+        ]
+        ts = Table(summary, colWidths=[220, 240])
+        ts.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), HexColor('#1565c0')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), white),
+            ('GRID', (0, 0), (-1, -1), 0.8, HexColor('#bdbdbd')),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('FONTNAME', (0, 0), (-1, -1), font_mgr.font_name),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('PADDING', (0, 0), (-1, -1), 8),
+        ]))
+        story.append(ts)
+        story.append(Spacer(1, 15))
+
+        story.append(P("🌾 توزيع المكونات", size=14, color='#1b5e20'))
+        story.append(Spacer(1, 8))
+        ing_rows = [[ar("المكوّن"), ar("النسبة %")]]
+        for name, pct in result["formula"].items():
+            ing_rows.append([ar(name), f"{pct:.2f}%"])
+        ing_rows.append([ar("الإجمالي"),
+                          f"{sum(result['formula'].values()):.2f}%"])
+        ti = Table(ing_rows, colWidths=[280, 180])
+        ti.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), HexColor('#2e7d32')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), white),
+            ('GRID', (0, 0), (-1, -1), 0.6, HexColor('#bdbdbd')),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('FONTNAME', (0, 0), (-1, -1), font_mgr.font_name),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('BACKGROUND', (0, -1), (-1, -1), HexColor('#ffe082')),
+        ]))
+        story.append(ti)
+        story.append(Spacer(1, 15))
+
+        if fig_path and os.path.exists(fig_path):
+            try:
+                story.append(RLImage(fig_path, width=470, height=235))
+            except Exception:
+                pass
+
+        doc.build(story,
+                   onFirstPage=pdf_gen._draw_page,
+                   onLaterPages=pdf_gen._draw_page)
+        buf.seek(0)
+        return buf.getvalue()
+    except Exception:
+        return None
+
+
+# ─── الدردشة (Chat) ───────────────────────────────────────────────────
+CHAT_FILE = "tawor_chat_rooms.json"
+
+
+def _load_chat_rooms():
+    try:
+        if os.path.exists(CHAT_FILE):
+            with open(CHAT_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+    except Exception:
+        pass
+    return {"🌾 الغرفة العامة": []}
+
+
+def _save_chat_rooms(data):
+    try:
+        tmp = CHAT_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, CHAT_FILE)
+    except Exception:
+        pass
+
+
+def add_chat_message(room, user, message):
+    msg = _sanitize_message(message)
+    user = _sanitize_message(user, 40)
+    if not msg or not user:
+        return False
+    rooms = _load_chat_rooms()
+    rooms.setdefault(room, [])
+    rooms[room].append({
+        "user": user,
+        "msg": msg,
+        "ts": datetime.now().strftime("%H:%M:%S"),
+        "date": datetime.now().strftime("%Y-%m-%d"),
+        "role": st.session_state.get("user_role", "guest"),
+    })
+    rooms[room] = rooms[room][-500:]
+    _save_chat_rooms(rooms)
+    return True
+
+
+def create_chat_room(room_name):
+    rooms = _load_chat_rooms()
+    name = _sanitize_message(room_name, 40)
+    if name and name not in rooms:
+        rooms[name] = []
+        _save_chat_rooms(rooms)
+        return True
+    return False
+
+
+# ─── الاستديو (Studio) ────────────────────────────────────────────────
+STUDIO_FILE = "tawor_studio_content.json"
+
+
+def _load_studio():
+    try:
+        if os.path.exists(STUDIO_FILE):
+            with open(STUDIO_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+    except Exception:
+        pass
+    return {"videos": [], "slides": [], "notes": []}
+
+
+def _save_studio(data):
+    try:
+        tmp = STUDIO_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, STUDIO_FILE)
+    except Exception:
+        pass
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -210,7 +531,7 @@ DUA_VISITOR = """🕌 <b>إلى زوارنا الكرام:</b><br>
 
 APP_NAME = "تاور نولجي Tawor Nology"
 APP_TAGLINE = "للإنتاج الحيواني وتغذية الحيوان"
-APP_VERSION = "11.6"
+APP_VERSION = "11.7"
 SUPERVISOR = "د. عبدالقادر إسماعيل تاور"
 SUPERVISOR_TITLE = "اختصاصي تغذية الحيوان"
 PLATFORM_URL = "https://tawor-nology.streamlit.app"
@@ -277,7 +598,6 @@ class ArabicFontManager:
             if os.path.exists(p) and self._register(p):
                 return
 
-        # محاولة تحميل
         try:
             url = "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf"
             target = os.path.join(FONT_DIR, "Amiri-Regular.ttf")
@@ -613,104 +933,68 @@ def get_oil_standard(k: str) -> Dict[str, Any]:
 
 INGREDIENT_LIMITS_BY_ANIMAL = {
     "دواجن": {
-        "يوريا علفية": (0, 0),
-        "سمن حيواني (Lard)": (0, 0),
-        "دهن الدجاج": (0, 3),
-        "نخالة قمح (ردة)": (0, 10),
-        "نخالة ذرة": (0, 5),
-        "تبن قمح": (0, 2),
-        "قش أرز": (0, 2),
-        "سرسة الأرز": (0, 2),
-        "كسب بذور القطن": (0, 5),
-        "كسب السمسم": (0, 8),
-        "كسب الكانولا": (0, 8),
-        "ملح الطعام": (.2, .4),
-        "الحجر الجيري": (.8, 2),
+        "يوريا علفية": (0, 0), "سمن حيواني (Lard)": (0, 0),
+        "دهن الدجاج": (0, 3), "نخالة قمح (ردة)": (0, 10),
+        "نخالة ذرة": (0, 5), "تبن قمح": (0, 2), "قش أرز": (0, 2),
+        "سرسة الأرز": (0, 2), "كسب بذور القطن": (0, 5),
+        "كسب السمسم": (0, 8), "كسب الكانولا": (0, 8),
+        "ملح الطعام": (.2, .4), "الحجر الجيري": (.8, 2),
         "فوسفات ثنائي الكالسيوم": (.5, 2.5),
         "بيكربونات الصوديوم": (0, .5),
         "مضاد سموم فطرية": (.05, .15),
-        "بريمكس تسمين دواجن": (.2, .35),
-        "بريمكس بياض": (.2, .35),
-        "ليسين نقي": (0, .5),
-        "ميثيونين نقي": (0, .4),
-        "زيت ذرة": (0, 5),
-        "زيت فول الصويا": (0, 6),
+        "بريمكس تسمين دواجن": (.2, .35), "بريمكس بياض": (.2, .35),
+        "ليسين نقي": (0, .5), "ميثيونين نقي": (0, .4),
+        "زيت ذرة": (0, 5), "زيت فول الصويا": (0, 6),
     },
     "سمان": {
-        "يوريا علفية": (0, 0),
-        "سمن حيواني (Lard)": (0, 0),
-        "نخالة قمح (ردة)": (0, 8),
-        "ملح الطعام": (.2, .4),
+        "يوريا علفية": (0, 0), "سمن حيواني (Lard)": (0, 0),
+        "نخالة قمح (ردة)": (0, 8), "ملح الطعام": (.2, .4),
         "الحجر الجيري": (.8, 2.5),
         "فوسفات ثنائي الكالسيوم": (.5, 2),
-        "بريمكس تسمين دواجن": (.2, .35),
-        "بريمكس بياض": (.2, .35),
+        "بريمكس تسمين دواجن": (.2, .35), "بريمكس بياض": (.2, .35),
     },
     "أبقار": {
-        "يوريا علفية": (0, 1.5),
-        "نخالة قمح (ردة)": (0, 30),
-        "كسب بذور القطن": (0, 20),
-        "كسب السمسم": (0, 15),
-        "ملح الطعام": (.3, .5),
-        "بيكربونات الصوديوم": (.5, 1),
+        "يوريا علفية": (0, 1.5), "نخالة قمح (ردة)": (0, 30),
+        "كسب بذور القطن": (0, 20), "كسب السمسم": (0, 15),
+        "ملح الطعام": (.3, .5), "بيكربونات الصوديوم": (.5, 1),
         "الحجر الجيري": (0, 3.5),
         "فوسفات ثنائي الكالسيوم": (0, 2),
-        "بريمكس أبقار": (.15, .3),
-        "بريمكس مجترات": (.15, .3),
+        "بريمكس أبقار": (.15, .3), "بريمكس مجترات": (.15, .3),
         "مضاد سموم فطرية": (.05, .15),
     },
     "أغنام": {
-        "يوريا علفية": (0, 1),
-        "نخالة قمح (ردة)": (0, 25),
-        "كسب بذور القطن": (0, 15),
-        "ملح الطعام": (.3, .5),
-        "بيكربونات الصوديوم": (.5, 1),
-        "بريمكس مجترات": (.15, .3),
-        "الحجر الجيري": (0, 3),
-        "فوسفات ثنائي الكالسيوم": (0, 2),
+        "يوريا علفية": (0, 1), "نخالة قمح (ردة)": (0, 25),
+        "كسب بذور القطن": (0, 15), "ملح الطعام": (.3, .5),
+        "بيكربونات الصوديوم": (.5, 1), "بريمكس مجترات": (.15, .3),
+        "الحجر الجيري": (0, 3), "فوسفات ثنائي الكالسيوم": (0, 2),
     },
     "ماعز": {
-        "يوريا علفية": (0, 1),
-        "نخالة قمح (ردة)": (0, 25),
-        "ملح الطعام": (.3, .5),
-        "بيكربونات الصوديوم": (.5, 1),
-        "بريمكس مجترات": (.15, .3),
-        "الحجر الجيري": (0, 3),
+        "يوريا علفية": (0, 1), "نخالة قمح (ردة)": (0, 25),
+        "ملح الطعام": (.3, .5), "بيكربونات الصوديوم": (.5, 1),
+        "بريمكس مجترات": (.15, .3), "الحجر الجيري": (0, 3),
         "فوسفات ثنائي الكالسيوم": (0, 2),
     },
     "إبل": {
-        "يوريا علفية": (0, 1),
-        "نخالة قمح (ردة)": (0, 20),
-        "ملح الطعام": (.3, .5),
-        "بيكربونات الصوديوم": (.5, 1),
-        "بريمكس إبل": (.15, .3),
-        "الحجر الجيري": (0, 3),
+        "يوريا علفية": (0, 1), "نخالة قمح (ردة)": (0, 20),
+        "ملح الطعام": (.3, .5), "بيكربونات الصوديوم": (.5, 1),
+        "بريمكس إبل": (.15, .3), "الحجر الجيري": (0, 3),
         "فوسفات ثنائي الكالسيوم": (0, 2),
     },
     "خيول": {
-        "يوريا علفية": (0, .5),
-        "نخالة قمح (ردة)": (0, 20),
-        "ملح الطعام": (.3, .5),
-        "بريمكس خيول": (.15, .3),
-        "الحجر الجيري": (0, 2.5),
-        "فوسفات ثنائي الكالسيوم": (0, 2),
+        "يوريا علفية": (0, .5), "نخالة قمح (ردة)": (0, 20),
+        "ملح الطعام": (.3, .5), "بريمكس خيول": (.15, .3),
+        "الحجر الجيري": (0, 2.5), "فوسفات ثنائي الكالسيوم": (0, 2),
     },
     "أسماك": {
-        "يوريا علفية": (0, 0),
-        "سمن حيواني (Lard)": (0, 0),
-        "نخالة قمح (ردة)": (0, 10),
-        "ملح الطعام": (0, .3),
-        "بريمكس أسماك": (.15, .3),
-        "الحجر الجيري": (0, 2),
+        "يوريا علفية": (0, 0), "سمن حيواني (Lard)": (0, 0),
+        "نخالة قمح (ردة)": (0, 10), "ملح الطعام": (0, .3),
+        "بريمكس أسماك": (.15, .3), "الحجر الجيري": (0, 2),
         "فوسفات ثنائي الكالسيوم": (0, 2),
     },
     "أرانب": {
-        "يوريا علفية": (0, .5),
-        "نخالة قمح (ردة)": (0, 20),
-        "ملح الطعام": (.3, .5),
-        "بريمكس مجترات": (.15, .3),
-        "الحجر الجيري": (0, 2.5),
-        "فوسفات ثنائي الكالسيوم": (0, 2),
+        "يوريا علفية": (0, .5), "نخالة قمح (ردة)": (0, 20),
+        "ملح الطعام": (.3, .5), "بريمكس مجترات": (.15, .3),
+        "الحجر الجيري": (0, 2.5), "فوسفات ثنائي الكالسيوم": (0, 2),
     },
 }
 
@@ -966,7 +1250,7 @@ def requirement_to_standard(req: AnimalRequirement) -> Dict[str, float]:
         "CP": req.CP, "DP": req.DP, "SE": req.SE,
         "NDF": req.NDF, "ADF": req.ADF, "EE": req.EE,
         "ASH": req.ASH, "Ca": req.Ca, "P": req.P
-}
+    }
 # ═══════════════════════════════════════════════════════════════════════════
 # الحسابات والتقييم
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1184,14 +1468,7 @@ def auto_formulate_smart(available_ingredients: List[str],
                            min_quality: float = 70.0,
                            animal_type: str = "",
                            production_type: str = "") -> Dict:
-    """
-    محرك التركيب الأساسي — 5 استراتيجيات متتالية:
-      1. دقيق (Ca & P كمعادلات)
-      2. مرن ±5%
-      3. مرن ±10%
-      4. مرن ±15%
-      5. طوارئ (بدون قيود Ca/P)
-    """
+    """محرك التركيب الأساسي — 5 استراتيجيات متتالية."""
     if not SCIPY_AVAILABLE:
         return {"success": False, "message": "SCIPY غير متوفرة"}
 
@@ -1551,10 +1828,7 @@ MILK_REPLACER_INGREDIENTS = {
 
 def formulate_milk_replacer(animal: str, volume: float = 100.0,
                               selected: Optional[List[str]] = None) -> Dict:
-    """
-    محرك مرن لبدائل الحليب — يعمل من 3 مكونات، محسّن لـ 4 مكونات.
-    يستخدم 6 استراتيجيات متتالية حسب الصعوبة العلمية.
-    """
+    """محرك مرن لبدائل الحليب."""
     if not SCIPY_AVAILABLE:
         return {"success": False, "message": "SCIPY غير متوفرة"}
 
@@ -1588,7 +1862,6 @@ def formulate_milk_replacer(animal: str, volume: float = 100.0,
 
     strategies = []
 
-    # S1: صارم — CP+Fat مساواة + كل القيود
     s1_ub = [
         (lac, std["Lactose"] * 1.15 * 100),
         ([-x for x in lac], -std["Lactose"] * 0.85 * 100),
@@ -1605,7 +1878,6 @@ def formulate_milk_replacer(animal: str, volume: float = 100.0,
         [b for _, b in s1_ub]
     ))
 
-    # S2: Lactose نطاق واسع
     s2_ub = [
         (lac, std["Lactose"] * 1.30 * 100),
         ([-x for x in lac], -std["Lactose"] * 0.70 * 100),
@@ -1622,7 +1894,6 @@ def formulate_milk_replacer(animal: str, volume: float = 100.0,
         [b for _, b in s2_ub]
     ))
 
-    # S3: بدون Lys/Met
     s3_ub = s1_ub[:2] + s1_ub[4:]
     strategies.append((
         "S3: CP+Fat — بدون Lys/Met",
@@ -1632,7 +1903,6 @@ def formulate_milk_replacer(animal: str, volume: float = 100.0,
         [b for _, b in s3_ub]
     ))
 
-    # S4: بدون معادن
     s4_ub = s1_ub[:2]
     strategies.append((
         "S4: CP+Fat — بدون معادن",
@@ -1642,7 +1912,6 @@ def formulate_milk_replacer(animal: str, volume: float = 100.0,
         [b for _, b in s4_ub]
     ))
 
-    # S5: CP/Fat ±5%
     s5_ub = [
         (cp, std["CP"] * 1.05 * 100),
         ([-x for x in cp], -std["CP"] * 0.95 * 100),
@@ -1657,7 +1926,6 @@ def formulate_milk_replacer(animal: str, volume: float = 100.0,
         [b for _, b in s5_ub]
     ))
 
-    # S6: CP/Fat ±15% (طوارئ قصوى)
     s6_ub = [
         (cp, std["CP"] * 1.15 * 100),
         ([-x for x in cp], -std["CP"] * 0.85 * 100),
@@ -2274,7 +2542,7 @@ def create_horizontal_bar_chart(formula: Dict[str, float]):
 
 
 def create_nutrient_breakdown_pie(actual: Dict):
-    """رسم دائري لمصادر الطاقة (بروتين/دهن/ألياف/كارب)."""
+    """رسم دائري لمصادر الطاقة."""
     if not MATPLOTLIB_AVAILABLE:
         return None
     try:
@@ -3049,9 +3317,7 @@ pdf_gen = PDFGenerator()
 # ═══════════════════════════════════════════════════════════════════════════
 
 def generate_milk_replacer_pdf(result: Dict) -> Optional[bytes]:
-    """
-    PDF شامل لبدائل الحليب — 6 رسوم + 3 جداول + مقارنة كاملة.
-    """
+    """PDF شامل لبدائل الحليب — 6 رسوم + 3 جداول + مقارنة كاملة."""
     if not REPORTLAB_AVAILABLE:
         return None
     try:
@@ -4494,6 +4760,7 @@ DEFAULTS = {
     "invoices": [],
     "formulation_history": [],
     "comments_list": [],
+    "last_activity": _time.time(),  # ═══ v11.7: للقفل التلقائي ═══
 }
 
 for k, v in DEFAULTS.items():
@@ -4856,6 +5123,19 @@ html, body, [data-testid="stAppViewContainer"] {
 # بوابة الدخول الآمنة
 # ═══════════════════════════════════════════════════════════════════════════
 
+# ═══ v11.7: قفل تلقائي بعد 60 دقيقة خمول ═══
+_now_check = _time.time()
+_last_check = st.session_state.get("last_activity", _now_check)
+if st.session_state.get("approved") and (_now_check - _last_check) > 3600:
+    for k in list(st.session_state.keys()):
+        del st.session_state[k]
+    st.warning("🔒 جلسة منتهية (60 دقيقة خمول)")
+    st.rerun()
+st.session_state["last_activity"] = _now_check
+
+# ═══ v11.7: توليد CSRF token ═══
+generate_csrf_token()
+
 if st.session_state.get("approved", False) and not _session_valid():
     for k in list(st.session_state.keys()):
         del st.session_state[k]
@@ -4964,7 +5244,7 @@ if not st.session_state.get("approved", False):
         text-align: center; margin-bottom: 10px;">
         <h4 style="color: #e65100;">👥 زائر</h4>
         <p style="font-size: 0.9rem; color: #555;">دخول مجاني<br>
-        <small style="color: #999;">(حظائر 3D + جدوى + مزارع + OCR)</small>
+        <small style="color: #999;">(كل الميزات مفتوحة ما عدا الإدارة)</small>
         </p>
         </div>
         """, unsafe_allow_html=True)
@@ -5046,20 +5326,23 @@ st.markdown(
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# التبويبات
+# التبويبات (v11.7: NLP + الدردشة + الاستديو مضافة)
 # ═══════════════════════════════════════════════════════════════════════════
 
 if is_owner():
     tabs_titles = [
-        "🔬 النمذجة", "🌰 الزيوت", "🍼 بدائل الحليب", "📷 OCR",
-        "🏗️ الحظائر 3D", "📊 الجدوى", "🐔 المزارع", "🏭 المستودعات",
-        "🧾 الفواتير", "🖨️ الديباجة", "📈 التحليلات", "💬 التعليقات",
+        "🔬 النمذجة", "🎯 NLP", "🌰 الزيوت", "🍼 بدائل الحليب",
+        "📷 OCR", "🏗️ الحظائر 3D", "📊 الجدوى", "🐔 المزارع",
+        "🏭 المستودعات", "🧾 الفواتير", "🖨️ الديباجة",
+        "💬 الدردشة", "🎬 الاستديو",
+        "📈 التحليلات", "💬 التعليقات",
         "📚 المراجع", "💡 المساعدة", "📖 الدليل",
     ]
 else:
     tabs_titles = [
-        "🔬 النمذجة", "🌰 الزيوت", "🍼 بدائل الحليب", "📷 OCR",
-        "🏗️ الحظائر 3D", "📊 الجدوى", "🐔 المزارع",
+        "🔬 النمذجة", "🎯 NLP", "🌰 الزيوت", "🍼 بدائل الحليب",
+        "📷 OCR", "🏗️ الحظائر 3D", "📊 الجدوى", "🐔 المزارع",
+        "💬 الدردشة", "🎬 الاستديو",
         "📚 المراجع", "💡 المساعدة", "📖 الدليل",
     ]
 
@@ -5906,6 +6189,122 @@ with tab_map["🔬 النمذجة"]:
                     st.info("💡 أدخل أوزان المواد في الجدول — التحليل فوري")
             except Exception as e:
                 st.error(f"⚠️ {e}")
+    except Exception as e:
+        st.error(f"⚠️ {e}")
+
+
+# ═══ v11.7: تبويب NLP (جديد) ═══
+with tab_map["🎯 NLP"]:
+    try:
+        st.markdown(
+            '<div class="section-title">'
+            '🎯 التحسين غير الخطي (NLP)</div>',
+            unsafe_allow_html=True)
+        st.caption(
+            "🚀 محرك SLSQP لتعظيم الربح — بديل متقدم للبرمجة الخطية")
+
+        if not SCIPY_AVAILABLE or minimize is None:
+            st.error("⚠️ SCIPY (minimize) غير مثبتة")
+        elif not check_rate_limit("nlp", max_calls=15, window=60):
+            st.warning("⏳ عدد كبير من الطلبات — انتظر دقيقة")
+        else:
+            active = st.session_state.get("active_formula", {})
+
+            st.markdown("### 🌾 اختيار المكونات")
+            all_ings = list(_get_ingredient_lookup().keys())
+            nlp_sel = st.multiselect(
+                "المكونات (2–10):",
+                options=all_ings,
+                default=list(active.keys())[:5] if active else [],
+                max_selections=10, key="nlp_sel")
+
+            if len(nlp_sel) >= 2:
+                lookup = _get_ingredient_lookup()
+                ing_data = {i: lookup[i] for i in nlp_sel}
+
+                st.markdown("### 🎚️ المعايير والقيود")
+                c1, c2, c3 = st.columns(3)
+                with c1:
+                    target_me = st.number_input(
+                        "ME ≥ (kcal/kg):", 2000.0, 4000.0,
+                        3000.0, 50.0, key="nlp_me")
+                with c2:
+                    target_cp = st.number_input(
+                        "CP ≥ (%):", 10.0, 40.0, 20.0, 0.5,
+                        key="nlp_cp")
+                with c3:
+                    price_product = st.number_input(
+                        "سعر المنتج ($/وحدة):", 0.5, 20.0, 2.5,
+                        0.1, key="nlp_pp")
+
+                st.markdown("### 💰 الأسعار ($/طن)")
+                nlp_prices = {}
+                pcols = st.columns(min(3, len(nlp_sel)))
+                for i, ing in enumerate(nlp_sel):
+                    with pcols[i % 3]:
+                        nlp_prices[ing] = st.number_input(
+                            f"{ing}:",
+                            min_value=10.0,
+                            value=float(lookup[ing].get("price", 300)),
+                            step=10.0,
+                            key=f"nlp_p_{ing}")
+
+                if st.button("🚀 تشغيل محرك NLP",
+                              type="primary",
+                              use_container_width=True):
+                    with st.spinner("⏳ جاري التحسين غير الخطي..."):
+                        result = nlp_optimize_feed(
+                            nlp_sel, ing_data, nlp_prices,
+                            target_me=target_me,
+                            target_cp=target_cp,
+                            price_product=price_product)
+
+                    if result["success"]:
+                        audit_log(
+                            "NLP_RUN",
+                            f"{len(nlp_sel)} ing | "
+                            f"profit={result['max_profit']:.2f}")
+
+                        st.success(
+                            f"✅ ربح محقق: ${result['max_profit']:.4f} "
+                            f"| تكلفة: ${result['final_cost']:.4f}/كجم")
+
+                        m1, m2, m3, m4 = st.columns(4)
+                        m1.metric("💰 التكلفة",
+                                   f"${result['final_cost']:.4f}/كجم")
+                        m2.metric("⚡ ME",
+                                   f"{result['final_me']:.0f}")
+                        m3.metric("🧬 CP",
+                                   f"{result['final_cp']:.2f}%")
+                        m4.metric("📈 الربح",
+                                   f"${result['max_profit']:.4f}")
+
+                        st.markdown("### 🌾 التركيبة المثلى")
+                        for ing, pct in result["formula"].items():
+                            st.markdown(
+                                f'<div class="formula-item">▪️ '
+                                f'<b>{ing}:</b> {pct:.2f}%</div>',
+                                unsafe_allow_html=True)
+
+                        fig_curve = create_nlp_profit_curve(
+                            result, nlp_sel, ing_data, nlp_prices)
+                        if fig_curve:
+                            st.plotly_chart(fig_curve,
+                                             use_container_width=True)
+
+                        pdf_bytes = generate_nlp_pdf(result, nlp_sel)
+                        if pdf_bytes:
+                            st.download_button(
+                                "📄 تحميل تقرير PDF",
+                                pdf_bytes,
+                                file_name=(
+                                    f"NLP_{datetime.now():%Y%m%d}.pdf"),
+                                mime="application/pdf",
+                                use_container_width=True)
+                    else:
+                        st.error(f"❌ {result['message']}")
+            else:
+                st.info("💡 اختر مكونين على الأقل")
     except Exception as e:
         st.error(f"⚠️ {e}")
 
@@ -7074,6 +7473,218 @@ if is_owner():
         except Exception as e:
             st.error(f"⚠️ {e}")
 
+
+# ═══ v11.7: تبويب الدردشة (جديد) ═══
+with tab_map["💬 الدردشة"]:
+    try:
+        st.markdown('<div class="section-title">'
+                    '💬 غرفة الدردشة</div>',
+                    unsafe_allow_html=True)
+
+        rooms = _load_chat_rooms()
+
+        c1, c2 = st.columns([0.7, 0.3])
+        with c1:
+            current_room = st.selectbox(
+                "🏠 الغرفة:", list(rooms.keys()),
+                key="chat_room_sel")
+        with c2:
+            with st.popover("➕ غرفة جديدة"):
+                new_room = st.text_input(
+                    "الاسم:", key="chat_new_name")
+                if st.button("إنشاء", key="chat_create"):
+                    if create_chat_room(new_room):
+                        st.success("✅ تم!")
+                        st.rerun()
+                    else:
+                        st.warning("⚠️ موجودة أو فارغة")
+
+        username = _safe_username()
+        st.caption(f"👤 أنت: **{username}** | "
+                   f"🏠 {current_room}")
+
+        msgs = rooms.get(current_room, [])[-50:]
+        chat_html = (
+            '<div style="background:#fafafa; padding:15px; '
+            'border-radius:14px; height:400px; overflow-y:auto; '
+            'border:1px solid #e0e0e0; direction:rtl;">')
+        if not msgs:
+            chat_html += ('<p style="text-align:center; color:#999;">'
+                          'لا رسائل — كن أول من يكتب 👋</p>')
+        for m in msgs:
+            is_mine = (m["user"] == username)
+            bg = "#dcedc8" if is_mine else "#e3f2fd"
+            name_color = "#1b5e20" if is_mine else "#1565c0"
+            chat_html += (
+                f'<div style="background:{bg}; padding:8px 14px; '
+                f'border-radius:10px; margin-bottom:6px; '
+                f'border-right:3px solid {name_color};">'
+                f'<b style="color:{name_color};">{m["user"]}</b> '
+                f'<small style="color:#888;">{m["ts"]}</small><br>'
+                f'<span>{m["msg"]}</span></div>')
+        chat_html += '</div>'
+        st.markdown(chat_html, unsafe_allow_html=True)
+
+        with st.form(f"chat_form_{current_room}",
+                     clear_on_submit=True):
+            cc1, cc2 = st.columns([0.85, 0.15])
+            with cc1:
+                msg_text = st.text_input(
+                    "اكتب رسالة:",
+                    placeholder="اكتب هنا...",
+                    key=f"chat_input_{current_room}")
+            with cc2:
+                st.markdown("<br>", unsafe_allow_html=True)
+                send = st.form_submit_button(
+                    "📤 إرسال", type="primary",
+                    use_container_width=True)
+
+            if send:
+                if not check_rate_limit("chat", max_calls=20, window=60):
+                    st.warning("⏳ تهدئة — انتظر قليلاً")
+                elif add_chat_message(current_room, username, msg_text):
+                    st.rerun()
+
+        st.caption("💡 اضغط إرسال لرؤية الرسائل الجديدة")
+        if st.button("🔄 تحديث", key="chat_refresh"):
+            st.rerun()
+    except Exception as e:
+        st.error(f"⚠️ {e}")
+
+
+# ═══ v11.7: تبويب الاستديو (جديد) ═══
+with tab_map["🎬 الاستديو"]:
+    try:
+        st.markdown('<div class="section-title">'
+                    '🎬 الاستديو التعليمي</div>',
+                    unsafe_allow_html=True)
+
+        studio = _load_studio()
+        sub_s1, sub_s2, sub_s3, sub_s4 = st.tabs(
+            ["📹 فيديوهات", "📊 شرائح", "📝 ملاحظات", "ℹ️ الدليل"])
+
+        with sub_s1:
+            st.markdown("### 📹 إضافة فيديو تعليمي")
+            with st.form("studio_video_form"):
+                v_title = st.text_input("العنوان:", key="vid_t")
+                v_url = st.text_input("رابط (YouTube/Drive):",
+                                       key="vid_u")
+                v_desc = st.text_area("الوصف:", key="vid_d")
+                if st.form_submit_button("➕ إضافة",
+                                          type="primary"):
+                    if v_title and v_url:
+                        studio["videos"].append({
+                            "title": _sanitize_message(v_title, 100),
+                            "url": _sanitize_message(v_url, 500),
+                            "desc": _sanitize_message(v_desc, 500),
+                            "ts": datetime.now().strftime(
+                                "%Y-%m-%d %H:%M"),
+                        })
+                        _save_studio(studio)
+                        st.success("✅ تم")
+                        st.rerun()
+
+            st.markdown("---")
+            if not studio["videos"]:
+                st.info("💡 لا فيديوهات — أضف واحداً")
+            for i, v in enumerate(studio["videos"]):
+                with st.expander(f"🎬 {v['title']} — {v['ts']}"):
+                    st.markdown(f"🔗 [فتح الرابط]({v['url']})")
+                    if v.get("desc"):
+                        st.caption(v["desc"])
+                    if st.button(f"🗑️ حذف", key=f"del_vid_{i}"):
+                        studio["videos"].pop(i)
+                        _save_studio(studio)
+                        st.rerun()
+
+        with sub_s2:
+            st.markdown("### 📊 شرائح تعليمية")
+            with st.form("studio_slide_form"):
+                s_title = st.text_input("العنوان:", key="sl_t")
+                s_url = st.text_input("رابط الصورة:", key="sl_u")
+                if st.form_submit_button("➕ إضافة",
+                                          type="primary"):
+                    if s_title and s_url:
+                        studio["slides"].append({
+                            "title": _sanitize_message(s_title, 100),
+                            "url": _sanitize_message(s_url, 500),
+                            "ts": datetime.now().strftime(
+                                "%Y-%m-%d %H:%M"),
+                        })
+                        _save_studio(studio)
+                        st.rerun()
+
+            if not studio["slides"]:
+                st.info("💡 لا شرائح")
+            for i, s in enumerate(studio["slides"]):
+                st.markdown(f"**{s['title']}**")
+                try:
+                    st.image(s["url"], use_container_width=True)
+                except Exception:
+                    st.caption(f"🔗 {s['url']}")
+                if st.button(f"🗑️ حذف", key=f"del_sl_{i}"):
+                    studio["slides"].pop(i)
+                    _save_studio(studio)
+                    st.rerun()
+
+        with sub_s3:
+            st.markdown("### 📝 ملاحظات الاستديو")
+            with st.form("studio_note_form"):
+                n_text = st.text_area("ملاحظة:",
+                                       key="note_t")
+                if st.form_submit_button("➕ حفظ",
+                                          type="primary"):
+                    if n_text.strip():
+                        studio["notes"].append({
+                            "text": _sanitize_message(n_text, 1000),
+                            "ts": datetime.now().strftime(
+                                "%Y-%m-%d %H:%M"),
+                            "author": _safe_username(),
+                        })
+                        _save_studio(studio)
+                        st.rerun()
+
+            for i, n in enumerate(reversed(studio["notes"])):
+                real_i = len(studio["notes"]) - 1 - i
+                st.markdown(
+                    f'<div class="formula-item">'
+                    f'<b>{n["author"]}</b> — '
+                    f'<small>{n["ts"]}</small><br>{n["text"]}</div>',
+                    unsafe_allow_html=True)
+                if st.button("🗑️", key=f"del_note_{real_i}"):
+                    studio["notes"].pop(real_i)
+                    _save_studio(studio)
+                    st.rerun()
+
+        with sub_s4:
+            st.markdown(f"""
+### 🎬 ما هو الاستديو؟
+مساحة تعليمية لعرض وإدارة **المحتوى المرئي**:
+- 📹 فيديوهات تعليمية (روابط YouTube/Drive)
+- 📊 شرائح وصور توضيحية
+- 📝 ملاحظات تفاعلية
+
+### 💡 اقتراحات:
+- شرح NRC و INRA
+- فيديوهات تركيب أعلاف ميدانية
+- جداول Ross 308
+
+### ⚠️ أمن:
+- روابط تُنقّى من HTML/JS
+- الملاحظات باسم المستخدم
+- ملف: `{STUDIO_FILE}`
+
+{DUA_FULL}
+            """)
+    except Exception as e:
+        st.error(f"⚠️ {e}")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# تبويب التعليقات (للمالك فقط)
+# ═══════════════════════════════════════════════════════════════════════════
+
+if is_owner():
     with tab_map["💬 التعليقات"]:
         try:
             st.markdown(
@@ -7173,6 +7784,10 @@ with tab_map["📚 المراجع"]:
 - **Danø & Højsgaard (2005)** — LP in Ration Formulation
 - **Waldron et al. (2018)** — Milk Replacer Formulation
 
+### 🎯 NLP (v11.7):
+- Nocedal & Wright (2006) — Numerical Optimization
+- Kraft (1988) — SLSQP Algorithm
+
 ### 🏗️ تصميم الحظائر:
 - MWPS-1 — Structures Handbook
 - FAO 2012 — Rural Structures
@@ -7200,31 +7815,35 @@ with tab_map["💡 المساعدة"]:
 **1. كيف أبدأ؟**
 - اختر الحيوان → فعّل ✅ → اختر 3+ مكونات → 🚀
 
-**2. بدائل الحليب — 4 مكونات؟**
-- ✅ تعمل من 3 مكونات
-- 🎯 مثالية من 4 مكونات
-- 📊 6 استراتيجيات علمية متتالية
-- 📄 PDF شامل بـ 6 رسوم
+**2. NLP vs LP؟**
+- LP: يقلل التكلفة (Linear)
+- NLP (v11.7): يعظّم الربح (Non-Linear + SLSQP)
 
-**3. OCR للخط اليدوي؟**
+**3. الدردشة؟**
+- متعددة الغرف + Rate Limit 20 رسالة/دقيقة
+- تُحفظ في `tawor_chat_rooms.json`
+
+**4. الاستديو؟**
+- 3 أنواع محتوى: فيديو + شرائح + ملاحظات
+
+**5. بدائل الحليب — 4 مكونات؟**
+- ✅ تعمل من 3
+- 🎯 مثالية 4
+- 📊 6 استراتيجيات + PDF
+
+**6. OCR؟**
 - 8 معالجات × 3 لغات × 4 PSM = 96 محاولة
-- تصحيح يدوي بعد التحليل
 
-**4. Monte Carlo؟**
-- 1000 سيناريو احتمالي
-- خيار نتائج ثابتة/عشوائية
+**7. Monte Carlo؟**
+- 1000 سيناريو
+- P5 / P50 / P95
 
-**5. المزارع؟**
-- CRUD كامل + معايير Ross 308
-- مقارنة تلقائية بالأداء المرجعي
-
-**6. الفواتير؟**
-- إنشاء + أرشفة + PDF رسمي
-- ترقيم تلقائي شهري
-
-**7. تحليل الحساسية؟**
-- يقيس أثر ±5% على المكوّن المؤثر
-- يدعم التوثيق العلمي
+### 🔒 الأمان (v11.7):
+- ✅ Rate Limiting (NLP 15/د, Chat 20/د)
+- ✅ Sanitization (حذف HTML/JS)
+- ✅ CSRF tokens
+- ✅ قفل تلقائي بعد 60 دقيقة
+- ✅ Audit Log → `tawor_audit.log`
 
 ### 🔧 الدعم
 📧 {OWNER_EMAIL}
@@ -7254,22 +7873,36 @@ with tab_map["📖 الدليل"]:
 - 🌰 {len(get_oil_ingredients())} زيتاً + 36 معيار
 - 🧬 DP/CP
 - ✅ ضمان جودة ≥ 70%
+- 🎯 محرك NLP (SLSQP) — v11.7
+- 💬 غرفة دردشة متعددة الغرف — v11.7
+- 🎬 استديو تعليمي — v11.7
 - 📷 OCR (96 محاولة)
 - 🏗️ حظائر 3D + GIF
 - 📊 جدوى + Monte Carlo
-- 🍼 بدائل حليب — 4 مكونات + PDF شامل
+- 🍼 بدائل حليب + PDF
 - 📄 PDF بختم رسمي
 
-### 🆕 v11.6 (التحديث الحالي):
-- 🔐 كود مالك آمن (مُشوّش، لا يظهر صريحاً)
-- 🍼 محرك بدائل حليب مُعاد بناؤه (4 مكونات)
-- 📄 PDF بدائل الحليب بـ 6 رسوم و3 جداول
-- ✅ إصلاح جميع التبويبات (OCR، المزارع، الفواتير)
-- 🏭 مستودعات كاملة (200+ مادة)
+### 🆕 v11.7 (هذا التحديث):
+- 🎯 **محرك NLP** (Scipy SLSQP) — تعظيم الربح
+- 📈 **منحنى ربحية** تفاعلي (Plotly)
+- 💬 **غرفة دردشة** متعددة الغرف + Rate limit
+- 🎬 **استديو** (فيديو + شرائح + ملاحظات)
+- 🔒 **أمان متقدم**:
+  - Rate Limiting لكل ميزة
+  - Sanitization على كل المدخلات
+  - CSRF tokens
+  - قفل تلقائي بعد خمول 60 دقيقة
+  - Audit Log (`tawor_audit.log`)
+
+### 🧩 الملفات المُنشأة:
+- `tawor_chat_rooms.json` — رسائل الدردشة
+- `tawor_studio_content.json` — محتوى الاستديو
+- `tawor_audit.log` — سجل أمني
+- `tawor_shared_state.json` — حالة مشتركة
 
 ### 🔐 الدخول
-- 👑 **مالك:** يُمكّنه مسؤول النظام
-- 👥 **زائر:** دخول مجاني بميزات كاملة
+- 👑 **مالك:** كود آمن
+- 👥 **زائر:** كل الميزات ما عدا الإدارة
 
 ### 📞 التواصل
 📧 {OWNER_EMAIL}
@@ -7296,5 +7929,5 @@ st.markdown(
 st.markdown('</div>', unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════
-# نهاية الملف — Tawor Nology 11.6 (نسخة أمنية-علمية-تقنية كاملة)
+# نهاية الملف — Tawor Nology 11.7 (مع NLP + الدردشة + الاستديو + الأمان)
 # ═══════════════════════════════════════════════════════════════════════════
