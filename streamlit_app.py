@@ -1760,42 +1760,7 @@ def ensure_owner_photo_saved(target_path: str = OWNER_PHOTO_FILE) -> Optional[st
         except Exception:
             pass
     return None
-from PIL import Image
 
-# الرموز المرتبة من الأغمق إلى الأفتح
-ASCII_CHARS = "@%#*+=-:. "
-
-
-def image_to_ascii(image_path: str, new_width: int = 100) -> str:
-  # فتح الصورة وتصغيرها مع الحفاظ على نسبة الطول إلى العرض
-  image = Image.open(image_path)
-  width, height = image.size
-  aspect_ratio = height / width
-  new_height = int(new_width * aspect_ratio * 0.55)
-  resized_image = image.resize((new_width, new_height))
-
-  # تحويل الصورة إلى تدرج رمادي
-  grayscale_image = resized_image.convert("L")
-
-  # تحويل كل بكسل إلى رمز ASCII مناسب
-  pixels = grayscale_image.getdata()
-  ascii_str = "".join(
-      ASCII_CHARS[min(pixel * len(ASCII_CHARS) // 256, len(ASCII_CHARS) - 1)]
-      for pixel in pixels
-  )
-
-  # تقسيم النص إلى أسطر
-  ascii_lines = [
-      ascii_str[i : i + new_width] for i in range(0, len(ascii_str), new_width)
-  ]
-  return "\n".join(ascii_lines)
-
-
-if __name__ == "__main__":
-  result = image_to_ascii("5066.jpg", new_width=90)
-  print(result)
-
-        
 def get_styled_owner_photo_bytes(target_path: str = OWNER_PHOTO_FILE) -> Optional[bytes]:
     """إرجاع الصورة الشخصية بإطار دائري/مقصوص متناسق مع هوية المنصة."""
     p = ensure_owner_photo_saved(target_path)
