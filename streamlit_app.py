@@ -3666,7 +3666,8 @@ def generate_feasibility_booklet(key: str, count: int,
     except Exception as e:
         logger.error(f"generate_feasibility_booklet error: {e}")
         return None
- from typing import Dict, Optional, Tuple
+ from typing
+import Dict, Optional, Tuple
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -3933,9 +3934,10 @@ import os
 import base64
 import logging
 import tempfile
-from datetime import datetime
-from typing import Dict, List, Optional, Tuple
-
+from datetime 
+import datetime
+from typing
+import Dict, List, Optional, Tuple
 import numpy as np
 import streamlit as st
 
@@ -3979,11 +3981,16 @@ except Exception as e:
     PLOTLY_AVAILABLE = False
 
 try:
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.colors import HexColor, white
-    from reportlab.lib.enums import TA_RIGHT, TA_CENTER
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.platypus import (
+    from reportlab.lib.pagesizes 
+    import A4
+    from reportlab.lib.colors 
+    import HexColor, white
+    from reportlab.lib.enums 
+    import TA_RIGHT, TA_CENTER
+    from reportlab.lib.styles 
+    import ParagraphStyle
+    from reportlab.platypus 
+    import (
         SimpleDocTemplate, Table, TableStyle, Paragraph,
         Spacer, HRFlowable, PageBreak, Image as RLImage
     )
@@ -4011,7 +4018,8 @@ except Exception as e:
 
 try:
     import arabic_reshaper
-    from bidi.algorithm import get_display
+    from bidi.algorithm 
+    import get_display
     ARABIC_SHAPER_AVAILABLE = True
 except Exception as e:
     logger.warning(f"arabic_reshaper/bidi غير متاح: {e}")
