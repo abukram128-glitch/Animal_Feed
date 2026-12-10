@@ -1251,8 +1251,8 @@ def create_horse_stall_3d_figure(spec: Dict[str, Any]):
         height=470,
         paper_bgcolor="white",
     )
-    return fig
-   import io
+    return fig  
+import io
 import os
 import base64
 import logging
@@ -1270,7 +1270,7 @@ logger = logging.getLogger(__name__)
 # ═══════════════════════════════════════════════════════════════════════════
 
 try:
-    import matplotlib
+    import   matplotlib 
     import matplotlib.pyplot as plt
     from matplotlib import animation
     from matplotlib.patches import Wedge, Circle
