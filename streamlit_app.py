@@ -130,8 +130,94 @@ except ImportError:
 # 🔤 إدارة الخطوط العربية ومعالجة النص (RTL) لـ PDF و Matplotlib
 # ═══════════════════════════════════════════════════════════════════════
 
-FONT_DIR = "fonts"    
-reshaper = arabic_reshaper.ArabicReshaper(configuration=configuration)
+FONT_DIR = "fonts"
+os.makedirs(FONT_DIR, exist_ok=True)
+
+
+class ArabicFontManager:
+    _instance = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._init()
+        return cls._instance
+
+    def _init(self):
+        self.font_name = "Helvetica"
+        self.font_path: Optional[str] = None
+        self.mpl_font_prop = None
+        self.ready = False
+
+        paths = [
+            os.path.join(FONT_DIR, "Amiri-Regular.ttf"),
+            "Amiri-Regular.ttf",
+            "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+        ]
+        for p in paths:
+            if os.path.exists(p) and os.path.getsize(p) > 0:
+                if self._register(p):
+                    return
+
+        try:
+            url = "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf"
+            target = os.path.join(FONT_DIR, "Amiri-Regular.ttf")
+            if not os.path.exists(target) or os.path.getsize(target) == 0:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    with open(target, "wb") as f:
+                        f.write(resp.read())
+            self._register(target)
+        except Exception:
+            pass
+
+    def _register(self, path: str) -> bool:
+        registered_any = False
+        self.font_path = path
+
+        if REPORTLAB_AVAILABLE:
+            try:
+                pdfmetrics.registerFont(TTFont("TaworArabic", path))
+                self.font_name = "TaworArabic"
+                registered_any = True
+            except Exception:
+                pass
+
+        if MATPLOTLIB_AVAILABLE and mpl_fm is not None:
+            try:
+                mpl_fm.fontManager.addfont(path)
+                self.mpl_font_prop = mpl_fm.FontProperties(fname=path)
+                plt.rcParams["font.family"] = self.mpl_font_prop.get_name()
+                plt.rcParams["axes.unicode_minus"] = False
+                registered_any = True
+            except Exception:
+                pass
+
+        self.ready = registered_any
+        return registered_any
+
+
+font_mgr = ArabicFontManager()
+
+
+@lru_cache(maxsize=2000)
+def _ar_cached(text: Optional[str]) -> str:
+    if text is None:
+        return ""
+    s = str(text)
+    if not s.strip():
+        return s
+    if not ARABIC_AVAILABLE:
+        return s
+    try:
+        configuration = {
+            "delete_harakat": False,
+            "support_ligatures": True,
+            "RIAL SIGN": True,
+        }
+        reshaper = arabic_reshaper.ArabicReshaper(configuration=configuration)
         reshaped = reshaper.reshape(s)
         return get_display(reshaped, base_dir="R")
     except Exception:
@@ -150,77 +236,13 @@ def ar(text: Optional[str]) -> str:
 # 🖼️ مساعد عرض الصور (متوافق مع Streamlit قديم/جديد)
 # ═══════════════════════════════════════════════════════════════════════
 
-FONT_DIR = "fonts"
-os.makedirs(FONT_DIR, exist_ok=True)
 
-
-class ArabicFontManager:
-    """Singleton يحمّل خط أميري للـ PDF، مع fallback على DejaVu."""
-
-    _instance = None
-
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._init()
-        return cls._instance
-
-    def _init(self):
-        self.font_name = 'Helvetica'
-        self.ready = False
-        if not REPORTLAB_AVAILABLE:
-            return
-
-        paths = [
-            os.path.join(FONT_DIR, "Amiri-Regular.ttf"),
-            "Amiri-Regular.ttf",
-            "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        ]
-
-        for p in paths:
-            if os.path.exists(p) and self._register(p):
-                return
-
-        try:
-            url = "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf"
-            target = os.path.join(FONT_DIR, "Amiri-Regular.ttf")
-            if not os.path.exists(target):
-                import urllib.request
-                urllib.request.urlretrieve(url, target)
-            self._register(target)
-        except Exception:
-            pass
-
-    def _register(self, path):
-        try:
-            pdfmetrics.registerFont(TTFont('TaworArabic', path))
-            self.font_name = 'TaworArabic'
-            self.ready = True
-            return True
-        except Exception:
-            return False
-
-
-font_mgr = ArabicFontManager()
-
-
-@lru_cache(maxsize=1500)
-def _ar_cached(text):
-    """يعرّب النص لسياق RTL في PDF (مع cache)."""
-    if not text:
-        return ""
-    if not ARABIC_AVAILABLE:
-        return str(text)
+def _img_stretch(img_data, caption=None):
+    """عرض الصورة بعرض الحاوية مع توافقية الإصدارات."""
     try:
-        return get_display(arabic_reshaper.reshape(str(text)), base_dir='R')
-    except Exception:
-        return str(text)
-
-
-def ar(text):
-    """اختصار لدالة التعريب."""
-    return _ar_cached(text)
+        st.image(img_data, caption=caption, use_container_width=True)
+    except TypeError:
+        st.image(img_data, caption=caption, width="stretch")
 
 
 # ═══════════════════════════════════════════════════════════════════════
