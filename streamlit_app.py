@@ -1844,3 +1844,2050 @@ def generate_milk_replacer_pdf(result: Dict) -> Optional[bytes]:
         return buf.getvalue()
     except Exception:
         return None
+# ═══════════════════════════════════════════════════════════════════════
+# ✅ v11.11.0 — نظام الموافقة على PDF
+# ═══════════════════════════════════════════════════════════════════════
+
+PDF_REQUESTS_FILE = "tawor_pdf_requests.json"
+PDF_STORAGE_DIR = "pdf_storage"
+os.makedirs(PDF_STORAGE_DIR, exist_ok=True)
+
+
+def _load_pdf_requests() -> Dict:
+    try:
+        if os.path.exists(PDF_REQUESTS_FILE):
+            with open(PDF_REQUESTS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict) and isinstance(data.get("requests"), list):
+                    return data
+    except Exception:
+        pass
+    return {"requests": []}
+
+
+def _save_pdf_requests(data: Dict) -> bool:
+    try:
+        tmp = PDF_REQUESTS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, PDF_REQUESTS_FILE)
+        return True
+    except Exception:
+        return False
+
+
+def _resolve_safe_pdf_path(request_id: str) -> Optional[str]:
+    try:
+        base_dir = os.path.realpath(PDF_STORAGE_DIR)
+        safe_id = os.path.basename(str(request_id or "").strip())
+        if not safe_id:
+            return None
+        if not safe_id.endswith(".pdf"):
+            safe_id = f"{safe_id}.pdf"
+        candidate = os.path.realpath(os.path.join(base_dir, safe_id))
+        if os.path.commonpath([base_dir, candidate]) != base_dir:
+            return None
+        return candidate
+    except Exception:
+        return None
+
+
+def create_pdf_request(
+    user_name: str,
+    user_role: str,
+    pdf_bytes: bytes,
+    doc_title: str,
+    doc_context: Dict = None,
+) -> str:
+    if not isinstance(pdf_bytes, (bytes, bytearray)) or len(pdf_bytes) == 0:
+        return "ERR_EMPTY_PDF"
+    try:
+        request_id = f"REQ_{datetime.now():%Y%m%d%H%M%S}_{random.randint(100, 999)}"
+        pdf_path = _resolve_safe_pdf_path(request_id)
+        if not pdf_path:
+            return "ERR_INVALID_PATH"
+        with open(pdf_path, "wb") as f:
+            f.write(bytes(pdf_bytes))
+
+        data = _load_pdf_requests()
+        data["requests"].append(
+            {
+                "id": request_id,
+                "user_name": _safe_sanitize(user_name, 50) or "غير محدد",
+                "user_role": _safe_sanitize(user_role, 30) or "user",
+                "doc_title": _safe_sanitize(doc_title, 100) or "تقرير PDF",
+                "doc_context": doc_context if isinstance(doc_context, dict) else {},
+                "pdf_path": pdf_path,
+                "status": "pending",
+                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "reviewed_at": None,
+                "rejection_reason": None,
+            }
+        )
+        data["requests"] = data["requests"][-200:]
+        if not _save_pdf_requests(data):
+            return "ERR_SAVE_FAILED"
+        return request_id
+    except Exception as e:
+        return f"ERR_{e}"
+
+
+def get_user_pending_request(user_name: str, doc_title: str) -> Optional[Dict]:
+    clean_user = _safe_sanitize(user_name, 50)
+    clean_title = _safe_sanitize(doc_title, 100)
+    data = _load_pdf_requests()
+    for req in reversed(data["requests"]):
+        if req.get("user_name") == clean_user and req.get("doc_title") == clean_title:
+            return req
+    return None
+
+
+def approve_pdf_request(request_id: str) -> bool:
+    data = _load_pdf_requests()
+    for req in data["requests"]:
+        if req.get("id") == request_id:
+            req["status"] = "approved"
+            req["reviewed_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            return _save_pdf_requests(data)
+    return False
+
+
+def reject_pdf_request(request_id: str, reason: str = "") -> bool:
+    data = _load_pdf_requests()
+    for req in data["requests"]:
+        if req.get("id") == request_id:
+            req["status"] = "rejected"
+            req["reviewed_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            req["rejection_reason"] = _safe_sanitize(reason, 200)
+            return _save_pdf_requests(data)
+    return False
+
+
+def _read_pdf_bytes(request_id: str) -> Optional[bytes]:
+    try:
+        path = _resolve_safe_pdf_path(request_id)
+        if path and os.path.exists(path):
+            with open(path, "rb") as f:
+                content = f.read()
+                return content if content else None
+    except Exception:
+        pass
+    return None
+
+
+# ═══ أزرار التواصل والاستشارة ═══
+
+
+def render_consultation_buttons(key_suffix: str = ""):
+    supervisor = _safe_sanitize(_get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور"), 80)
+    supervisor_title = _safe_sanitize(
+        _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"), 120
+    )
+    app_name = _safe_sanitize(_get_global("APP_NAME", "تاور نولجي"), 80)
+    wa_raw = str(_get_global("WHATSAPP_NUMBER", "") or "")
+    wa_clean = "".join(ch for ch in wa_raw if ch.isdigit())
+    owner_email = _safe_sanitize(_get_global("OWNER_EMAIL", ""), 120)
+
+    st.markdown(
+        f"""
+    <div style="background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+                padding: 20px; border-radius: 14px;
+                border: 2px solid #e65100; margin: 15px 0;
+                direction: rtl; text-align: right; unicode-bidi: embed;">
+        <h4 style="color:#e65100; margin:0 0 12px 0;">
+            🌾 للحصول على تركيبات علفية أكثر جودة
+        </h4>
+        <p style="color:#1a1a1a; margin:0 0 15px 0; font-size:1rem;">
+            الرجاء الضغط على الزر أدناه للتواصل مع
+            <b style="color:#c62828;">{supervisor}</b><br>
+            <span style="color:#1565c0;">{supervisor_title}</span>
+        </p>
+    </div>
+    """,
+        unsafe_allow_html=True,
+    )
+
+    col1, col2, col3 = st.columns(3)
+    consult_msg = urllib.parse.quote(
+        f"السلام عليكم {supervisor}،\nأرغب في استشارة حول تركيبة علفية.\nالمنصة: {app_name}"
+    )
+
+    with col1:
+        if wa_clean:
+            wa_url = f"https://wa.me/{wa_clean}?text={consult_msg}"
+            st.markdown(
+                f"""
+            <a href="{wa_url}" target="_blank" rel="noopener noreferrer"
+               style="display:block; padding:14px; background:#25d366;
+                      color:white; text-decoration:none; border-radius:10px;
+                      text-align:center; font-weight:700; font-size:1rem;
+                      border:2px solid #128c7e;">
+                📱 استشارة واتساب
+            </a>
+            """,
+                unsafe_allow_html=True,
+            )
+        else:
+            st.button("📱 واتساب غير متاح", disabled=True, use_container_width=True, key=f"wa_dis_{key_suffix}")
+
+    with col2:
+        if owner_email:
+            em_consult = (
+                f"mailto:{owner_email}?subject="
+                + urllib.parse.quote(f"طلب استشارة - {app_name}")
+                + "&body="
+                + urllib.parse.quote(
+                    f"السلام عليكم {supervisor}،\n\nأرغب في استشارة حول تركيبة علفية.\n\nجزاك الله خيراً"
+                )
+            )
+            st.markdown(
+                f"""
+            <a href="{em_consult}"
+               style="display:block; padding:14px; background:#1565c0;
+                      color:white; text-decoration:none; border-radius:10px;
+                      text-align:center; font-weight:700; font-size:1rem;
+                      border:2px solid #0d47a1;">
+                ✉️ استشارة بريد
+            </a>
+            """,
+                unsafe_allow_html=True,
+            )
+        else:
+            st.button("✉️ بريد غير متاح", disabled=True, use_container_width=True, key=f"em_dis_{key_suffix}")
+
+    with col3:
+        if wa_clean:
+            st.markdown(
+                f"""
+            <a href="tel:+{wa_clean}"
+               style="display:block; padding:14px; background:#c62828;
+                      color:white; text-decoration:none; border-radius:10px;
+                      text-align:center; font-weight:700; font-size:1rem;
+                      border:2px solid #8e0000;">
+                📞 اتصال مباشر
+            </a>
+            """,
+                unsafe_allow_html=True,
+            )
+        else:
+            st.button("📞 اتصال غير متاح", disabled=True, use_container_width=True, key=f"tel_dis_{key_suffix}")
+
+
+def render_pdf_download_with_approval(
+    pdf_bytes: bytes,
+    file_name: str,
+    doc_title: str,
+    user_role: str,
+    user_name: str = "",
+    doc_context: Dict = None,
+    key_suffix: str = "",
+):
+    """عرض زر تحميل PDF مع نظام الموافقة"""
+    if user_role == "owner":
+        if pdf_bytes:
+            st.download_button(
+                "📄 تحميل PDF (مالك)",
+                pdf_bytes,
+                file_name=file_name,
+                mime="application/pdf",
+                use_container_width=True,
+                type="primary",
+                key=f"pdf_direct_{key_suffix}",
+            )
+        else:
+            st.warning("⚠️ تعذر إنشاء ملف PDF لهذا التقرير")
+        return
+
+    resolved_user = _safe_sanitize(
+        user_name or st.session_state.get("chat_username", "مستخدم"), 50
+    ) or "مستخدم"
+    clean_title = _safe_sanitize(doc_title, 100) or "تقرير PDF"
+
+    existing = get_user_pending_request(resolved_user, clean_title)
+
+    if existing:
+        status = existing.get("status")
+        if status == "approved":
+            pdf_data = _read_pdf_bytes(existing["id"])
+            if pdf_data:
+                st.success("✅ تمت الموافقة بواسطة المالك — يمكنك التحميل الآن")
+                st.download_button(
+                    "📄 تحميل PDF (موافق عليه)",
+                    pdf_data,
+                    file_name=file_name,
+                    mime="application/pdf",
+                    use_container_width=True,
+                    type="primary",
+                    key=f"pdf_approved_{key_suffix}",
+                )
+            else:
+                st.error("⚠️ الملف غير متوفر — أعد طلب الموافقة")
+                if pdf_bytes and st.button(
+                    "📤 إرسال ملف جديد للموافقة",
+                    use_container_width=True,
+                    key=f"pdf_req_reupload_{key_suffix}",
+                ):
+                    rid = create_pdf_request(resolved_user, user_role, pdf_bytes, clean_title, doc_context)
+                    if rid.startswith("REQ_"):
+                        st.success(f"✅ تم إرسال الطلب: {rid}")
+                        st.rerun()
+        elif status == "pending":
+            st.warning(
+                f"⏳ طلبك قيد المراجعة من المالك\n"
+                f"رقم الطلب: `{existing['id']}`\n"
+                f"تاريخ الطلب: {existing['created_at']}"
+            )
+            st.info("💡 سيتم إعلامك عند الموافقة. يمكنك أيضاً التواصل مباشرة مع المشرف")
+        elif status == "rejected":
+            reason = existing.get("rejection_reason") or "غير محدد"
+            st.error(f"❌ تم رفض طلبك\nالسبب: {reason}")
+            if pdf_bytes and st.button(
+                "🔄 إعادة طلب الموافقة",
+                use_container_width=True,
+                key=f"pdf_req_retry_{key_suffix}",
+            ):
+                rid = create_pdf_request(resolved_user, user_role, pdf_bytes, clean_title, doc_context)
+                if rid.startswith("REQ_"):
+                    st.success(f"✅ تم إرسال طلب جديد: {rid}")
+                    st.rerun()
+                else:
+                    st.error(f"❌ فشل إرسال الطلب: {rid}")
+    else:
+        st.info("🔒 تحميل PDF يتطلب موافقة المالك\nاضغط على الزر لطلب الموافقة")
+        if pdf_bytes and st.button(
+            "📤 طلب موافقة على تحميل PDF",
+            type="primary",
+            use_container_width=True,
+            key=f"pdf_req_new_{key_suffix}",
+        ):
+            rid = create_pdf_request(resolved_user, user_role, pdf_bytes, clean_title, doc_context)
+            if rid.startswith("REQ_"):
+                st.success(f"✅ تم إرسال الطلب: {rid}\nسيتم المراجعة قريباً")
+                st.rerun()
+            else:
+                st.error(f"❌ فشل الطلب: {rid}")
+
+    st.markdown("---")
+    render_consultation_buttons(key_suffix)
+
+
+def render_pdf_requests_admin():
+    """إدارة طلبات الموافقة — للمالك فقط"""
+    st.markdown('<div class="section-title">📋 إدارة طلبات PDF</div>', unsafe_allow_html=True)
+
+    data = _load_pdf_requests()
+    requests = data.get("requests", [])
+
+    pending = [r for r in requests if r.get("status") == "pending"]
+    approved = [r for r in requests if r.get("status") == "approved"]
+    rejected = [r for r in requests if r.get("status") == "rejected"]
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("📊 الإجمالي", len(requests))
+    c2.metric("⏳ قيد المراجعة", len(pending))
+    c3.metric("✅ موافق عليها", len(approved))
+    c4.metric("❌ مرفوضة", len(rejected))
+
+    st.markdown("---")
+    tab1, tab2, tab3 = st.tabs(
+        [
+            f"⏳ قيد المراجعة ({len(pending)})",
+            f"✅ موافق عليها ({len(approved)})",
+            f"❌ مرفوضة ({len(rejected)})",
+        ]
+    )
+
+    with tab1:
+        if not pending:
+            st.info("💡 لا توجد طلبات معلقة")
+        else:
+            for req in reversed(pending):
+                req_id = req["id"]
+                with st.expander(
+                    f"📄 {req['doc_title']} — {req['user_name']} "
+                    f"({req['user_role']}) — {req['created_at']}"
+                ):
+                    st.markdown(f"**رقم الطلب:** `{req_id}`")
+                    st.markdown(f"**المستخدم:** {req['user_name']}")
+                    st.markdown(f"**الدور:** {req['user_role']}")
+                    st.markdown(f"**المستند:** {req['doc_title']}")
+                    st.markdown(f"**التاريخ:** {req['created_at']}")
+                    if isinstance(req.get("doc_context"), dict) and req["doc_context"]:
+                        st.markdown("**تفاصيل:**")
+                        for k, v in req["doc_context"].items():
+                            st.markdown(f"- {_safe_sanitize(k, 50)}: {_safe_sanitize(v, 100)}")
+
+                    pdf_preview = _read_pdf_bytes(req_id)
+                    if pdf_preview:
+                        st.download_button(
+                            "👁️ معاينة PDF",
+                            pdf_preview,
+                            file_name=f"{req_id}_preview.pdf",
+                            mime="application/pdf",
+                            use_container_width=True,
+                            key=f"preview_{req_id}",
+                        )
+                    else:
+                        st.caption("⚠️ ملف المعاينة غير موجود على القرص")
+
+                    ac1, ac2 = st.columns(2)
+                    with ac1:
+                        if st.button("✅ موافقة", type="primary", use_container_width=True, key=f"approve_{req_id}"):
+                            if approve_pdf_request(req_id):
+                                st.success("✅ تمت الموافقة")
+                                st.rerun()
+                    with ac2:
+                        if st.button("❌ رفض", use_container_width=True, key=f"reject_{req_id}"):
+                            st.session_state[f"show_reject_{req_id}"] = True
+
+                    if st.session_state.get(f"show_reject_{req_id}"):
+                        reason = st.text_input("سبب الرفض:", key=f"reject_reason_{req_id}")
+                        if st.button("تأكيد الرفض", key=f"confirm_reject_{req_id}"):
+                            if reject_pdf_request(req_id, reason):
+                                st.session_state[f"show_reject_{req_id}"] = False
+                                st.success("تم الرفض")
+                                st.rerun()
+
+    with tab2:
+        if not approved:
+            st.info("💡 لا توجد طلبات موافق عليها")
+        else:
+            for req in reversed(approved[-30:]):
+                st.markdown(f"✅ **{req['doc_title']}** — {req['user_name']} ({req['created_at']})")
+
+    with tab3:
+        if not rejected:
+            st.info("💡 لا توجد طلبات مرفوضة")
+        else:
+            for req in reversed(rejected[-30:]):
+                st.markdown(f"❌ **{req['doc_title']}** — {req['user_name']} ({req['created_at']})")
+                if req.get("rejection_reason"):
+                    st.caption(f"السبب: {req['rejection_reason']}")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# ✅ v11.11.0 — الفيديو التعريفي
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def get_intro_video_path() -> Optional[str]:
+    for p in ["intro_video.mp4", "intro.mp4", "تعريفي.mp4", "tutorial.mp4", "video/intro.mp4"]:
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def render_welcome_with_video() -> bool:
+    if "video_watched" not in st.session_state:
+        st.session_state["video_watched"] = False
+
+    if st.session_state["video_watched"]:
+        return False
+
+    video_path = get_intro_video_path()
+
+    st.markdown(
+        """
+    <div style="background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+                padding: 20px; border-radius: 16px;
+                border: 3px solid #2e7d32; margin: 20px 0;
+                direction: rtl; text-align: right; unicode-bidi: embed;">
+        <h3 style="color:#1b5e20; margin: 0 0 10px 0;">🎬 مرحباً بك في تاور نولجي</h3>
+        <p style="color:#555; margin: 0;">شاهد الفيديو التعريفي لفهم كيفية استخدام المنصة</p>
+    </div>
+    """,
+        unsafe_allow_html=True,
+    )
+
+    if video_path:
+        try:
+            st.video(video_path)
+        except Exception as e:
+            st.warning(f"⚠️ تعذر تشغيل الفيديو: {e}")
+    else:
+        st.info("📹 ضع ملف `intro_video.mp4` في مجلد التطبيق ليظهر تلقائياً")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("✅ شاهدت الفيديو — متابعة", type="primary", use_container_width=True, key="video_continue"):
+            st.session_state["video_watched"] = True
+            st.rerun()
+    with col2:
+        if st.button("⏭️ تخطي", use_container_width=True, key="video_skip"):
+            st.session_state["video_watched"] = True
+            st.rerun()
+
+    return True
+
+
+# ═══ الصور الحقيقية ═══
+ANIMAL_IMAGES = {
+    "أبقار": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Cow_female_black_white.jpg/1024px-Cow_female_black_white.jpg",
+    "أغنام": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Sheep_in_lesser_himalayas.JPG/1024px-Sheep_in_lesser_himalayas.JPG",
+    "ماعز": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Goat_chewing_a_can_%28cropped%29.jpg/1024px-Goat_chewing_a_can_%28cropped%29.jpg",
+    "إبل": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Camel_in_Dubai.jpg/1024px-Camel_in_Dubai.jpg",
+    "خيول": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Nokota_Horses_cropped.jpg/1024px-Nokota_Horses_cropped.jpg",
+    "دواجن": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Hen_in_a_field.jpg/1024px-Hen_in_a_field.jpg",
+    "أسماك": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tilapia_nilotica.jpg/1024px-Tilapia_nilotica.jpg",
+    "أرانب": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Oryctolagus_cuniculus_Tasmania_2.jpg/1024px-Oryctolagus_cuniculus_Tasmania_2.jpg",
+    "سمان": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Coturnix_coturnix_%28aka%29.jpg/1024px-Coturnix_coturnix_%28aka%29.jpg",
+    "عام": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Cow_female_black_white.jpg/1024px-Cow_female_black_white.jpg",
+}
+
+
+@st.cache_data(ttl=3600)
+def _load_first_existing_b64(paths_tuple) -> Optional[str]:
+    for p in paths_tuple:
+        if p and os.path.exists(p) and os.path.getsize(p) > 0:
+            try:
+                with open(p, "rb") as f:
+                    return base64.b64encode(f.read()).decode("utf-8")
+            except Exception:
+                pass
+    return None
+
+
+def get_img_b64(paths) -> Optional[str]:
+    if not paths:
+        return None
+    return _load_first_existing_b64(tuple(paths))
+
+
+def get_owner_photo() -> Optional[str]:
+    return _load_first_existing_b64(("24027.jpg", "owner.jpg", "owner.png", "14686.jpg", "assets/owner.jpg"))
+
+
+img_base64 = get_img_b64(_get_global("PHOTO_OPTIONS", ()))
+owner_b64 = get_owner_photo()
+
+# ═══════════════════════════════════════════════════════════════════════
+# مربط الخيول + الحظائر
+# ═══════════════════════════════════════════════════════════════════════
+
+HORSE_STALL_SCIENCE = {
+    "box_standard": {
+        "width": 3.5,
+        "length": 3.5,
+        "area": 12.25,
+        "name_ar": "مربط صندوقي قياسي",
+        "usage": "حصان 500-600 كجم",
+    },
+    "box_large": {
+        "width": 4.0,
+        "length": 4.0,
+        "area": 16.0,
+        "name_ar": "مربط كبير",
+        "usage": "حصان >600",
+    },
+    "box_foaling": {
+        "width": 4.0,
+        "length": 5.0,
+        "area": 20.0,
+        "name_ar": "مربط ولادة",
+        "usage": "فرس حامل",
+    },
+    "box_pony": {
+        "width": 3.0,
+        "length": 3.0,
+        "area": 9.0,
+        "name_ar": "مربط بوني",
+        "usage": "بوني",
+    },
+}
+
+HORSE_BARN_SCIENCE = {
+    "aisle_width_m": 3.5,
+    "ceiling_height_m": 4.0,
+    "wall_height_m": 3.5,
+    "door_width_m": 1.3,
+    "door_height_m": 2.4,
+    "front_partition_m": 1.5,
+    "side_partition_m": 2.0,
+    "bedding_cm": 20,
+    "ach_winter": 5,
+    "ach_summer": 25,
+    "fresh_air_m3h_per_horse": 30,
+    "window_area_pct": 0.10,
+    "service_room_m2": 25,
+    "tack_room_m2": 12,
+    "wash_bay_m2": 16,
+    "hay_storage_m2": 20,
+}
+
+
+def calculate_horse_barn_scientific(
+    num_horses: int, stall_type: str = "box_standard", include_service: bool = True
+) -> Dict:
+    num_horses = max(1, int(num_horses or 1))
+    if stall_type not in HORSE_STALL_SCIENCE:
+        stall_type = "box_standard"
+    stall = HORSE_STALL_SCIENCE[stall_type]
+    sci = HORSE_BARN_SCIENCE
+
+    if num_horses <= 4:
+        rows = 1
+        stalls_per_row = num_horses
+    else:
+        rows = 2
+        stalls_per_row = (num_horses + 1) // 2
+
+    row_length = stalls_per_row * stall["width"]
+    aisle_w = sci["aisle_width_m"]
+    building_width = (rows * stall["length"]) + aisle_w + 1.0
+    building_length = row_length + 2.0
+    stall_area_total = num_horses * stall["area"]
+    aisle_area = building_length * aisle_w
+    service_area = (
+        (sci["service_room_m2"] + sci["tack_room_m2"] + sci["wash_bay_m2"] + sci["hay_storage_m2"])
+        if include_service
+        else 0.0
+    )
+    total_area = building_width * building_length + service_area
+    building_volume = building_width * building_length * sci["ceiling_height_m"]
+
+    vent_summer = building_volume * sci["ach_summer"]
+    vent_winter = building_volume * sci["ach_winter"]
+    vent_summer_cfm = vent_summer * 35.3147 / 60.0
+    vent_winter_cfm = vent_winter * 35.3147 / 60.0
+    tunnel_fans = max(1, int(np.ceil(vent_summer_cfm / 20000.0)))
+    side_fans = max(1, int(np.ceil(vent_winter_cfm / 8000.0)))
+
+    wall_area = 2 * building_length * sci["wall_height_m"] + 2 * building_width * sci["wall_height_m"]
+    window_area = wall_area * sci["window_area_pct"]
+    light_fixtures = max(1, int(np.ceil(total_area / 80.0)))
+    water_day = num_horses * 45
+
+    cost_structure = building_width * building_length * 90
+    cost_roof = building_width * building_length * 35
+    cost_stalls = num_horses * stall["area"] * 180
+    cost_aisle_floor = aisle_area * 45
+    cost_service = service_area * 40
+    cost_ventilation = tunnel_fans * 500 + side_fans * 300
+    cost_lighting = light_fixtures * 60
+    cost_windows = window_area * 120
+    cost_total = round(
+        cost_structure
+        + cost_roof
+        + cost_stalls
+        + cost_aisle_floor
+        + cost_service
+        + cost_ventilation
+        + cost_lighting
+        + cost_windows,
+        0,
+    )
+
+    return {
+        "is_horse_barn": True,
+        "num_horses": num_horses,
+        "stall_type": stall_type,
+        "stall_type_ar": stall["name_ar"],
+        "stall_width_m": stall["width"],
+        "stall_length_m": stall["length"],
+        "stall_dimensions": f"{stall['width']}×{stall['length']} م",
+        "stall_area_m2": stall["area"],
+        "stalls_per_row": stalls_per_row,
+        "rows_count": rows,
+        "building_width_m": round(building_width, 2),
+        "building_length_m": round(building_length, 2),
+        "building_height_m": sci["ceiling_height_m"],
+        "total_area_m2": round(total_area, 2),
+        "volume_m3": round(building_volume, 1),
+        "vent_summer_m3h": int(vent_summer),
+        "vent_winter_m3h": int(vent_winter),
+        "vent_summer_cfm": int(vent_summer_cfm),
+        "vent_winter_cfm": int(vent_winter_cfm),
+        "tunnel_fans_count": tunnel_fans,
+        "side_fans_count": side_fans,
+        "tunnel_fans_hp_total": tunnel_fans * 2.0,
+        "side_fans_hp_total": side_fans * 1.0,
+        "door_dimensions": f"{sci['door_width_m']}×{sci['door_height_m']} م",
+        "doors_count": num_horses,
+        "window_area_m2": round(window_area, 2),
+        "bedding_cm": sci["bedding_cm"],
+        "bedding_m3": round(stall_area_total * sci["bedding_cm"] / 100.0, 1),
+        "water_per_day_L": water_day,
+        "light_fixtures": light_fixtures,
+        "lighting_lux": 200,
+        "cost_structure_usd": round(cost_structure, 0),
+        "cost_roof_usd": round(cost_roof, 0),
+        "cost_stalls_usd": round(cost_stalls, 0),
+        "cost_aisle_floor_usd": round(cost_aisle_floor, 0),
+        "cost_service_usd": round(cost_service, 0),
+        "cost_ventilation_usd": round(cost_ventilation, 0),
+        "cost_lighting_usd": round(cost_lighting, 0),
+        "cost_windows_usd": round(cost_windows, 0),
+        "cost_total_usd": cost_total,
+        "reference": "NRC (2007) Horses + MWPS-1",
+        "standard": {"name_ar": "خيول - مربط علمي"},
+        "count": num_horses,
+        "length_m": round(building_length, 2),
+        "width_m": round(building_width, 2),
+        "ridge_height_m": sci["ceiling_height_m"] + 1.5,
+        "roof_type": "gable",
+        "slope_pct": 25.0,
+        "feeders_count": num_horses * 2,
+        "drinkers_count": num_horses,
+        "feeder_type": "معلف",
+        "drinker_type": "حوض",
+        "total_feeder_length_m": round(num_horses * 1.2, 1),
+        "total_drinker_length_m": round(num_horses * 0.6, 1),
+        "cooling_pad_enabled": False,
+        "cooling_pad_area_m2": 0,
+        "structure_type": "هيكل خشبي/معدني",
+        "steel_weight_kg": round(building_width * building_length * 30.0, 0),
+        "roof_material": "صاج + عزل",
+        "wall_material": "خشب + شبك",
+        "floor_material": "خرسانة + نشارة",
+        "insulation_area_m2": round((building_width * building_length) + wall_area * 0.6, 2),
+        "insulation_thickness_mm": 30,
+        "barn_key": "خيول_مربط",
+        "vent_flow_summer_m3h": int(vent_summer),
+        "vent_flow_winter_m3h": int(vent_winter),
+        "vent_flow_summer_cfm": int(vent_summer_cfm),
+        "vent_flow_winter_cfm": int(vent_winter_cfm),
+        "vent_open_area_m2": round(window_area, 2),
+        "ventilation_type": "نفق",
+        "tunnel_fan_spec": "120 سم — 20000 CFM",
+        "side_fan_spec": "90 سم — 8000 CFM",
+        "roof_area_m2": round(building_width * building_length * 1.15, 2),
+        "wall_area_m2": round(wall_area, 2),
+        "light_hours": 14,
+        "light_watts_total": light_fixtures * 60,
+        "water_per_head_L": 45,
+        "aisle_m": aisle_w,
+        "central_aisle": True,
+    }
+
+
+BARN_DESIGN_STANDARDS = {
+    "دواجن_لاحم": {
+        "name_ar": "دواجن لاحم",
+        "area_per_head": 0.10,
+        "feeder_cm_per_head": 5.0,
+        "drinker_cm_per_head": 2.5,
+        "height_m": 2.8,
+        "width_m": 12.0,
+        "ach_summer": 60,
+        "ach_winter": 8,
+        "vent_open_ratio": 0.20,
+        "roof_type": "gable",
+        "slope_pct": 20.0,
+        "feeder_type": "خطية",
+        "drinker_type": "حلمات",
+        "aisle_m": 1.2,
+        "central_aisle": True,
+        "structure_type": "هيكل معدني",
+        "roof_material": "ساندوتش",
+        "wall_material": "ستائر",
+        "floor_material": "خرسانة",
+        "insulation_thickness_cm": 5.0,
+        "ventilation_type": "نفق",
+        "tunnel_fan_cfm": 12000,
+        "tunnel_fan_hp": 1.5,
+        "tunnel_fan_diameter_cm": 90,
+        "side_fan_cfm": 5000,
+        "side_fan_hp": 0.75,
+        "cooling_pad_enabled": True,
+        "cooling_pad_m2_per_1000cfm": 0.5,
+        "lighting_lux": 30,
+        "light_hours": 18,
+        "water_per_head_L": 0.25,
+    },
+    "أبقار": {
+        "name_ar": "أبقار",
+        "area_per_head": 5.0,
+        "feeder_cm_per_head": 70.0,
+        "drinker_cm_per_head": 6.0,
+        "height_m": 4.5,
+        "width_m": 15.0,
+        "ach_summer": 25,
+        "ach_winter": 4,
+        "vent_open_ratio": 0.35,
+        "roof_type": "gable",
+        "slope_pct": 20.0,
+        "feeder_type": "وسطية",
+        "drinker_type": "حوض",
+        "aisle_m": 3.5,
+        "central_aisle": True,
+        "structure_type": "هيكل معدني ثقيل",
+        "roof_material": "صاج",
+        "wall_material": "شبك",
+        "floor_material": "خرسانة",
+        "insulation_thickness_cm": 3.0,
+        "ventilation_type": "تقطيعي",
+        "tunnel_fan_cfm": 20000,
+        "tunnel_fan_hp": 2.0,
+        "tunnel_fan_diameter_cm": 120,
+        "side_fan_cfm": 8000,
+        "side_fan_hp": 1.0,
+        "cooling_pad_enabled": False,
+        "cooling_pad_m2_per_1000cfm": 0.4,
+        "lighting_lux": 200,
+        "light_hours": 16,
+        "water_per_head_L": 80,
+    },
+    "أغنام": {
+        "name_ar": "أغنام",
+        "area_per_head": 1.5,
+        "feeder_cm_per_head": 35.0,
+        "drinker_cm_per_head": 4.0,
+        "height_m": 3.5,
+        "width_m": 10.0,
+        "ach_summer": 30,
+        "ach_winter": 5,
+        "vent_open_ratio": 0.30,
+        "roof_type": "gable",
+        "slope_pct": 25.0,
+        "feeder_type": "خرسانية",
+        "drinker_type": "حوض",
+        "aisle_m": 2.0,
+        "central_aisle": True,
+        "structure_type": "هيكل معدني",
+        "roof_material": "صاج",
+        "wall_material": "شبك",
+        "floor_material": "خرسانة",
+        "insulation_thickness_cm": 2.5,
+        "ventilation_type": "طبيعي",
+        "tunnel_fan_cfm": 14000,
+        "tunnel_fan_hp": 1.5,
+        "tunnel_fan_diameter_cm": 90,
+        "side_fan_cfm": 6000,
+        "side_fan_hp": 1.0,
+        "cooling_pad_enabled": False,
+        "cooling_pad_m2_per_1000cfm": 0.3,
+        "lighting_lux": 100,
+        "light_hours": 14,
+        "water_per_head_L": 6,
+    },
+    "إبل": {
+        "name_ar": "إبل",
+        "area_per_head": 10.0,
+        "feeder_cm_per_head": 100.0,
+        "drinker_cm_per_head": 8.0,
+        "height_m": 4.5,
+        "width_m": 15.0,
+        "ach_summer": 20,
+        "ach_winter": 4,
+        "vent_open_ratio": 0.40,
+        "roof_type": "gable",
+        "slope_pct": 20.0,
+        "feeder_type": "مرتفعة",
+        "drinker_type": "حوض كبير",
+        "aisle_m": 4.0,
+        "central_aisle": True,
+        "structure_type": "هيكل ثقيل",
+        "roof_material": "صاج",
+        "wall_material": "شبك",
+        "floor_material": "رمل",
+        "insulation_thickness_cm": 3.0,
+        "ventilation_type": "طبيعي",
+        "tunnel_fan_cfm": 20000,
+        "tunnel_fan_hp": 2.0,
+        "tunnel_fan_diameter_cm": 120,
+        "side_fan_cfm": 8000,
+        "side_fan_hp": 1.0,
+        "cooling_pad_enabled": True,
+        "cooling_pad_m2_per_1000cfm": 0.4,
+        "lighting_lux": 100,
+        "light_hours": 12,
+        "water_per_head_L": 50,
+    },
+    "سمان": {
+        "name_ar": "سمان",
+        "area_per_head": 0.025,
+        "feeder_cm_per_head": 2.0,
+        "drinker_cm_per_head": 1.0,
+        "height_m": 2.0,
+        "width_m": 6.0,
+        "ach_summer": 50,
+        "ach_winter": 8,
+        "vent_open_ratio": 0.25,
+        "roof_type": "mono",
+        "slope_pct": 15.0,
+        "feeder_type": "خطية",
+        "drinker_type": "حلمات",
+        "aisle_m": 0.8,
+        "central_aisle": False,
+        "structure_type": "خفيف",
+        "roof_material": "ساندوبانل",
+        "wall_material": "شبك",
+        "floor_material": "بطاريات",
+        "insulation_thickness_cm": 4.0,
+        "ventilation_type": "نفق",
+        "tunnel_fan_cfm": 10000,
+        "tunnel_fan_hp": 1.0,
+        "tunnel_fan_diameter_cm": 60,
+        "side_fan_cfm": 4000,
+        "side_fan_hp": 0.75,
+        "cooling_pad_enabled": True,
+        "cooling_pad_m2_per_1000cfm": 0.5,
+        "lighting_lux": 20,
+        "light_hours": 16,
+        "water_per_head_L": 0.06,
+    },
+    "أرانب": {
+        "name_ar": "أرانب",
+        "area_per_head": 0.30,
+        "feeder_cm_per_head": 8.0,
+        "drinker_cm_per_head": 2.0,
+        "height_m": 2.5,
+        "width_m": 8.0,
+        "ach_summer": 40,
+        "ach_winter": 6,
+        "vent_open_ratio": 0.25,
+        "roof_type": "gable",
+        "slope_pct": 20.0,
+        "feeder_type": "معدنية",
+        "drinker_type": "نبل",
+        "aisle_m": 1.2,
+        "central_aisle": True,
+        "structure_type": "خفيف",
+        "roof_material": "ساندوتش",
+        "wall_material": "شبك",
+        "floor_material": "بطاريات",
+        "insulation_thickness_cm": 3.0,
+        "ventilation_type": "نفق",
+        "tunnel_fan_cfm": 8000,
+        "tunnel_fan_hp": 0.75,
+        "tunnel_fan_diameter_cm": 60,
+        "side_fan_cfm": 3000,
+        "side_fan_hp": 0.5,
+        "cooling_pad_enabled": True,
+        "cooling_pad_m2_per_1000cfm": 0.4,
+        "lighting_lux": 30,
+        "light_hours": 16,
+        "water_per_head_L": 0.35,
+    },
+}
+
+
+def calculate_barn_dimensions(key: str, count: int, barn_system: str = "أرضي مفتوح") -> Optional[Dict]:
+    std = BARN_DESIGN_STANDARDS.get(key)
+    if not std:
+        return None
+    count = max(1, int(count or 1))
+    area = count * float(std["area_per_head"])
+    width = max(float(std["width_m"]), 1.0)
+    length = max(area / width, 6.0)
+    height = max(float(std["height_m"]), 1.0)
+    volume = length * width * height
+    roof_rise = (width / 2.0) * (float(std["slope_pct"]) / 100.0)
+    ridge = height + roof_rise
+    roof_area = length * width * 1.15
+    wall_area = 2 * length * height + 2 * width * height
+    floor_area = length * width
+
+    feeders = max(1, int(np.ceil(count * float(std["feeder_cm_per_head"]) / 300.0)))
+    drinkers = max(1, int(np.ceil(count * float(std["drinker_cm_per_head"]) / 200.0)))
+
+    vent_summer = volume * float(std["ach_summer"])
+    vent_winter = volume * float(std["ach_winter"])
+    vent_summer_cfm = vent_summer * 35.3147 / 60.0
+    vent_winter_cfm = vent_winter * 35.3147 / 60.0
+    tunnel_fans = max(1, int(np.ceil(vent_summer_cfm / max(float(std.get("tunnel_fan_cfm", 12000.0)), 1.0))))
+    side_fans = max(1, int(np.ceil(vent_winter_cfm / max(float(std.get("side_fan_cfm", 5000.0)), 1.0))))
+
+    cooling_pad = 0.0
+    if std.get("cooling_pad_enabled", False):
+        cooling_pad = round(vent_summer_cfm * float(std.get("cooling_pad_m2_per_1000cfm", 0.4)) / 1000.0, 2)
+
+    light_fixtures = max(1, int(np.ceil(floor_area / 100.0)))
+    water_day = count * float(std["water_per_head_L"])
+
+    cost_structure = floor_area * 60
+    cost_roof = roof_area * 25
+    cost_walls = wall_area * 15
+    cost_floor = floor_area * 30
+    cost_fans = tunnel_fans * 450 + side_fans * 250
+    cost_cooling = cooling_pad * 80
+    cost_lighting = light_fixtures * 40
+    cost_feeders = feeders * 180
+    cost_drinkers = drinkers * 90
+    cost_total = round(
+        cost_structure
+        + cost_roof
+        + cost_walls
+        + cost_floor
+        + cost_fans
+        + cost_cooling
+        + cost_lighting
+        + cost_feeders
+        + cost_drinkers,
+        0,
+    )
+
+    return {
+        "standard": std,
+        "barn_system": barn_system,
+        "count": count,
+        "total_area_m2": round(area, 2),
+        "length_m": round(length, 2),
+        "width_m": round(width, 2),
+        "height_m": round(height, 2),
+        "ridge_height_m": round(ridge, 2),
+        "volume_m3": round(volume, 1),
+        "roof_type": std["roof_type"],
+        "slope_pct": std["slope_pct"],
+        "roof_area_m2": round(roof_area, 2),
+        "wall_area_m2": round(wall_area, 2),
+        "feeders_count": feeders,
+        "drinkers_count": drinkers,
+        "total_feeder_length_m": round(count * float(std["feeder_cm_per_head"]) / 100.0, 1),
+        "total_drinker_length_m": round(count * float(std["drinker_cm_per_head"]) / 100.0, 1),
+        "feeder_type": std.get("feeder_type", "خطية"),
+        "drinker_type": std.get("drinker_type", "حوض"),
+        "vent_flow_summer_m3h": int(vent_summer),
+        "vent_flow_winter_m3h": int(vent_winter),
+        "vent_flow_summer_cfm": int(vent_summer_cfm),
+        "vent_flow_winter_cfm": int(vent_winter_cfm),
+        "vent_open_area_m2": round(length * height * float(std["vent_open_ratio"]), 2),
+        "ventilation_type": std.get("ventilation_type", "نفق"),
+        "tunnel_fans_count": tunnel_fans,
+        "tunnel_fan_spec": f"{std['tunnel_fan_diameter_cm']}\" — {std['tunnel_fan_cfm']} CFM",
+        "tunnel_fans_hp_total": tunnel_fans * float(std["tunnel_fan_hp"]),
+        "side_fans_count": side_fans,
+        "side_fan_spec": f"{std['side_fan_cfm']} CFM",
+        "side_fans_hp_total": side_fans * float(std["side_fan_hp"]),
+        "cooling_pad_area_m2": cooling_pad,
+        "cooling_pad_enabled": std.get("cooling_pad_enabled", False),
+        "structure_type": std.get("structure_type", "هيكل معدني"),
+        "steel_weight_kg": round(floor_area * 25.0, 1),
+        "roof_material": std.get("roof_material", "ساندوتش"),
+        "wall_material": std.get("wall_material", "ستائر"),
+        "floor_material": std.get("floor_material", "خرسانة"),
+        "roof_material_area_m2": round(roof_area, 2),
+        "insulation_area_m2": round(roof_area + wall_area * 0.6, 2),
+        "insulation_thickness_mm": float(std.get("insulation_thickness_cm", 3.0)) * 10,
+        "lighting_lux": std.get("lighting_lux", 30),
+        "light_hours": std.get("light_hours", 16),
+        "light_fixtures": light_fixtures,
+        "light_watts_total": 15 * light_fixtures,
+        "water_per_head_L": std.get("water_per_head_L", 6),
+        "water_per_day_L": round(water_day, 1),
+        "cost_structure_usd": round(cost_structure, 0),
+        "cost_roof_usd": round(cost_roof, 0),
+        "cost_walls_usd": round(cost_walls, 0),
+        "cost_floor_usd": round(cost_floor, 0),
+        "cost_fans_tunnel_usd": tunnel_fans * 450,
+        "cost_fans_side_usd": side_fans * 250,
+        "cost_cooling_pad_usd": round(cooling_pad * 80, 0),
+        "cost_lighting_usd": light_fixtures * 40,
+        "cost_feeders_usd": feeders * 180,
+        "cost_drinkers_usd": drinkers * 90,
+        "cost_total_usd": cost_total,
+        "aisle_m": std.get("aisle_m", 1.5),
+        "central_aisle": std.get("central_aisle", True),
+        "temp_optimal": 20,
+        "barn_key": key,
+    }
+
+
+def create_barn_3d_figure(dims: Dict):
+    """3D مع إسطبلات خيول محسّنة"""
+    if not PLOTLY_AVAILABLE or not isinstance(dims, dict):
+        return None
+    try:
+        std = dims.get("standard") or {"name_ar": "حظيرة"}
+        L = max(float(dims.get("length_m", 10.0) or 10.0), 1.0)
+        W = max(float(dims.get("width_m", 8.0) or 8.0), 1.0)
+        H = max(float(dims.get("height_m", 3.0) or 3.0), 1.0)
+        RH = max(float(dims.get("ridge_height_m", H + 1.0) or H + 1.0), H)
+        max_dim = max(L, W, RH, 1.0)
+        ax_x, ax_y, ax_z = L / max_dim, W / max_dim, max(RH / max_dim, 0.15)
+
+        fig = go.Figure()
+
+        fig.add_trace(
+            go.Mesh3d(
+                x=[0, L, L, 0],
+                y=[0, 0, W, W],
+                z=[0, 0, 0, 0],
+                i=[0, 0],
+                j=[1, 2],
+                k=[2, 3],
+                color="#d7ccc8",
+                opacity=0.7,
+                name="الأرضية",
+                hoverinfo="skip",
+            )
+        )
+
+        for xp in [0, L]:
+            fig.add_trace(
+                go.Mesh3d(
+                    x=[xp] * 4,
+                    y=[0, W, W, 0],
+                    z=[0, 0, H, H],
+                    i=[0, 0],
+                    j=[1, 2],
+                    k=[2, 3],
+                    color="#a1887f",
+                    opacity=0.3,
+                    showlegend=False,
+                    hoverinfo="skip",
+                )
+            )
+        for yp in [0, W]:
+            fig.add_trace(
+                go.Mesh3d(
+                    x=[0, L, L, 0],
+                    y=[yp] * 4,
+                    z=[0, 0, H, H],
+                    i=[0, 0],
+                    j=[1, 2],
+                    k=[2, 3],
+                    color="#a1887f",
+                    opacity=0.3,
+                    showlegend=False,
+                    hoverinfo="skip",
+                )
+            )
+
+        if dims.get("roof_type") == "gable":
+            fig.add_trace(
+                go.Mesh3d(
+                    x=[0, L, L, 0],
+                    y=[0, 0, W / 2, W / 2],
+                    z=[H, H, RH, RH],
+                    i=[0, 0],
+                    j=[1, 2],
+                    k=[2, 3],
+                    color="#8d6e63",
+                    opacity=0.55,
+                    name="السقف",
+                    hoverinfo="skip",
+                )
+            )
+            fig.add_trace(
+                go.Mesh3d(
+                    x=[0, L, L, 0],
+                    y=[W / 2, W / 2, W, W],
+                    z=[RH, RH, H, H],
+                    i=[0, 0],
+                    j=[1, 2],
+                    k=[2, 3],
+                    color="#8d6e63",
+                    opacity=0.55,
+                    showlegend=False,
+                    hoverinfo="skip",
+                )
+            )
+
+        fan_count = int(dims.get("tunnel_fans_count", 0) or 0)
+        for i in range(min(fan_count, 20)):
+            xc = L - 0.05
+            yc = (i + 0.5) * (W / max(fan_count, 1))
+            fig.add_trace(
+                go.Scatter3d(
+                    x=[xc],
+                    y=[yc],
+                    z=[H * 0.5],
+                    mode="markers+text",
+                    marker=dict(size=15, color="#1976d2", symbol="circle"),
+                    text=[f"م{i+1}"],
+                    textposition="middle center",
+                    textfont=dict(size=8, color="white"),
+                    name="مروحة" if i == 0 else None,
+                    showlegend=(i == 0),
+                )
+            )
+
+        side_count = int(dims.get("side_fans_count", 0) or 0)
+        for i in range(min(side_count, 20)):
+            xc = (i + 0.5) * (L / max(side_count, 1))
+            fig.add_trace(
+                go.Scatter3d(
+                    x=[xc],
+                    y=[0.1],
+                    z=[H * 0.7],
+                    mode="markers",
+                    marker=dict(size=10, color="#00897b", symbol="diamond"),
+                    name="مروحة جانبية" if i == 0 else None,
+                    showlegend=(i == 0),
+                )
+            )
+
+        aisle = float(dims.get("aisle_m", 1.5) or 1.5)
+        fw = 0.6
+        if dims.get("central_aisle", True) and W > 8:
+            fpos = [W / 2 - aisle / 2 - fw, W / 2 + aisle / 2]
+        else:
+            fpos = [0.8, W - 1.4]
+        for idx, yp in enumerate(fpos):
+            if yp < 0 or yp + fw > W or L <= 1.0:
+                continue
+            xv = [0.5, L - 0.5, L - 0.5, 0.5, 0.5, L - 0.5, L - 0.5, 0.5]
+            yv = [yp, yp, yp + fw, yp + fw, yp, yp, yp + fw, yp + fw]
+            zv = [0, 0, 0, 0, 0.35, 0.35, 0.35, 0.35]
+            ii = [0, 0, 4, 4, 0, 0, 3, 3, 0, 0, 1, 1]
+            ji = [1, 2, 6, 7, 4, 5, 2, 6, 3, 7, 5, 6]
+            ki = [2, 3, 5, 6, 5, 1, 6, 7, 7, 4, 6, 2]
+            fig.add_trace(
+                go.Mesh3d(
+                    x=xv,
+                    y=yv,
+                    z=zv,
+                    i=ii,
+                    j=ji,
+                    k=ki,
+                    color="#ff8f00",
+                    opacity=0.9,
+                    name="معلف" if idx == 0 else None,
+                    showlegend=(idx == 0),
+                    hoverinfo="skip",
+                )
+            )
+
+        nd = int(dims.get("drinkers_count", 0) or 0)
+        for i in range(min(nd, 20)):
+            xc = (i + 0.5) * (L / max(nd, 1))
+            yc = W - aisle - 0.5 if dims.get("central_aisle", True) else W - 1.5
+            fig.add_trace(
+                go.Scatter3d(
+                    x=[xc],
+                    y=[min(max(yc, 0.2), W - 0.2)],
+                    z=[0.4],
+                    mode="markers+text",
+                    marker=dict(size=10, color="#1976d2", symbol="diamond"),
+                    text=[f"م{i+1}"],
+                    textposition="top center",
+                    textfont=dict(size=8, color="#0d47a1"),
+                    name="سقاية" if i == 0 else None,
+                    showlegend=(i == 0),
+                )
+            )
+
+        count = int(dims.get("count", dims.get("num_horses", 100)) or 100)
+
+        if not dims.get("is_horse_barn"):
+            apr = min(20, max(1, int(np.sqrt(max(count, 1)))))
+            ax_, ay_, az_ = [], [], []
+            for ri in range(apr):
+                for ci in range(apr):
+                    if len(ax_) > 200:
+                        break
+                    xp = 0.8 + ci * max(L - 1.6, 0.5) / apr
+                    yp = 1.0 + ri * max(W - 2.0, 0.5) / apr
+                    ax_.append(xp)
+                    ay_.append(yp)
+                    az_.append(0.15)
+            if ax_:
+                fig.add_trace(
+                    go.Scatter3d(
+                        x=ax_,
+                        y=ay_,
+                        z=az_,
+                        mode="markers",
+                        marker=dict(size=2.5, color="#1b5e20", opacity=0.7),
+                        name=f"حيوانات ({count})",
+                    )
+                )
+
+        if dims.get("is_horse_barn"):
+            rows = max(1, int(dims.get("rows_count", 2) or 2))
+            per_row = max(1, int(dims.get("stalls_per_row", 5) or 5))
+            stall_w = max(float(dims.get("stall_width_m", 3.5) or 3.5), 0.5)
+            stall_l = max(float(dims.get("stall_length_m", 3.5) or 3.5), 0.5)
+            wall_h = H * 0.75
+
+            for row in range(rows):
+                y_offset = 0.5 if row == 0 else max(0.5, W - stall_l - 0.5)
+                for col in range(per_row):
+                    x_offset = 0.5 + col * stall_w
+                    stall_num = col + 1 + row * per_row
+                    y_front = y_offset if row == 0 else y_offset + stall_l
+
+                    fig.add_trace(
+                        go.Mesh3d(
+                            x=[x_offset, x_offset + 0.5, x_offset + 0.5, x_offset],
+                            y=[y_front] * 4,
+                            z=[0, 0, wall_h, wall_h],
+                            i=[0, 0],
+                            j=[1, 2],
+                            k=[2, 3],
+                            color="#8d6e63",
+                            opacity=0.6,
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+                    fig.add_trace(
+                        go.Mesh3d(
+                            x=[
+                                x_offset + stall_w - 0.5,
+                                x_offset + stall_w,
+                                x_offset + stall_w,
+                                x_offset + stall_w - 0.5,
+                            ],
+                            y=[y_front] * 4,
+                            z=[0, 0, wall_h, wall_h],
+                            i=[0, 0],
+                            j=[1, 2],
+                            k=[2, 3],
+                            color="#8d6e63",
+                            opacity=0.6,
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+                    fig.add_trace(
+                        go.Mesh3d(
+                            x=[x_offset, x_offset + stall_w, x_offset + stall_w, x_offset],
+                            y=[y_front] * 4,
+                            z=[H * 0.6, H * 0.6, wall_h, wall_h],
+                            i=[0, 0],
+                            j=[1, 2],
+                            k=[2, 3],
+                            color="#8d6e63",
+                            opacity=0.5,
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+                    x_right = x_offset + stall_w
+                    fig.add_trace(
+                        go.Mesh3d(
+                            x=[x_right] * 4,
+                            y=[y_offset, y_offset + stall_l, y_offset + stall_l, y_offset],
+                            z=[0, 0, wall_h, wall_h],
+                            i=[0, 0],
+                            j=[1, 2],
+                            k=[2, 3],
+                            color="#6d4c41",
+                            opacity=0.55,
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+                    y_back = y_offset + stall_l if row == 0 else y_offset
+                    fig.add_trace(
+                        go.Mesh3d(
+                            x=[x_offset, x_offset + stall_w, x_offset + stall_w, x_offset],
+                            y=[y_back] * 4,
+                            z=[0, 0, wall_h, wall_h],
+                            i=[0, 0],
+                            j=[1, 2],
+                            k=[2, 3],
+                            color="#6d4c41",
+                            opacity=0.55,
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+                    fig.add_trace(
+                        go.Mesh3d(
+                            x=[x_offset, x_offset + stall_w, x_offset + stall_w, x_offset],
+                            y=[y_offset, y_offset, y_offset + stall_l, y_offset + stall_l],
+                            z=[0.05, 0.05, 0.05, 0.05],
+                            i=[0, 0],
+                            j=[1, 2],
+                            k=[2, 3],
+                            color="#ffd54f",
+                            opacity=0.5,
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+                    horse_cx = x_offset + stall_w / 2.0
+                    horse_cy = y_offset + stall_l / 2.0
+                    fig.add_trace(
+                        go.Scatter3d(
+                            x=[horse_cx],
+                            y=[horse_cy],
+                            z=[0.7],
+                            mode="markers",
+                            marker=dict(
+                                size=22,
+                                color="#5d4037",
+                                symbol="square",
+                                line=dict(color="#3e2723", width=2),
+                            ),
+                            name="حصان" if row == 0 and col == 0 else None,
+                            showlegend=(row == 0 and col == 0),
+                            hovertemplate=f"حصان {stall_num}<extra></extra>",
+                        )
+                    )
+                    fig.add_trace(
+                        go.Scatter3d(
+                            x=[horse_cx + 0.3],
+                            y=[horse_cy],
+                            z=[1.0],
+                            mode="markers",
+                            marker=dict(size=12, color="#4e342e", symbol="circle"),
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+                    feed_x = x_offset + stall_w * 0.3
+                    y_feed_1 = y_back - 0.2 if row == 0 else y_back + 0.2
+                    y_feed_2 = y_back - 0.5 if row == 0 else y_back + 0.5
+                    fig.add_trace(
+                        go.Mesh3d(
+                            x=[feed_x, feed_x + 0.4, feed_x + 0.4, feed_x],
+                            y=[y_feed_1, y_feed_1, y_feed_2, y_feed_2],
+                            z=[0, 0, 0.5, 0.5],
+                            i=[0, 0],
+                            j=[1, 2],
+                            k=[2, 3],
+                            color="#66bb6a",
+                            opacity=0.85,
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+                    water_x = x_offset + stall_w * 0.7
+                    fig.add_trace(
+                        go.Scatter3d(
+                            x=[water_x],
+                            y=[y_back - 0.3 if row == 0 else y_back + 0.3],
+                            z=[0.3],
+                            mode="markers",
+                            marker=dict(
+                                size=12,
+                                color="#1976d2",
+                                symbol="circle",
+                                line=dict(color="#0d47a1", width=1.5),
+                            ),
+                            showlegend=False,
+                            hoverinfo="skip",
+                        )
+                    )
+                    fig.add_trace(
+                        go.Scatter3d(
+                            x=[x_offset + stall_w / 2.0],
+                            y=[y_front],
+                            z=[wall_h + 0.3],
+                            mode="text",
+                            text=[f"🐎 {stall_num}"],
+                            textfont=dict(size=11, color="#c62828"),
+                            showlegend=False,
+                        )
+                    )
+
+        fig.update_layout(
+            title=dict(
+                text=f"🏗️ {std.get('name_ar', 'حظيرة')} — {count} | {L:.1f}×{W:.1f}×{RH:.1f} م",
+                font=dict(size=13, color="#1b5e20"),
+                x=0.5,
+            ),
+            scene=dict(
+                xaxis=dict(title="الطول", range=[-0.5, L + 0.5]),
+                yaxis=dict(title="العرض", range=[-0.5, W + 0.5]),
+                zaxis=dict(title="الارتفاع", range=[0, RH + 0.5]),
+                aspectmode="manual",
+                aspectratio=dict(x=ax_x, y=ax_y, z=ax_z),
+                camera=dict(eye=dict(x=1.5, y=-1.5, z=0.9)),
+            ),
+            height=max(600, min(900, 600 + int(count / 100))),
+            paper_bgcolor="white",
+        )
+        return fig
+    except Exception:
+        return None
+
+
+def generate_barn_pdf_report(dims: Dict) -> Optional[bytes]:
+    if not REPORTLAB_AVAILABLE or not isinstance(dims, dict):
+        return None
+    try:
+        font_name = _get_font_name()
+        supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
+        supervisor_title = _get_global(
+            "SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"
+        )
+
+        buffer = io.BytesIO()
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            rightMargin=40,
+            leftMargin=40,
+            topMargin=115,
+            bottomMargin=145,
+        )
+        story = []
+
+        def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
+            return Paragraph(
+                _safe_ar(text),
+                ParagraphStyle(
+                    "barn_p",
+                    fontName=font_name,
+                    fontSize=size,
+                    alignment=align,
+                    textColor=HexColor(color),
+                    spaceAfter=6,
+                    leading=size * 1.6,
+                ),
+            )
+
+        std = dims.get("standard") or {"name_ar": "حظيرة"}
+        story.append(P("تقرير الحظيرة", size=20, align=TA_CENTER, color="#1b5e20"))
+        story.append(Spacer(1, 6))
+        story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
+        story.append(Spacer(1, 10))
+
+        if dims.get("is_horse_barn"):
+            info = [
+                [_safe_ar("النوع"), _safe_ar("مربط خيول علمي")],
+                [_safe_ar("عدد الخيول"), _safe_ar(str(dims.get("num_horses", "—")))],
+                [_safe_ar("نوع المربط"), _safe_ar(dims.get("stall_type_ar", "—"))],
+                [_safe_ar("أبعاد المربط"), _safe_ar(dims.get("stall_dimensions", "—"))],
+                [_safe_ar("الصفوف"), _safe_ar(f"{dims.get('rows_count', 1)} صف × {dims.get('stalls_per_row', 1)}")],
+                [_safe_ar("المساحة"), _safe_ar(f"{dims.get('total_area_m2', 0)} م²")],
+                [_safe_ar("التكلفة التقديرية"), f"${float(dims.get('cost_total_usd', 0.0)):,.0f}"],
+                [_safe_ar("المرجع"), _safe_ar(dims.get("reference", "—"))],
+            ]
+        else:
+            info = [
+                [_safe_ar("الحيوان"), _safe_ar(std.get("name_ar", "—"))],
+                [_safe_ar("العدد"), _safe_ar(str(dims.get("count", "—")))],
+                [_safe_ar("المساحة"), _safe_ar(f"{dims.get('total_area_m2', 0)} م²")],
+                [_safe_ar("التكلفة التقديرية"), f"${float(dims.get('cost_total_usd', 0.0)):,.0f}"],
+            ]
+
+        t = Table(info, colWidths=[160, 330])
+        t.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (0, -1), HexColor("#e8f5e9")),
+                    ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#2e7d32")),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.6, HexColor("#c8e6c9")),
+                    ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+                    ("FONTNAME", (0, 0), (-1, -1), font_name),
+                    ("PADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        story.append(t)
+        story.append(Spacer(1, 12))
+
+        chart_to_png = _get_global("chart_fig_to_png_bytes", None)
+        if callable(chart_to_png):
+            try:
+                barn_fig = create_barn_3d_figure(dims)
+                png_bytes = chart_to_png(barn_fig) if barn_fig is not None else None
+                if png_bytes:
+                    story.append(RLImage(io.BytesIO(png_bytes), width=460, height=260))
+                    story.append(Spacer(1, 10))
+            except Exception:
+                pass
+
+        _append_pdf_stamp_and_photo_block(story, font_name, supervisor, supervisor_title)
+        pdf_gen._add_references_page(story, dims.get("barn_key", "أبقار"), "عام")
+        doc.build(story, onFirstPage=pdf_gen._draw_page, onLaterPages=pdf_gen._draw_page)
+        buffer.seek(0)
+        return buffer.getvalue()
+    except Exception:
+        return None
+
+
+import html
+import time as _time
+import traceback
+import urllib.parse
+from datetime import datetime
+from typing import Dict, Optional
+
+import pandas as pd
+import streamlit as st
+
+
+def _g(name: str, default=None):
+    val = globals().get(name, default)
+    return default if val is None else val
+
+
+def _call_if_exists(name: str, *args, default=None, **kwargs):
+    fn = globals().get(name)
+    if callable(fn):
+        return fn(*args, **kwargs)
+    return default
+
+
+def _render_chart_image(chart_obj, caption: str = ""):
+    if not chart_obj:
+        return
+    try:
+        data = chart_obj.getvalue() if hasattr(chart_obj, "getvalue") else chart_obj
+        if data:
+            st.image(data, caption=caption, use_container_width=True)
+    except Exception:
+        pass
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# الجلسة
+# ═══════════════════════════════════════════════════════════════════════
+
+_APP_NAME = _g("APP_NAME", "تاور نولجي")
+_DUA_SHORT = _g("DUA_SHORT", "اللهم بارك لنا فيما رزقتنا")
+_DUA_QURAN = _g("DUA_QURAN", "")
+_DUA_VISITOR = _g("DUA_VISITOR", "")
+_SUPERVISOR = _g("SUPERVISOR", "عبدالقادر إسماعيل تاور")
+_SUPERVISOR_TITLE = _g("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
+_APP_TAGLINE = _g("APP_TAGLINE", "")
+_WHATSAPP_NUMBER = _g("WHATSAPP_NUMBER", "")
+_OWNER_EMAIL = _g("OWNER_EMAIL", "")
+
+DEFAULTS = {
+    "approved": False,
+    "user_role": None,
+    "active_formula": {},
+    "inventory": {},
+    "broiler_farms": {},
+    "last_formulation_result": None,
+    "last_formulation_context": None,
+    "lab_result": None,
+    "lab_context": None,
+    "horse_barn_dims": None,
+    "lab_manual_rows": None,
+    "lab_full_proportions": {},
+    "edited_result": None,
+    "edited_ctx": None,
+    "owner_attempts": 0,
+    "owner_lock_until": 0.0,
+    "formulation_history": [],
+    "comments_list": [],
+    "last_activity": _time.time(),
+    "show_new_room": False,
+    "shared_comments": f"• مرحباً في {_APP_NAME}\n• {_DUA_SHORT}\n",
+    "last_ocr_result": None,
+    "last_ocr_nutrients": None,
+    "invoices": [],
+    "video_watched": False,
+}
+
+for k, v in DEFAULTS.items():
+    if k not in st.session_state:
+        st.session_state[k] = v
+
+big_feeds_lib = _g("BIG_FEEDS_LIBRARY", {})
+if not st.session_state["inventory"] and isinstance(big_feeds_lib, dict):
+    for cat in big_feeds_lib.values():
+        if isinstance(cat, dict):
+            for ing in cat:
+                st.session_state["inventory"][ing] = {
+                    "quantity": 25.0,
+                    "min_threshold": 5.0,
+                    "unit": "طن",
+                }
+
+
+def build_whatsapp_link(formula: Dict, animal: str, quality: float, cost: float) -> str:
+    formula = formula or {}
+    body = f"🌾 *{_APP_NAME}*\n\n"
+    body += f"🐾 {animal or '—'}\n⭐ {float(quality or 0.0):.1f}%\n💰 ${float(cost or 0.0):.2f}/طن\n\n"
+    for ing, pct in formula.items():
+        body += f"• {ing}: {float(pct or 0.0):.2f}%\n"
+    body += f"\n📱 {_SUPERVISOR}"
+    num = "".join(ch for ch in str(_WHATSAPP_NUMBER or "") if ch.isdigit())
+    return f"https://wa.me/{num}?text={urllib.parse.quote(body)}"
+
+
+def build_email_link(formula: Dict, animal: str, quality: float, cost: float) -> str:
+    formula = formula or {}
+    body = f"تركيبة {animal or '—'}\nالجودة: {float(quality or 0.0):.1f}%\nالتكلفة: ${float(cost or 0.0):.2f}/طن\n\n"
+    for ing, pct in formula.items():
+        body += f"  - {ing}: {float(pct or 0.0):.2f}%\n"
+    subject = f"تركيبة — {animal or '—'}"
+    email_addr = str(_OWNER_EMAIL or "").strip()
+    return f"mailto:{email_addr}?subject={urllib.parse.quote(subject)}&body={urllib.parse.quote(body)}"
+
+
+def render_share_buttons(formula: Dict, animal: str, quality: float, cost: float, key_suffix: str = ""):
+    st.markdown("### 📤 مشاركة")
+    c1, c2 = st.columns(2)
+    wa = build_whatsapp_link(formula, animal, quality, cost)
+    em = build_email_link(formula, animal, quality, cost)
+    with c1:
+        st.markdown(
+            f'<a href="{wa}" target="_blank" rel="noopener noreferrer" '
+            f'style="display:block; padding:12px; background:#25d366; '
+            f'color:#ffffff !important; text-decoration:none; border-radius:10px; '
+            f'text-align:center; font-weight:700;">📱 واتساب</a>',
+            unsafe_allow_html=True,
+        )
+    with c2:
+        st.markdown(
+            f'<a href="{em}" '
+            f'style="display:block; padding:12px; background:#1565c0; '
+            f'color:#ffffff !important; text-decoration:none; border-radius:10px; '
+            f'text-align:center; font-weight:700;">✉️ بريد</a>',
+            unsafe_allow_html=True,
+        )
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# CSS
+# ═══════════════════════════════════════════════════════════════════════
+
+st.markdown(
+    """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Amiri:wght@400;700&display=swap');
+html, body, [data-testid="stAppViewContainer"] {
+    font-family: 'Cairo', 'Amiri', sans-serif;
+    background: linear-gradient(135deg, #f1f8e9, #e8f5e9);
+    color: #1a1a1a;
+    direction: rtl;
+    unicode-bidi: embed;
+}
+[data-testid="stMarkdownContainer"], .stMarkdown, p, h1, h2, h3, h4, h5, h6, label {
+    direction: rtl;
+    text-align: right;
+    unicode-bidi: embed;
+}
+.main-box {
+    background: rgba(255,255,255,0.96);
+    padding: 32px;
+    border-radius: 22px;
+    box-shadow: 0 15px 45px rgba(0,0,0,0.12);
+    margin-bottom: 70px;
+    border: 1px solid rgba(212,175,55,0.25);
+    direction: rtl;
+    unicode-bidi: embed;
+}
+.dua-main-box {
+    background: linear-gradient(135deg, #0d3011, #1b5e20, #2e7d32);
+    padding: 34px 28px;
+    border-radius: 22px;
+    border: 4px solid #d4af37;
+    direction: rtl;
+    text-align: center;
+    margin: 25px 0;
+    color: #ffffff;
+}
+.dua-main-box h3 { color: #d4af37 !important; font-size: 1.9rem; font-weight: 900; text-align: center !important; }
+.dua-main-box .names {
+    display: inline-block;
+    background: rgba(212,175,55,0.25);
+    font-size: 1.65rem;
+    font-weight: 900;
+    color: #ffeb3b !important;
+    margin: 20px 0;
+    padding: 16px 30px;
+    border: 2px solid #d4af37;
+    border-radius: 16px;
+    font-family: 'Amiri', serif !important;
+}
+.dua-main-box p.quran {
+    font-family: 'Amiri', serif !important;
+    font-size: 1.2rem;
+    color: #d4af37 !important;
+    margin-top: 22px;
+    padding: 18px 25px;
+    background: rgba(0,0,0,0.25);
+    border-radius: 12px;
+    text-align: center !important;
+}
+.visitor-dua-banner {
+    background: linear-gradient(135deg, #fff8e1, #ffe082);
+    padding: 20px 28px;
+    border-radius: 16px;
+    border: 3px solid #d4af37;
+    margin: 22px 0;
+    direction: rtl;
+    text-align: center !important;
+    color: #4e342e !important;
+}
+.dua-fixed-banner {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(90deg, #0d3011, #1b5e20, #2e7d32);
+    color: #ffeb3b !important;
+    padding: 12px 20px;
+    z-index: 9998;
+    text-align: center !important;
+    border-top: 3px solid #d4af37;
+    font-family: 'Amiri', serif !important;
+    font-size: 1.05rem;
+    font-weight: bold;
+}
+.section-title {
+    color: #1b5e20 !important;
+    border-right: 6px solid #2e7d32;
+    padding: 12px 18px;
+    text-align: right;
+    font-size: 1.5rem;
+    font-weight: 900;
+    margin-top: 30px;
+    margin-bottom: 20px;
+    background: linear-gradient(to left, rgba(46,125,50,0.15), transparent);
+    border-radius: 10px;
+}
+.formula-item {
+    background: linear-gradient(135deg, #ffffff, #e8f5e9);
+    padding: 15px 20px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    font-weight: 700;
+    color: #1b5e20 !important;
+    border-right: 5px solid #2e7d32;
+    text-align: right;
+}
+.physio-card {
+    background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+    padding: 18px 24px;
+    border-radius: 14px;
+    border-right: 6px solid #1565c0;
+    margin-bottom: 20px;
+    direction: rtl;
+    text-align: right;
+    color: #0d47a1;
+}
+.quality-good-v113 {
+    background: linear-gradient(135deg, #c8e6c9, #a5d6a7);
+    padding: 24px;
+    border-radius: 22px;
+    border-right: 8px solid #1b5e20;
+    margin: 18px 0;
+    direction: rtl;
+    text-align: right;
+}
+.quality-bad-v113 {
+    background: linear-gradient(135deg, #ffcdd2, #ef9a9a);
+    padding: 24px;
+    border-radius: 22px;
+    border-right: 8px solid #c62828;
+    margin: 18px 0;
+    direction: rtl;
+    text-align: right;
+}
+.profile-img-style {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 4px solid #d4af37;
+    display: block;
+    margin: 0 auto;
+}
+.stButton > button {
+    color: #1a1a1a !important;
+    background: linear-gradient(135deg, #e8f5e9, #c8e6c9) !important;
+    border: 1.5px solid #2e7d32 !important;
+    font-weight: 700 !important;
+    border-radius: 10px !important;
+}
+.mini-signature {
+    position: fixed;
+    left: 20px;
+    bottom: 70px;
+    background: linear-gradient(135deg, #1b5e20, #2e7d32);
+    color: #ffffff !important;
+    padding: 9px 22px;
+    font-size: 0.85rem;
+    border-radius: 25px;
+    z-index: 9997;
+    direction: rtl;
+    border: 2px solid #d4af37;
+    font-weight: 700;
+}
+.stTabs [aria-selected="true"] {
+    background: linear-gradient(135deg, #2e7d32, #1b5e20) !important;
+    color: #ffffff !important;
+}
+.stTabs [aria-selected="true"] * { color: #ffffff !important; }
+[data-testid="stMetric"] {
+    background: linear-gradient(135deg, #ffffff, #f1f8e9);
+    padding: 14px 18px;
+    border-radius: 16px;
+    border-right: 4px solid #2e7d32;
+}
+[data-testid="stMetricValue"] { color: #1b5e20 !important; font-weight: 900 !important; }
+</style>
+""",
+    unsafe_allow_html=True,
+)
+
+# ═══════════════════════════════════════════════════════════════════════
+# صورة المالك (حق الملكية)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def _get_owner_photo_b64() -> Optional[str]:
+    fn = globals().get("get_owner_photo")
+    if callable(fn):
+        try:
+            p = fn()
+            if p:
+                return p
+        except Exception:
+            pass
+    loader = globals().get("_load_first_existing_b64")
+    if callable(loader):
+        try:
+            return loader(("24027.jpg", "owner.jpg", "owner.png", "14686.jpg", "assets/owner.jpg"))
+        except Exception:
+            pass
+    return _g("owner_b64", None)
+
+
+_owner_b64 = _get_owner_photo_b64()
+_img_base64 = _g("img_base64", None)
+
+if _owner_b64:
+    st.markdown(
+        f"""
+    <div style="position: fixed; bottom: 70px; right: 20px; z-index: 9999; text-align: center;">
+        <img src="data:image/jpeg;base64,{_owner_b64}"
+             style="width: 80px; height: 80px; border-radius: 50%;
+                    border: 3px solid #d4af37; object-fit: cover;
+                    box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
+        <div style="background: rgba(255,255,255,0.95); border-radius: 8px;
+                    padding: 2px 8px; margin-top: 5px; font-size: 10px;
+                    font-weight: bold; color: #1b5e20;
+                    border: 1px solid #d4af37; white-space: nowrap;">
+            👨‍🔬 {_SUPERVISOR}
+        </div>
+    </div>
+    """,
+        unsafe_allow_html=True,
+    )
+
+# ═══════════════════════════════════════════════════════════════════════
+# بوابة الدخول
+# ═══════════════════════════════════════════════════════════════════════
+
+_now_check = _time.time()
+_last_check = st.session_state.get("last_activity", _now_check)
+if st.session_state.get("approved") and (_now_check - _last_check) > 3600:
+    st.session_state.clear()
+    st.warning("🔒 جلسة منتهية")
+    st.rerun()
+st.session_state["last_activity"] = _now_check
+_call_if_exists("generate_csrf_token")
+
+
+def _verify_owner_access(entered_code: str) -> bool:
+    if callable(globals().get("check_owner_code")):
+        try:
+            return bool(globals()["check_owner_code"](entered_code))
+        except Exception:
+            pass
+    expected = str(
+        _g("OWNER_CODE", "")
+        or _g("ADMIN_CODE", "")
+        or os.environ.get("TAWOR_OWNER_CODE", "")
+        or "TAWOR2026"
+    ).strip()
+    return bool(entered_code) and str(entered_code).strip() == expected
+
+
+if not st.session_state.get("approved", False):
+    if _call_if_exists("render_welcome_with_video", default=False):
+        st.stop()
+
+    st.markdown(
+        '<div class="main-box" style="max-width:980px; margin:30px auto; direction:rtl;">',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        f"""
+    <div class="dua-main-box">
+        <h3>🕌 دعاءُ افتتاحِ المنصة</h3>
+        <div class="names">🕊️ رحم الله والدي إسماعيل تاور وأختي ابتسام 🕊️</div>
+        <p class="quran">{html.escape(str(_DUA_QURAN or ""))}</p>
+    </div>
+    """,
+        unsafe_allow_html=True,
+    )
+    st.markdown("<hr style='border-top: 2px solid #d4af37; margin: 25px 0;'>", unsafe_allow_html=True)
+
+    col_logo, col_title = st.columns([0.3, 0.7])
+    with col_logo:
+        if _owner_b64:
+            st.markdown(
+                f'<img src="data:image/jpeg;base64,{_owner_b64}" class="profile-img-style">',
+                unsafe_allow_html=True,
+            )
+        elif _img_base64:
+            st.markdown(
+                f'<img src="data:image/jpeg;base64,{_img_base64}" class="profile-img-style">',
+                unsafe_allow_html=True,
+            )
+    with col_title:
+        st.markdown(
+            f"<h2 style='color:#2E7D32; text-align:right;'>🌾 {html.escape(str(_APP_NAME))}</h2>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f"<p style='color:#1565C0; text-align:right; font-size:1.1rem;'>{html.escape(str(_APP_TAGLINE))}</p>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f"<h4 style='color:#c62828; text-align:right;'>{html.escape(str(_SUPERVISOR))} — {html.escape(str(_SUPERVISOR_TITLE))}</h4>",
+            unsafe_allow_html=True,
+        )
+
+    st.markdown(
+        "<h3 style='text-align:center; color:#1b5e20; margin-top:20px;'>🔐 اختر بوابتك</h3>",
+        unsafe_allow_html=True,
+    )
+    col_owner, col_spec, col_guest = st.columns(3)
+
+    with col_owner:
+        st.markdown(
+            """<div style="background:linear-gradient(135deg,#e8f5e9,#c8e6c9);
+            padding:16px; border-radius:12px; border:2px solid #2e7d32;
+            text-align:center; min-height:140px;">
+            <h4 style="color:#1b5e20; margin:0; text-align:center;">👑 المالك</h4>
+            <p style="font-size:0.82rem; text-align:center;">إدارة كاملة + موافقة PDF</p></div>""",
+            unsafe_allow_html=True,
+        )
+        lock_until = float(st.session_state.get("owner_lock_until", 0.0) or 0.0)
+        now_ts = _time.time()
+        if lock_until > now_ts:
+            rem_sec = int(lock_until - now_ts) + 1
+            st.warning(f"🔒 تم قفل محاولات الدخول مؤقتاً. أعد المحاولة بعد {rem_sec} ثانية.")
+        else:
+            oc = st.text_input("كود المالك:", type="password", key="oc_v1111")
+            if st.button("👑 دخول", type="primary", use_container_width=True, key="b_owner_v1111"):
+                if _verify_owner_access(oc):
+                    st.session_state.update({
+                        "approved": True,
+                        "user_role": "owner",
+                        "owner_attempts": 0,
+                        "owner_lock_until": 0.0,
+                    })
+                    st.rerun()
+                else:
+                    attempts = int(st.session_state.get("owner_attempts", 0) or 0) + 1
+                    st.session_state["owner_attempts"] = attempts
+                    if attempts >= 5:
+                        st.session_state["owner_lock_until"] = _time.time() + 60.0
+                        st.session_state["owner_attempts"] = 0
+                        st.error("❌ تجاوزت الحد المسموح (5 محاولات). تم القفل لمدة 60 ثانية.")
+                    else:
+                        st.error(f"❌ كود غير صحيح (المحاولة {attempts} من 5)")
+
+    with col_spec:
+        st.markdown(
+            """<div style="background:linear-gradient(135deg,#e3f2fd,#bbdefb);
+            padding:16px; border-radius:12px; border:2px solid #1565c0;
+            text-align:center; min-height:140px;">
+            <h4 style="color:#0d47a1; margin:0; text-align:center;">🔬 مختص</h4>
+            <p style="font-size:0.82rem; text-align:center;">دخول مباشر (PDF بموافقة)</p></div>""",
+            unsafe_allow_html=True,
+        )
+        if st.button("🔬 دخول كمختص", type="primary", use_container_width=True, key="b_spec_v1111"):
+            st.session_state.update({"approved": True, "user_role": "specialist"})
+            st.rerun()
+
+    with col_guest:
+        st.markdown(
+            """<div style="background:linear-gradient(135deg,#fff8e1,#ffecb3);
+            padding:16px; border-radius:12px; border:2px solid #d4af37;
+            text-align:center; min-height:140px;">
+            <h4 style="color:#e65100; margin:0; text-align:center;">👥 زائر</h4>
+            <p style="font-size:0.82rem; text-align:center;">مجاني (PDF بموافقة)</p></div>""",
+            unsafe_allow_html=True,
+        )
+        if st.button("👥 دخول كزائر", use_container_width=True, key="b_guest_v1111"):
+            st.session_state.update({"approved": True, "user_role": "guest"})
+            st.rerun()
+
+    st.markdown("</div>", unsafe_allow_html=True)
+    st.stop()
