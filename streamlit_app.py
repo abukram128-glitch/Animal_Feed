@@ -130,7 +130,8 @@ except ImportError:
 # 🔤 إدارة الخطوط العربية ومعالجة النص (RTL) لـ PDF و Matplotlib
 # ═══════════════════════════════════════════════════════════════════════
 
-FONT_DIR = "fonts        reshaper = arabic_reshaper.ArabicReshaper(configuration=configuration)
+FONT_DIR = "fonts    
+reshaper = arabic_reshaper.ArabicReshaper(configuration=configuration)
         reshaped = reshaper.reshape(s)
         return get_display(reshaped, base_dir="R")
     except Exception:
