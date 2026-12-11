@@ -3706,466 +3706,120 @@ def create_quality_breakdown_chart(rows):
 # ═══════════════════════════════════════════════════════════════════════
 # دوال مساعدة آمنة للتنسيق والأمان وتقارير PDF
 # ═══════════════════════════════════════════════════════════════════════
-class PDFGenerator:
-    """مولّد تقارير PDF شامل بختم وتوقيع."""
 
-    def __init__(self):
-        self.font_name = font_mgr.font_name
-        self.logo_path = None
-        for lp in LOGO_OPTIONS + PHOTO_OPTIONS:
-            if os.path.exists(lp):
-                self.logo_path = lp
+
+def _safe_ar(text) -> str:
+    if text is None:
+        return ""
+    s = str(text)
+    if not s:
+        return ""
+    if "ar" in globals() and callable(globals()["ar"]):
+        try:
+            return globals()["ar"](s)
+        except Exception:
+            pass
+    if ARABIC_AVAILABLE:
+        try:
+            return get_display(arabic_reshaper.reshape(s), base_dir="R")
+        except Exception:
+            return s
+    return s
+
+
+def _safe_sanitize(text, max_len: int = 200) -> str:
+    if text is None:
+        return ""
+    if "_sanitize_message" in globals() and callable(globals()["_sanitize_message"]):
+        try:
+            return globals()["_sanitize_message"](text, max_len)
+        except Exception:
+            pass
+    cleaned = " ".join(str(text).split())
+    return cleaned[:max_len]
+
+
+def _get_font_name() -> str:
+    if "font_mgr" in globals() and getattr(globals()["font_mgr"], "font_name", None):
+        return globals()["font_mgr"].font_name
+    return "Helvetica"
+
+
+def _get_global(name: str, default):
+    val = globals().get(name, default)
+    return default if val is None else val
+
+
+def _append_pdf_stamp_and_photo_block(story, font_name: str, supervisor: str, supervisor_title: str = ""):
+    """إضافة الختم الرسمي والصورة الشخصية في نهاية تقارير PDF."""
+    if not REPORTLAB_AVAILABLE:
+        return
+    try:
+        story.append(Spacer(1, 14))
+        stamp_fn = _get_global("generate_official_pdf_stamp_png", None)
+        stamp_buf = stamp_fn() if callable(stamp_fn) else None
+        photo_path = None
+        for cand in [_get_global("OWNER_PHOTO_FILE", "24027.jpg")] + list(_get_global("PHOTO_OPTIONS", [])):
+            if cand and os.path.exists(cand) and os.path.getsize(cand) > 0:
+                photo_path = cand
                 break
 
-    def _ar(self, t):
-        if t is None:
-            return ""
-        try:
-            return get_display(arabic_reshaper.reshape(str(t)), base_dir='R')
-        except Exception:
-            return str(t)
+        row_cells = []
+        if photo_path:
+            row_cells.append(RLImage(photo_path, width=72, height=72))
+        else:
+            row_cells.append(Paragraph("", ParagraphStyle("empty_s", fontName=font_name, fontSize=8)))
 
-    def _draw_stamp(self, canvas_obj, doc):
-        """ختم دائري بعلامة المنصة."""
-        try:
-            w, h = doc.pagesize
-            sx, sy = w - 105, 145
+        info_lines = [_safe_ar(supervisor or "عبدالقادر إسماعيل تاور")]
+        if supervisor_title:
+            info_lines.append(_safe_ar(supervisor_title))
+        info_lines.append(_safe_ar(datetime.now().strftime("%Y-%m-%d")))
+        row_cells.append(
+            Paragraph(
+                "<br/>".join(info_lines),
+                ParagraphStyle(
+                    "sig_blk",
+                    fontName=font_name,
+                    fontSize=11,
+                    alignment=TA_CENTER,
+                    textColor=HexColor("#1b5e20"),
+                    leading=16,
+                ),
+            )
+        )
 
-            canvas_obj.setStrokeColor(HexColor('#c62828'))
-            canvas_obj.setLineWidth(3.5)
-            canvas_obj.circle(sx, sy, 72, stroke=1, fill=0)
-            canvas_obj.setLineWidth(2.0)
-            canvas_obj.circle(sx, sy, 64, stroke=1, fill=0)
-            canvas_obj.setLineWidth(0.8)
-            canvas_obj.circle(sx, sy, 58, stroke=1, fill=0)
-
-            canvas_obj.setLineWidth(1.8)
-            for ang in [-45, 45, 135, 225]:
-                rad = np.radians(ang)
-                canvas_obj.line(
-                    sx + 58*np.cos(rad), sy + 58*np.sin(rad),
-                    sx + 72*np.cos(rad), sy + 72*np.sin(rad)
+        if stamp_buf:
+            row_cells.append(RLImage(stamp_buf, width=88, height=88))
+        else:
+            row_cells.append(
+                Paragraph(
+                    _safe_ar("ختم معتمد"),
+                    ParagraphStyle(
+                        "st_txt",
+                        fontName=font_name,
+                        fontSize=11,
+                        alignment=TA_CENTER,
+                        textColor=HexColor("#8b0000"),
+                    ),
                 )
+            )
 
-            canvas_obj.setFillColor(HexColor('#c62828'))
-            canvas_obj.setFont(self.font_name, 9.5)
-            canvas_obj.drawCentredString(sx, sy + 42, self._ar("تاور نولجي"))
-            canvas_obj.drawCentredString(sx, sy + 30, self._ar("Tawor Nology"))
+        sig_tbl = Table([row_cells], colWidths=[120, 230, 140])
+        sig_tbl.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("BOX", (0, 0), (-1, -1), 1.0, HexColor("#d4af37")),
+                    ("BACKGROUND", (0, 0), (-1, -1), HexColor("#fcfdf8")),
+                    ("PADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        story.append(sig_tbl)
+    except Exception:
+        pass
 
-            canvas_obj.setFont(self.font_name, 8)
-            canvas_obj.drawCentredString(sx, sy + 16, self._ar("د. عبدالقادر"))
-            canvas_obj.drawCentredString(sx, sy + 4, self._ar("إسماعيل تاور"))
-
-            canvas_obj.setFont(self.font_name, 6.5)
-            canvas_obj.drawCentredString(sx, sy - 12, self._ar("اختصاصي تغذية"))
-            canvas_obj.drawCentredString(sx, sy - 24, self._ar("معتمد رسمياً"))
-            canvas_obj.drawCentredString(sx, sy - 36, self._ar("© 2026"))
-        except Exception:
-            pass
-
-    def _draw_page(self, canvas_obj, doc):
-        """رسم ديباجة وتذييل الصفحة."""
-        try:
-            canvas_obj.saveState()
-            w, h = doc.pagesize
-
-            canvas_obj.setFillColor(HexColor('#1b5e20'))
-            canvas_obj.rect(0, h - 90, w, 90, fill=1, stroke=0)
-            canvas_obj.setFillColor(HexColor('#d4af37'))
-            canvas_obj.rect(0, h - 95, w, 5, fill=1, stroke=0)
-
-            try:
-                if self.logo_path:
-                    canvas_obj.drawImage(
-                        self.logo_path, 30, h - 78, width=60, height=60,
-                        preserveAspectRatio=True, anchor='sw', mask='auto'
-                    )
-            except Exception:
-                pass
-
-            canvas_obj.setFillColor(white)
-            canvas_obj.setFont(self.font_name, 22)
-            canvas_obj.drawCentredString(
-                w/2, h - 38, self._ar("تاور نولجي  Tawor Nology"))
-
-            canvas_obj.setFont(self.font_name, 12)
-            canvas_obj.setFillColor(HexColor('#e8f5e9'))
-            canvas_obj.drawCentredString(
-                w/2, h - 58, self._ar("للإنتاج الحيواني وتغذية الحيوان"))
-
-            canvas_obj.setFont(self.font_name, 10)
-            canvas_obj.setFillColor(HexColor('#d4af37'))
-            canvas_obj.drawCentredString(
-                w/2, h - 76, self._ar(f"إشراف: {SUPERVISOR}"))
-
-            canvas_obj.setFillColor(HexColor('#1b5e20'))
-            canvas_obj.rect(0, 42, w, 42, fill=1, stroke=0)
-            canvas_obj.setFillColor(HexColor('#d4af37'))
-            canvas_obj.rect(0, 84, w, 3, fill=1, stroke=0)
-
-            canvas_obj.setFillColor(HexColor('#ffeb3b'))
-            canvas_obj.setFont(self.font_name, 10)
-            canvas_obj.drawCentredString(w/2, 68, self._ar(f"🤲 {DUA_SHORT} 🤲"))
-
-            canvas_obj.setFillColor(HexColor('#c8e6c9'))
-            canvas_obj.setFont(self.font_name, 8)
-            canvas_obj.drawCentredString(
-                w/2, 52, self._ar("اللهم اجعل قبرهما روضة من رياض الجنة"))
-
-            canvas_obj.setFillColor(HexColor('#1b5e20'))
-            canvas_obj.rect(0, 0, w, 42, fill=1, stroke=0)
-
-            canvas_obj.setFillColor(white)
-            canvas_obj.setFont(self.font_name, 8)
-            canvas_obj.drawCentredString(
-                w/2, 27, self._ar("تاور نولجي Tawor Nology © 2026"))
-
-            canvas_obj.setFont(self.font_name, 7)
-            canvas_obj.drawCentredString(
-                w/2, 12,
-                self._ar(f"صفحة {canvas_obj.getPageNumber()} | جميع الحقوق محفوظة"))
-
-            try:
-                if QRCODE_AVAILABLE:
-                    qr = qrcode.QRCode(version=1, box_size=3, border=1)
-                    qr.add_data(PLATFORM_URL)
-                    qr.make(fit=True)
-                    qi = qr.make_image(fill_color="#1b5e20", back_color="white")
-                    qbuf = io.BytesIO()
-                    qi.save(qbuf, format="PNG")
-                    qbuf.seek(0)
-                    canvas_obj.drawImage(RLImage(qbuf), w/2 - 20, 46,
-                                          width=40, height=40)
-            except Exception:
-                pass
-
-            self._draw_stamp(canvas_obj, doc)
-            canvas_obj.restoreState()
-        except Exception:
-            pass
-
-    def _comparison_table(self, std: Dict, calc: Dict):
-        """يبني جدول مقارنة ملون."""
-        labels = {
-            "CP": "بروتين CP", "DP": "مهضوم DP", "SE": "SE",
-            "NDF": "NDF", "ADF": "ADF", "EE": "دهن", "ASH": "رماد",
-            "Ca": "Ca", "P": "P",
-        }
-        data = [[self._ar(x) for x in
-                 ["العنصر", "المعيار", "المحسوب", "الفرق", "%", "التقييم"]]]
-
-        cmds = [
-            ('BACKGROUND', (0, 0), (-1, 0), HexColor('#1b5e20')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), white),
-            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('FONTNAME', (0, 0), (-1, -1), self.font_name),
-            ('FONTSIZE', (0, 0), (-1, -1), 9),
-            ('GRID', (0, 0), (-1, -1), 1, HexColor('#9e9e9e')),
-            ('TOPPADDING', (0, 0), (-1, -1), 7),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
-        ]
-
-        row = 1
-        for k in ["CP", "DP", "SE", "NDF", "ADF", "EE", "ASH", "Ca", "P"]:
-            if k not in std or std[k] == 0:
-                continue
-            sv, cv = std[k], calc.get(k, 0)
-            diff = cv - sv
-            pct = (diff / sv * 100) if sv else 0
-            ev = evaluate_difference(pct, standard_value=sv)
-            data.append([
-                self._ar(labels[k]),
-                f"{sv:.2f}",
-                f"{cv:.2f}",
-                f"{diff:+.3f}",
-                f"{pct:+.2f}%",
-                self._ar(ev["label"]),
-            ])
-            cmds.append(('BACKGROUND', (0, row), (-1, row),
-                          HexColor(ev["bg"])))
-            row += 1
-
-        t = Table(data, colWidths=[100, 70, 70, 70, 70, 105])
-        t.setStyle(TableStyle(cmds))
-        return t
-
-    def generate_report(self, formula, requirement, animal_type, breed, cost,
-                        city, local_cost, local_sym, requester_name="",
-                        protein_basis="DP", standard_key="",
-                        include_charts=True, quality_score=0.0):
-        """تقرير تركيب العلفة الكامل."""
-        buffer = io.BytesIO()
-        doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=40,
-                                leftMargin=40, topMargin=115, bottomMargin=145)
-        story = []
-
-        def P(text, size=11, align=TA_RIGHT, color='#1a1a1a'):
-            return Paragraph(self._ar(text), ParagraphStyle(
-                's', fontName=self.font_name, fontSize=size,
-                alignment=align, textColor=HexColor(color),
-                spaceAfter=6, leading=size * 1.6))
-
-        story.append(P("تقرير فني رسمي — تركيب علفة", size=20,
-                       align=TA_CENTER, color='#1b5e20'))
-        story.append(Spacer(1, 6))
-        story.append(HRFlowable(width="100%", thickness=2.5,
-                                color=HexColor('#d4af37')))
-        story.append(Spacer(1, 12))
-
-        client = [
-            [self._ar("👤 طالب الخدمة:"), self._ar(requester_name or "—")],
-            [self._ar("📍 الموقع:"), self._ar(city)],
-            [self._ar("🐾 الفصيل:"), self._ar(f"{animal_type} — {breed}")],
-            [self._ar("🧬 الأساس:"), self._ar(protein_basis)],
-            [self._ar("📅 التاريخ:"), datetime.now().strftime('%Y-%m-%d')],
-        ]
-        ct = Table(client, colWidths=[150, 340])
-        ct.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (0, -1), HexColor('#e8f5e9')),
-            ('BACKGROUND', (1, 0), (1, -1), HexColor('#fafafa')),
-            ('BOX', (0, 0), (-1, -1), 1.5, HexColor('#2e7d32')),
-            ('INNERGRID', (0, 0), (-1, -1), 0.6, HexColor('#c8e6c9')),
-            ('ALIGN', (0, 0), (-1, -1), 'RIGHT'),
-            ('FONTNAME', (0, 0), (-1, -1), self.font_name),
-            ('FONTSIZE', (0, 0), (-1, -1), 11),
-            ('TOPPADDING', (0, 0), (-1, -1), 9),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 9),
-        ]))
-        story.append(ct)
-        story.append(Spacer(1, 15))
-
-        std_vals = requirement_to_standard(requirement)
-        calc_vals = compute_formula_nutrients(formula)
-
-        qd = [
-            [self._ar("الجودة"), self._ar("الحالة"), self._ar("70%")],
-            [
-                f"{quality_score:.1f}%",
-                self._ar("✅ ناجح" if quality_score >= 70 else "⚠️ يحتاج تحسين"),
-                self._ar("✅" if quality_score >= 70 else "❌"),
-            ],
-        ]
-        qt = Table(qd, colWidths=[130, 200, 160])
-        qt.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), HexColor('#1565c0')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), white),
-            ('BACKGROUND', (0, 1), (-1, -1),
-             HexColor('#e8f5e9' if quality_score >= 70 else '#ffebee')),
-            ('GRID', (0, 0), (-1, -1), 1, HexColor('#1976d2')),
-            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('FONTNAME', (0, 0), (-1, -1), self.font_name),
-            ('FONTSIZE', (0, 0), (-1, -1), 11),
-            ('TOPPADDING', (0, 0), (-1, -1), 8),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-        ]))
-        story.append(qt)
-        story.append(Spacer(1, 15))
-
-        story.append(P("📊 مقارنة العناصر", size=14, color='#1b5e20'))
-        story.append(Spacer(1, 8))
-        story.append(self._comparison_table(std_vals, calc_vals))
-        story.append(Spacer(1, 15))
-
-        sens = compute_sensitivity(formula, std_vals, animal_type)
-        if sens:
-            story.append(PageBreak())
-            story.append(P("📐 تحليل الحساسية (Sensitivity Analysis)",
-                           size=14, color='#1565c0'))
-            story.append(Spacer(1, 8))
-            sens_data = [[self._ar(x) for x in
-                          ["العنصر", "المكوّن المؤثر", "Δالجودة", "Δالقيمة"]]]
-            for k, v in sens.items():
-                sens_data.append([
-                    self._ar(k),
-                    self._ar(v["driver_ingredient"]),
-                    f"{v['delta_quality']:+.2f}%",
-                    f"{v['delta_value']:+.3f}",
-                ])
-            ts = Table(sens_data, colWidths=[80, 200, 100, 100])
-            ts.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), HexColor('#1565c0')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), white),
-                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                ('FONTNAME', (0, 0), (-1, -1), self.font_name),
-                ('GRID', (0, 0), (-1, -1), 0.6, HexColor('#bdbdbd')),
-                ('FONTSIZE', (0, 0), (-1, -1), 9),
-            ]))
-            story.append(ts)
-            story.append(Spacer(1, 10))
-            story.append(P("📖 طريقة Sensitivity وفق Danø & Højsgaard (2005).",
-                           size=9, align=TA_CENTER, color='#555'))
-
-        if include_charts:
-            story.append(PageBreak())
-            story.append(P("📈 الرسوم البيانية", size=14, color='#1b5e20'))
-            story.append(Spacer(1, 10))
-            for chart_fn, args in [
-                (create_colorful_bar_chart, (std_vals, calc_vals)),
-                (create_colorful_pie_chart, (formula,)),
-                (create_radar_chart, (std_vals, calc_vals)),
-            ]:
-                try:
-                    c = chart_fn(*args)
-                    if c:
-                        story.append(RLImage(c, width=450, height=250))
-                        story.append(Spacer(1, 10))
-                except Exception:
-                    pass
-            try:
-                g = create_gauge_chart(quality_score)
-                if g:
-                    story.append(RLImage(g, width=200, height=200))
-            except Exception:
-                pass
-            try:
-                cap = create_ca_p_ratio_chart(
-                    calc_vals.get("Ca", 0), calc_vals.get("P", 0))
-                if cap:
-                    story.append(P("⚖️ Ca:P", size=12, align=TA_CENTER,
-                                   color='#1b5e20'))
-                    story.append(RLImage(cap, width=450, height=170))
-            except Exception:
-                pass
-
-        story.append(PageBreak())
-        story.append(P("💰 التكاليف", size=14, color='#1b5e20'))
-        story.append(Spacer(1, 8))
-        cost_data = [
-            [self._ar("البند"), self._ar("القيمة")],
-            [self._ar("التكلفة/طن"), f"${cost:.2f}"],
-            [self._ar(f"التكلفة ({local_sym})"), f"{local_cost:,.2f}"],
-        ]
-        tc = Table(cost_data, colWidths=[280, 210])
-        tc.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), HexColor('#1b5e20')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), white),
-            ('GRID', (0, 0), (-1, -1), 1, HexColor('#2e7d32')),
-            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('FONTNAME', (0, 0), (-1, -1), self.font_name),
-            ('FONTSIZE', (0, 0), (-1, -1), 11),
-            ('TOPPADDING', (0, 0), (-1, -1), 8),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-        ]))
-        story.append(tc)
-        story.append(Spacer(1, 18))
-
-        if formula:
-            story.append(P("🌾 المكونات للطن", size=14, color='#1b5e20'))
-            story.append(Spacer(1, 8))
-            ing_data = [[self._ar("المكون"), self._ar("%"),
-                         self._ar("كجم/طن")]]
-            for ing, pct in formula.items():
-                ing_data.append([
-                    self._ar(ing),
-                    f"{pct:.2f}%",
-                    f"{pct * 10:.1f}",
-                ])
-            ti = Table(ing_data, colWidths=[270, 110, 110])
-            ti.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), HexColor('#2e7d32')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), white),
-                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                ('FONTNAME', (0, 0), (-1, -1), self.font_name),
-                ('FONTSIZE', (0, 0), (-1, -1), 10),
-                ('GRID', (0, 0), (-1, -1), 1, HexColor('#bdbdbd')),
-                ('ROWBACKGROUNDS', (0, 1), (-1, -1),
-                 [HexColor('#ffffff'), HexColor('#f5f5f5')]),
-            ]))
-            story.append(ti)
-            story.append(Spacer(1, 25))
-
-            sign = [
-                [self._ar("توقيع الطالب"), self._ar("توقيع المختص")],
-                [self._ar("...................."), self._ar(SUPERVISOR)],
-                [self._ar("التاريخ: ..../..../......"),
-                 self._ar(SUPERVISOR_TITLE)],
-            ]
-            ts = Table(sign, colWidths=[245, 245])
-            ts.setStyle(TableStyle([
-                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                ('FONTNAME', (0, 0), (-1, -1), self.font_name),
-                ('FONTSIZE', (0, 0), (-1, -1), 10),
-                ('BOX', (0, 0), (-1, -1), 1, HexColor('#bdbdbd')),
-                ('INNERGRID', (0, 0), (-1, -1), 0.5, HexColor('#e0e0e0')),
-                ('BACKGROUND', (0, 0), (-1, 0), HexColor('#e8f5e9')),
-            ]))
-            story.append(ts)
-
-        doc.build(story, onFirstPage=self._draw_page,
-                  onLaterPages=self._draw_page)
-        buffer.seek(0)
-        return buffer.getvalue()
-
-    def generate_ocr_report(self, ingredients: Dict, nutrients: Dict,
-                              raw_text: str = ""):
-        """تقرير OCR."""
-        buffer = io.BytesIO()
-        doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=40,
-                                leftMargin=40, topMargin=115, bottomMargin=145)
-        story = []
-
-        def P(text, size=11, align=TA_RIGHT, color='#1a1a1a'):
-            return Paragraph(self._ar(text), ParagraphStyle(
-                's', fontName=self.font_name, fontSize=size,
-                alignment=align, textColor=HexColor(color),
-                spaceAfter=6, leading=size * 1.6))
-
-        story.append(P("تقرير تحليل OCR", size=20, align=TA_CENTER,
-                       color='#1b5e20'))
-        story.append(Spacer(1, 6))
-        story.append(HRFlowable(width="100%", thickness=2.5,
-                                color=HexColor('#d4af37')))
-        story.append(Spacer(1, 12))
-        story.append(P(f"📅 {datetime.now():%Y-%m-%d %H:%M}", size=11))
-        story.append(Spacer(1, 12))
-
-        data = [[self._ar("المادة"), self._ar("%")]]
-        for k, v in ingredients.items():
-            data.append([self._ar(k), f"{v:.2f}%"])
-        data.append([self._ar("الإجمالي"),
-                     f"{sum(ingredients.values()):.2f}%"])
-        t = Table(data, colWidths=[300, 200])
-        t.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), HexColor('#1b5e20')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), white),
-            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('FONTNAME', (0, 0), (-1, -1), self.font_name),
-            ('FONTSIZE', (0, 0), (-1, -1), 11),
-            ('GRID', (0, 0), (-1, -1), 1, HexColor('#bdbdbd')),
-            ('BACKGROUND', (0, -1), (-1, -1), HexColor('#ffe0b2')),
-        ]))
-        story.append(t)
-        story.append(Spacer(1, 18))
-
-        nut_data = [[self._ar("العنصر"), self._ar("القيمة")]]
-        for k, label in [("CP", "بروتين"), ("DP", "مهضوم"), ("SE", "SE"),
-                          ("NDF", "NDF"), ("ADF", "ADF"), ("EE", "دهن"),
-                          ("Ca", "Ca"), ("P", "P")]:
-            nut_data.append([self._ar(label),
-                              f"{nutrients.get(k, 0):.2f}"])
-        t2 = Table(nut_data, colWidths=[250, 250])
-        t2.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), HexColor('#2e7d32')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), white),
-            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-            ('FONTNAME', (0, 0), (-1, -1), self.font_name),
-            ('FONTSIZE', (0, 0), (-1, -1), 11),
-            ('GRID', (0, 0), (-1, -1), 1, HexColor('#bdbdbd')),
-        ]))
-        story.append(t2)
-        story.append(Spacer(1, 20))
-        story.append(P(SUPERVISOR, size=16, align=TA_CENTER,
-                       color='#c62828'))
-        story.append(P(SUPERVISOR_TITLE, size=11, align=TA_CENTER,
-                       color='#1b5e20'))
-
-        doc.build(story, onFirstPage=self._draw_page,
-                  onLaterPages=self._draw_page)
-        buffer.seek(0)
-        return buffer.getvalue()
-
-
-pdf_gen = PDFGenerator()
 
 # ═══════════════════════════════════════════════════════════════════════
 # PDF Generator
