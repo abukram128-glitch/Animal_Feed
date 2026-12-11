@@ -1,6 +1,6 @@
 # ═══════════════════════════════════════════════════════════════════════
 # تاور نولجي TAWOR NOLOGY 11.11.0
-# م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان
+# د. عبدالقادر إسماعيل تاور
 # 🕌 رحم الله والدي إسماعيل تاور وأختي ابتسام 🕌
 # ═══════════════════════════════════════════════════════════════════════
 
@@ -151,42 +151,27 @@ class ArabicFontManager:
 
         paths = [
             os.path.join(FONT_DIR, "Amiri-Regular.ttf"),
-            os.path.join(FONT_DIR, "NotoNaskhArabic-Regular.ttf"),
             "Amiri-Regular.ttf",
             "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf",
-            "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "C:/Windows/Fonts/arial.ttf",
-            "C:/Windows/Fonts/tahoma.ttf",
         ]
         for p in paths:
             if os.path.exists(p) and os.path.getsize(p) > 0:
                 if self._register(p):
                     return
 
-        urls = [
-            (
-                "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf",
-                os.path.join(FONT_DIR, "Amiri-Regular.ttf"),
-            ),
-            (
-                "https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf",
-                os.path.join(FONT_DIR, "NotoNaskhArabic-Regular.ttf"),
-            ),
-        ]
-        for url, target in urls:
-            try:
-                if not os.path.exists(target) or os.path.getsize(target) == 0:
-                    req = urllib.request.Request(
-                        url, headers={"User-Agent": "Mozilla/5.0"}
-                    )
-                    with urllib.request.urlopen(req, timeout=12) as resp:
-                        with open(target, "wb") as f:
-                            f.write(resp.read())
-                if self._register(target):
-                    return
-            except Exception:
-                continue
+        try:
+            url = "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf"
+            target = os.path.join(FONT_DIR, "Amiri-Regular.ttf")
+            if not os.path.exists(target) or os.path.getsize(target) == 0:
+                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    with open(target, "wb") as f:
+                        f.write(resp.read())
+            self._register(target)
+        except Exception:
+            pass
 
     def _register(self, path: str) -> bool:
         registered_any = False
@@ -217,18 +202,14 @@ class ArabicFontManager:
 font_mgr = ArabicFontManager()
 
 
-def _has_arabic(text: str) -> bool:
-    return bool(re.search(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]", text))
-
-
-@lru_cache(maxsize=4000)
+@lru_cache(maxsize=2000)
 def _ar_cached(text: Optional[str]) -> str:
     if text is None:
         return ""
     s = str(text)
     if not s.strip():
         return s
-    if not ARABIC_AVAILABLE or not _has_arabic(s):
+    if not ARABIC_AVAILABLE:
         return s
     try:
         configuration = {
@@ -247,34 +228,8 @@ def _ar_cached(text: Optional[str]) -> str:
 
 
 def ar(text: Optional[str]) -> str:
-    """تشكيل الحروف العربية وربطها وضبط اتجاهها من اليمين إلى اليسار للرسم والتصوير."""
+    """تشكيل الحروف العربية وربطها وضبط اتجاهها من اليمين إلى اليسار."""
     return _ar_cached(text)
-
-
-def ar_mpl(text: Optional[str]) -> str:
-    """معالجة النصوص العربية داخل رسوم Matplotlib مع الحفاظ على السطور والأرقام."""
-    if text is None:
-        return ""
-    lines = str(text).split("\n")
-    return "\n".join(_ar_cached(line) for line in lines)
-
-
-def ar_rl(text: Optional[str]) -> str:
-    """معالجة النصوص العربية لتقارير ReportLab مع تطبيع العلامات الخاصة."""
-    if text is None:
-        return ""
-    s = str(text)
-    if not s.strip():
-        return s
-    if not ARABIC_AVAILABLE or not _has_arabic(s):
-        return s
-    try:
-        reshaper = arabic_reshaper.ArabicReshaper(
-            configuration={"delete_harakat": False, "support_ligatures": True}
-        )
-        return get_display(reshaper.reshape(s), base_dir="R")
-    except Exception:
-        return _ar_cached(s)
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -1314,27 +1269,22 @@ ANIMAL_PHOTOS = {
     "أبقار": [
         "assets/cattle.jpg",
         "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Cow_female_black_white.jpg/1024px-Cow_female_black_white.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/Cow_%28Bos_taurus%29.jpg/1024px-Cow_%28Bos_taurus%29.jpg",
     ],
     "أغنام": [
         "assets/sheep.jpg",
         "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Sheep_in_lesser_himalayas.JPG/1024px-Sheep_in_lesser_himalayas.JPG",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/Flock_of_sheep.jpg/1024px-Flock_of_sheep.jpg",
     ],
     "ماعز": [
         "assets/goat.jpg",
         "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Goat_chewing_a_can_%28cropped%29.jpg/1024px-Goat_chewing_a_can_%28cropped%29.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Capra_aegagrus_hircus.jpg/1024px-Capra_aegagrus_hircus.jpg",
     ],
     "إبل": [
         "assets/camel.jpg",
         "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Camel_in_Dubai.jpg/1024px-Camel_in_Dubai.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fb/Dromedary_camel.jpg/1024px-Dromedary_camel.jpg",
     ],
     "خيول": [
         "assets/horse.jpg",
         "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Nokota_Horses_cropped.jpg/1024px-Nokota_Horses_cropped.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/Arabian_horse_standing.jpg/1024px-Arabian_horse_standing.jpg",
     ],
     "دواجن": [
         "assets/poultry.jpg",
@@ -1410,7 +1360,7 @@ def draw_tape_guide(animal_type: str) -> Optional[io.BytesIO]:
                         1,
                         1,
                         facecolor="black",
-                        alpha=0.08,
+                        alpha=0.10,
                         transform=ax.transAxes,
                         zorder=2,
                     )
@@ -1424,7 +1374,7 @@ def draw_tape_guide(animal_type: str) -> Optional[io.BytesIO]:
             ax.text(
                 0.5,
                 0.52,
-                ar_mpl(f"تعذّر تحميل الصورة الحقيقية لـ ({animal_type}) — تأكد من الاتصال بالإنترنت"),
+                ar(f"تعذّر تحميل الصورة الحقيقية لـ ({animal_type}) — تأكد من الاتصال بالإنترنت"),
                 ha="center",
                 va="center",
                 fontsize=18,
@@ -1495,7 +1445,7 @@ def draw_tape_guide(animal_type: str) -> Optional[io.BytesIO]:
         ax.text(
             pos["girth_x"] + 0.03,
             (pos["girth_y_top"] + pos["girth_y_bot"]) / 2.0,
-            ar_mpl("1. محيط الصدر"),
+            ar("1. محيط الصدر"),
             color="#b71c1c",
             fontweight="bold",
             fontsize=13,
@@ -1530,7 +1480,7 @@ def draw_tape_guide(animal_type: str) -> Optional[io.BytesIO]:
         ax.text(
             mid_length,
             pos["length_y"] + 0.06,
-            ar_mpl("2. طول الجسم"),
+            ar("2. طول الجسم"),
             color="#0d47a1",
             fontweight="bold",
             fontsize=13,
@@ -1552,7 +1502,7 @@ def draw_tape_guide(animal_type: str) -> Optional[io.BytesIO]:
         ax.text(
             0.5,
             0.035,
-            ar_mpl(f"1. محيط الصدر: {cfg.get('hg_tip', '')}   |   2. طول الجسم: {cfg.get('bl_tip', '')}"),
+            ar(f"1. محيط الصدر: {cfg.get('hg_tip', '')}   |   2. طول الجسم: {cfg.get('bl_tip', '')}"),
             transform=ax.transAxes,
             ha="center",
             va="center",
@@ -1571,7 +1521,7 @@ def draw_tape_guide(animal_type: str) -> Optional[io.BytesIO]:
         )
 
         ax.set_title(
-            ar_mpl(
+            ar(
                 f"دليل القياس الفعلي — {animal_type} | "
                 f"المرجع: {cfg.get('source', '')} | الدقة: {cfg.get('accuracy', '')}"
             ),
@@ -1781,7 +1731,7 @@ APP_NAME = "تاور نولجي Tawor Nology"
 APP_TAGLINE = "للإنتاج الحيواني وتغذية الحيوان"
 APP_VERSION = "11.11.0"
 SUPERVISOR = "عبدالقادر إسماعيل تاور"
-SUPERVISOR_TITLE = "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان"
+SUPERVISOR_TITLE = "اختصاصي إنتاج حيواني وتغذية الحيوان"
 PLATFORM_URL = "https://tawor-nology.streamlit.app"
 WHATSAPP_NUMBER = "+249123533489"
 OWNER_EMAIL = "abukram128@gmail.com"
@@ -1853,7 +1803,7 @@ def get_styled_owner_photo_bytes(target_path: str = OWNER_PHOTO_FILE) -> Optiona
 
 def generate_official_pdf_stamp_png(
     title: str = "ختم معتمد — دراسة جدوى",
-    subtitle: str = "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان",
+    subtitle: str = "عبدالقادر إسماعيل تاور",
     date_str: Optional[str] = None,
 ) -> Optional[io.BytesIO]:
     """توليد ختم رسمي عربي أنيق ومتصل الحروف (RTL) بصيغة PNG لتقارير PDF."""
@@ -1863,13 +1813,13 @@ def generate_official_pdf_stamp_png(
         dt_label = date_str or datetime.now().strftime("%Y-%m-%d")
         fp = font_mgr.mpl_font_prop
 
-        fig, ax = plt.subplots(figsize=(4.4, 4.4), dpi=240)
+        fig, ax = plt.subplots(figsize=(4.2, 4.2), dpi=240)
         ax.set_xlim(-1.25, 1.25)
         ax.set_ylim(-1.25, 1.25)
         ax.set_aspect("equal")
         ax.axis("off")
 
-        bg_disk = Circle((0, 0), 1.12, facecolor="#f9fbf9", edgecolor="none", alpha=0.90)
+        bg_disk = Circle((0, 0), 1.12, facecolor="#f9fbf9", edgecolor="none", alpha=0.88)
         ax.add_patch(bg_disk)
 
         outer_ring = Circle((0, 0), 1.12, fill=False, edgecolor="#145219", linewidth=4.5)
@@ -1902,7 +1852,7 @@ def generate_official_pdf_stamp_png(
         ax.text(
             0,
             0.56,
-            ar_mpl("منصة تاور نولجي العلمية"),
+            ar("منصة تاور نولجي العلمية"),
             ha="center",
             va="center",
             fontsize=11.0,
@@ -1914,7 +1864,7 @@ def generate_official_pdf_stamp_png(
         ax.text(
             0,
             0.16,
-            ar_mpl(title),
+            ar(title),
             ha="center",
             va="center",
             fontsize=10.5,
@@ -1934,10 +1884,10 @@ def generate_official_pdf_stamp_png(
         ax.text(
             0,
             -0.30,
-            ar_mpl(subtitle),
+            ar(subtitle),
             ha="center",
             va="center",
-            fontsize=8.6,
+            fontsize=10.0,
             fontweight="bold",
             color="#1a1a1a",
             fontproperties=fp,
@@ -1946,7 +1896,7 @@ def generate_official_pdf_stamp_png(
         ax.text(
             0,
             -0.54,
-            ar_mpl("الإنتاج الحيواني وتغذية الحيوان"),
+            ar("الإنتاج الحيواني وتغذية الحيوان"),
             ha="center",
             va="center",
             fontsize=8.0,
@@ -1956,7 +1906,7 @@ def generate_official_pdf_stamp_png(
         ax.text(
             0,
             -0.72,
-            ar_mpl(f"التاريخ: {dt_label}"),
+            ar(f"التاريخ: {dt_label}"),
             ha="center",
             va="center",
             fontsize=8.2,
@@ -2003,12 +1953,12 @@ def chart_fig_to_png_bytes(fig: Any, width_px: int = 1100, height_px: int = 520)
                 y_vals = getattr(tr, "y", None)
                 name_lbl = getattr(tr, "name", "")
                 if x_vals is not None and y_vals is not None:
-                    ax.plot(x_vals, y_vals, marker="o", linewidth=2, label=ar_mpl(name_lbl))
+                    ax.plot(x_vals, y_vals, marker="o", linewidth=2, label=ar(name_lbl))
             title_txt = ""
             if hasattr(fig, "layout") and getattr(fig.layout, "title", None):
                 title_txt = getattr(fig.layout.title, "text", "") or ""
             if title_txt:
-                ax.set_title(ar_mpl(title_txt), fontsize=12, fontweight="bold", fontproperties=fp)
+                ax.set_title(ar(title_txt), fontsize=12, fontweight="bold", fontproperties=fp)
             ax.grid(True, linestyle="--", alpha=0.4)
             if any(getattr(tr, "name", None) for tr in getattr(fig, "data", [])):
                 ax.legend(prop=fp)
@@ -2029,7 +1979,7 @@ def get_platform_voiceover_script() -> List[Dict[str, str]]:
             "step": "المقدمة والهوية",
             "narration": (
                 "أهلاً بكم في منصة تاور نولجي للإنتاج الحيواني وتغذية الحيوان، "
-                "من إعداد وتطوير م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان، وهي صدقة جارية عن والدي إسماعيل تاور وأختي ابتسام."
+                "من إعداد وتطوير عبدالقادر إسماعيل تاور، وهي صدقة جارية عن والدي إسماعيل تاور وأختي ابتسام."
             ),
         },
         {
@@ -2068,7 +2018,7 @@ def build_walkthrough_video_mp4(
             (
                 "تاور نولجي Tawor Nology",
                 "منصة متكاملة للإنتاج الحيواني وتغذية الحيوان — الإصدار 11.11.0",
-                "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان | رحم الله والدي إسماعيل تاور وأختي ابتسام",
+                "عبدالقادر إسماعيل تاور | رحم الله والدي إسماعيل تاور وأختي ابتسام",
             ),
             (
                 "1. تركيب الأعلاف وبدائل الحليب",
@@ -2121,7 +2071,7 @@ def build_walkthrough_video_mp4(
             ax.text(
                 0.5,
                 0.885,
-                ar_mpl(title_s),
+                ar(title_s),
                 ha="center",
                 va="center",
                 fontsize=18,
@@ -2132,7 +2082,7 @@ def build_walkthrough_video_mp4(
             ax.text(
                 0.5,
                 0.56,
-                ar_mpl(body_s),
+                ar(body_s),
                 ha="center",
                 va="center",
                 fontsize=13.5,
@@ -2144,7 +2094,7 @@ def build_walkthrough_video_mp4(
             ax.text(
                 0.5,
                 0.35,
-                ar_mpl(foot_s),
+                ar(foot_s),
                 ha="center",
                 va="center",
                 fontsize=11,
@@ -2452,6 +2402,7 @@ INGREDIENT_LIMITS_BY_ANIMAL = {
 def get_animal_limits(animal):
     return INGREDIENT_LIMITS_BY_ANIMAL.get(animal, {})
 
+
 # ═══════════════════════════════════════════════════════════════════════
 # الاحتياجات الغذائية
 # ═══════════════════════════════════════════════════════════════════════
@@ -2624,8 +2575,6 @@ def requirement_to_standard(req):
         "CP": req.CP, "DP": req.DP, "SE": req.SE, "NDF": req.NDF,
         "ADF": req.ADF, "EE": req.EE, "ASH": req.ASH, "Ca": req.Ca, "P": req.P,
     }
-
-
 # ═══════════════════════════════════════════════════════════════════════
 # الحسابات
 # ═══════════════════════════════════════════════════════════════════════
@@ -4325,7 +4274,7 @@ class PDFGenerator:
                 story,
                 self.font_name,
                 _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور"),
-                _get_global("SUPERVISOR_TITLE", "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان"),
+                _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"),
             )
 
             self._add_references_page(story, animal_type, standard_key or breed)
@@ -4422,7 +4371,7 @@ class PDFGenerator:
                 story,
                 self.font_name,
                 _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور"),
-                _get_global("SUPERVISOR_TITLE", "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان"),
+                _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"),
             )
 
             doc.build(story, onFirstPage=self._draw_page, onLaterPages=self._draw_page)
@@ -4448,7 +4397,7 @@ def generate_nlp_math_pdf(
     try:
         font_name = _get_font_name()
         supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
-        supervisor_title = _get_global("SUPERVISOR_TITLE", "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان")
+        supervisor_title = _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
         ref_eqs_all = _get_global("REFERENCE_EQUATIONS", {})
         comp_nutrients = _get_global("compute_formula_nutrients", lambda f: {})
         get_nlp_req = _get_global("_get_requirement_for_nlp", lambda a, p: {})
@@ -4619,7 +4568,7 @@ def generate_milk_replacer_pdf(result: Dict) -> Optional[bytes]:
     try:
         font_name = _get_font_name()
         supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
-        supervisor_title = _get_global("SUPERVISOR_TITLE", "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان")
+        supervisor_title = _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
 
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(
@@ -4732,7 +4681,7 @@ def generate_lab_pdf(result: Dict, ctx: Dict = None) -> Optional[bytes]:
         ctx = ctx or {}
         font_name = _get_font_name()
         supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
-        supervisor_title = _get_global("SUPERVISOR_TITLE", "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان")
+        supervisor_title = _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
         get_eqs_fn = _get_global("get_reference_equations", lambda a, p: {})
 
         buffer = io.BytesIO()
@@ -4880,6 +4829,8 @@ def generate_lab_pdf(result: Dict, ctx: Dict = None) -> Optional[bytes]:
 
 
 pdf_gen = PDFGenerator()
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # ✅ v11.11.0 — نظام الموافقة على PDF
 # ═══════════════════════════════════════════════════════════════════════
@@ -5017,7 +4968,7 @@ def _read_pdf_bytes(request_id: str) -> Optional[bytes]:
 def render_consultation_buttons(key_suffix: str = ""):
     supervisor = _safe_sanitize(_get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور"), 80)
     supervisor_title = _safe_sanitize(
-        _get_global("SUPERVISOR_TITLE", "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان"), 120
+        _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"), 120
     )
     app_name = _safe_sanitize(_get_global("APP_NAME", "تاور نولجي"), 80)
     wa_raw = str(_get_global("WHATSAPP_NUMBER", "") or "")
@@ -6330,7 +6281,7 @@ def generate_barn_pdf_report(dims: Dict) -> Optional[bytes]:
         font_name = _get_font_name()
         supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
         supervisor_title = _get_global(
-            "SUPERVISOR_TITLE", "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان"
+            "SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"
         )
 
         buffer = io.BytesIO()
@@ -6451,6 +6402,8 @@ def _render_chart_image(chart_obj, caption: str = ""):
             st.image(data, caption=caption, use_container_width=True)
     except Exception:
         pass
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # الجلسة
 # ═══════════════════════════════════════════════════════════════════════
@@ -6460,7 +6413,7 @@ _DUA_SHORT = _g("DUA_SHORT", "اللهم بارك لنا فيما رزقتنا")
 _DUA_QURAN = _g("DUA_QURAN", "")
 _DUA_VISITOR = _g("DUA_VISITOR", "")
 _SUPERVISOR = _g("SUPERVISOR", "عبدالقادر إسماعيل تاور")
-_SUPERVISOR_TITLE = _g("SUPERVISOR_TITLE", "م. عبد القادر إسماعيل تاور اختصاصي تغذية الحيوان")
+_SUPERVISOR_TITLE = _g("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
 _APP_TAGLINE = _g("APP_TAGLINE", "")
 _WHATSAPP_NUMBER = _g("WHATSAPP_NUMBER", "")
 _OWNER_EMAIL = _g("OWNER_EMAIL", "")
@@ -9458,3 +9411,4 @@ st.markdown(
 if _g("DUA_SHORT", ""):
     st.markdown(f'<div class="dua-fixed-banner">🤲 {html.escape(str(_g("DUA_SHORT", "")))} 🤲</div>', unsafe_allow_html=True)
 st.markdown("</div>", unsafe_allow_html=True)
+
