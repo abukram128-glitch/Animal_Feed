@@ -7464,4 +7464,622 @@ if "🧪 مختبر التركيبات" in tab_map:
             st.error(f"⚠️ {e}")
             with st.expander("التفاصيل"):
                 st.code(traceback.format_exc())
-            
+                       username = _call_if_exists(
+                "_safe_username",
+                default=st.session_state.get("chat_username", "مستخدم"),
+            )
+            msgs = (rooms.get(current_room) or [])[-80:]
+            st.caption(f"👤 {username} | 🏠 {current_room} | عدد: {len(msgs)}")
+
+            # ─── عرض الرسائل ───
+            chat_html = (
+                '<div style="background:#fafafa; padding:15px; border-radius:14px; '
+                'height:450px; overflow-y:auto; border:1px solid #e0e0e0; direction:rtl;">'
+            )
+            if not msgs:
+                chat_html += (
+                    '<p style="text-align:center;color:#999;">'
+                    "لا رسائل — كن أول من يكتب 👋</p>"
+                )
+            for m in msgs:
+                if not isinstance(m, dict):
+                    continue
+                is_mine = m.get("user") == username
+                role_icon = {
+                    "owner": "👑",
+                    "specialist": "🔬",
+                    "guest": "👥",
+                }.get(m.get("role", "guest"), "")
+                bg = "#dcedc8" if is_mine else "#e3f2fd"
+                nc = "#1b5e20" if is_mine else "#1565c0"
+                safe_user = html.escape(str(m.get("user", "")))
+                safe_msg = html.escape(str(m.get("msg", "")))
+                safe_ts = html.escape(str(m.get("ts", "")))
+                safe_date = html.escape(str(m.get("date", "")))
+                chat_html += (
+                    f'<div style="background:{bg}; padding:10px 14px; '
+                    f'border-radius:12px; margin:8px 0; '
+                    f'border-right:4px solid {nc};">'
+                    f'<div style="font-weight:bold; color:{nc};">'
+                    f"{role_icon} {safe_user}</div>"
+                    f'<div style="margin-top:4px; color:#1a1a1a;">{safe_msg}</div>'
+                    f'<div style="font-size:0.75rem; color:#757575; margin-top:4px;">'
+                    f"{safe_ts} · {safe_date}</div>"
+                    f"</div>"
+                )
+            chat_html += "</div>"
+            st.markdown(chat_html, unsafe_allow_html=True)
+
+            # ─── إدخال رسالة ───
+            new_msg = st.text_area(
+                "✍️ رسالتك:",
+                height=80,
+                key=f"msg_input_{abs(hash(current_room)) % 10000}_v1111",
+            )
+            bc1, bc2 = st.columns([0.75, 0.25])
+            with bc1:
+                if st.button(
+                    "📤 إرسال",
+                    type="primary",
+                    use_container_width=True,
+                    key=f"msg_send_{abs(hash(current_room)) % 10000}_v1111",
+                ):
+                    if not new_msg.strip():
+                        st.warning("⚠️ اكتب رسالة أولاً")
+                    else:
+                        ok = _call_if_exists(
+                            "add_chat_message",
+                            current_room,
+                            username,
+                            new_msg,
+                            default=False,
+                        )
+                        if ok:
+                            st.rerun()
+                        else:
+                            st.error("❌ فشل إرسال الرسالة")
+            with bc2:
+                if st.button(
+                    "🔄 تحديث",
+                    use_container_width=True,
+                    key=f"chat_refresh_{abs(hash(current_room)) % 10000}_v1111",
+                ):
+                    st.rerun()
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+            with st.expander("التفاصيل"):
+                st.code(traceback.format_exc())
+
+
+# ═══ 📚 المراجع ═══
+if "📚 المراجع" in tab_map:
+    with tab_map["📚 المراجع"]:
+        try:
+            st.markdown(
+                '<div class="section-title">📚 المراجع العلمية</div>',
+                unsafe_allow_html=True,
+            )
+            gen_refs = _g("GENERAL_REFERENCES", []) or []
+            std_refs = _g("STANDARD_REFERENCES", {}) or {}
+
+            with st.expander("📖 المراجع العامة", expanded=True):
+                for i, ref in enumerate(gen_refs, 1):
+                    st.markdown(f"{i}. {html.escape(str(ref))}")
+
+            st.markdown("### 📊 المراجع حسب الحيوان")
+            animals_seen = set()
+            for key in std_refs.keys():
+                animal = str(key).split("_")[0]
+                if animal in animals_seen:
+                    continue
+                animals_seen.add(animal)
+                ref = std_refs[key]
+                with st.expander(f"🐾 {animal}"):
+                    if ref.get("primary"):
+                        st.markdown(f"**📖 {html.escape(str(ref['primary']))}**")
+                    if ref.get("table"):
+                        st.markdown(f"**📑 {html.escape(str(ref['table']))}**")
+                    for s in ref.get("secondary", []) or []:
+                        st.markdown(f"- {html.escape(str(s))}")
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ 📖 الدليل ═══
+if "📖 الدليل" in tab_map:
+    with tab_map["📖 الدليل"]:
+        try:
+            st.markdown(
+                '<div class="section-title">📖 دليل الاستخدام</div>',
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                f"""
+### 🌾 مرحباً في {html.escape(_APP_NAME)}
+
+هذه المنصة تقدم أدوات متخصصة في تغذية الحيوان والإنتاج الحيواني:
+
+#### 🔬 النمذجة
+تركيب علائق دقيقة وفق معايير **NRC, INRA, FAO, Ross 308**.
+
+#### 🧪 مختبر التركيبات
+تحليل أي تركيبة وتقييم جودتها ومقارنتها بالمعايير.
+
+#### 🎯 NLP
+تحسين غير خطي لزيادة الربح مع موازنة البروتين والطاقة.
+
+#### 🌰 الزيوت
+مكتبة زيوت مع الحدود الآمنة لكل حيوان.
+
+#### 🍼 بدائل الحليب
+تركيب بدائل حليب للعجول والحملان والجديان والإبل والأمهار.
+
+#### 📷 OCR
+استخراج المكونات من صور التركيبات.
+
+#### 🏗️ الحظائر 3D
+تصميم علمي للحظائر والإسطبلات مع التهوية والتكاليف.
+
+#### 📊 الجدوى
+دراسات فنية واقتصادية.
+
+#### 💬 غرفة التواصل
+نقاش علمي مع المختصين.
+
+---
+
+**📞 للاستشارة:** {html.escape(_SUPERVISOR)} — {html.escape(_SUPERVISOR_TITLE)}
+
+> 🤲 {html.escape(_DUA_SHORT)}
+"""
+            )
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ 🎬 الاستديو ═══
+if "🎬 الاستديو" in tab_map:
+    with tab_map["🎬 الاستديو"]:
+        try:
+            st.markdown(
+                '<div class="section-title">🎬 استديو المحتوى</div>',
+                unsafe_allow_html=True,
+            )
+            studio = _call_if_exists(
+                "_load_studio",
+                default={"videos": [], "slides": [], "notes": []},
+            ) or {"videos": [], "slides": [], "notes": []}
+
+            st.markdown("### 🎥 الفيديوهات")
+            videos = studio.get("videos", []) or []
+            if videos:
+                for v in videos:
+                    st.markdown(f"- {html.escape(str(v))}")
+            else:
+                st.info("💡 لا توجد فيديوهات — أضف `intro_video.mp4` في مجلد التطبيق")
+
+            st.markdown("### 📊 الشرائح")
+            slides = studio.get("slides", []) or []
+            if slides:
+                for s in slides:
+                    st.markdown(f"- {html.escape(str(s))}")
+            else:
+                st.caption("لا توجد شرائح حالياً")
+
+            st.markdown("### 📝 الملاحظات")
+            notes = studio.get("notes", []) or []
+            if notes:
+                for n in notes:
+                    st.markdown(f"- {html.escape(str(n))}")
+            else:
+                st.caption("لا توجد ملاحظات")
+
+            script = _call_if_exists("get_platform_voiceover_script", default=[]) or []
+            if script:
+                with st.expander("🎙️ نص التعليق الصوتي الجاهز"):
+                    for item in script:
+                        st.markdown(
+                            f"**{html.escape(str(item.get('step', '')))}** — "
+                            f"{html.escape(str(item.get('narration', '')))}"
+                        )
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ إغلاق main-box ═══
+st.markdown("</div>", unsafe_allow_html=True)
+
+# ═══ الأشرطة الثابتة ═══
+st.markdown(
+    f'<div class="dua-fixed-banner">🤲 {html.escape(_DUA_SHORT)} 🤲</div>',
+    unsafe_allow_html=True,
+)
+st.markdown(
+    f'<div class="mini-signature">✍️ {html.escape(_SUPERVISOR)}</div>',
+    unsafe_allow_html=True,
+)
+                safe_user = html.escape(str(m.get("user", "")))
+                safe_ts = html.escape(str(m.get("ts", "")))
+                safe_msg = html.escape(str(m.get("msg", ""))).replace("\n", "<br>")
+                chat_html += (
+                    f'<div style="background:{bg}; padding:8px 14px; border-radius:10px; '
+                    f'margin-bottom:6px; border-right:3px solid {nc};">'
+                    f'<b style="color:{nc};">{role_icon} {safe_user}</b> '
+                    f'<small style="color:#888;">{safe_ts}</small><br>'
+                    f'<span style="white-space:pre-wrap;">{safe_msg}</span></div>'
+                )
+            chat_html += "</div>"
+            st.markdown(chat_html, unsafe_allow_html=True)
+
+            safe_room_key = abs(hash(current_room)) % 1000000
+            has_active_formula = bool(st.session_state.get("active_formula"))
+
+            with st.form(f"comm_form_{safe_room_key}_v1111", clear_on_submit=True):
+                msg_text = st.text_area(
+                    "✍️ رسالتك:",
+                    height=80,
+                    key=f"comm_msg_{safe_room_key}_v1111",
+                )
+                cc1, cc2 = st.columns([0.75, 0.25])
+                with cc1:
+                    share_formula = st.checkbox(
+                        "📎 إرفاق التركيبة"
+                        + ("" if has_active_formula else " (لا توجد تركيبة نشطة)"),
+                        value=False,
+                        key="comm_attach_v1111",
+                        disabled=not has_active_formula,
+                    )
+                with cc2:
+                    send = st.form_submit_button(
+                        "📤 إرسال", type="primary", use_container_width=True
+                    )
+                if send:
+                    rate_ok = _call_if_exists(
+                        "check_rate_limit", "comm",
+                        max_calls=30, window=60, default=True,
+                    )
+                    if not rate_ok:
+                        st.warning("⏳ تهدئة — حاول مجدداً بعد قليل")
+                    elif not msg_text.strip() and not share_formula:
+                        st.warning("⚠️ اكتب رسالة أو أرفق تركيبة")
+                    else:
+                        final_msg = msg_text.strip()
+                        if share_formula and has_active_formula:
+                            active = st.session_state.get("active_formula") or {}
+                            if active:
+                                fs = " | ".join(
+                                    f"{k}: {float(v):.1f}%" for k, v in active.items()
+                                )
+                                final_msg = f"{final_msg}\n\n📋 التركيبة:\n{fs}".strip()
+                        if _call_if_exists(
+                            "add_chat_message",
+                            current_room,
+                            username,
+                            final_msg,
+                            default=False,
+                        ):
+                            st.rerun()
+                        else:
+                            st.error("❌ فشل إرسال الرسالة")
+
+            if st.button("🔄 تحديث", key="comm_refresh_v1111"):
+                st.rerun()
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+            with st.expander("التفاصيل"):
+                st.code(traceback.format_exc())
+
+
+# ═══ 🎬 الاستديو ═══
+if "🎬 الاستديو" in tab_map:
+    with tab_map["🎬 الاستديو"]:
+        try:
+            st.markdown(
+                '<div class="section-title">🎬 الاستديو</div>',
+                unsafe_allow_html=True,
+            )
+            studio = dict(_call_if_exists("_load_studio", default={}) or {})
+            studio.setdefault("videos", [])
+            studio.setdefault("slides", [])
+            studio.setdefault("notes", [])
+
+            def _safe_html_url(url: str) -> Optional[str]:
+                """يعيد URL آمناً لـ HTML أو None."""
+                if not _is_safe_url(url):
+                    return None
+                try:
+                    return html.escape(str(url), quote=True)
+                except Exception:
+                    return None
+
+            sub_s1, sub_s2, sub_s3 = st.tabs(
+                ["📹 فيديوهات", "📊 شرائح", "📝 ملاحظات"]
+            )
+            with sub_s1:
+                with st.form("sv_v1111", clear_on_submit=True):
+                    vt = st.text_input("العنوان:", key="vid_t_v1111")
+                    vu = st.text_input("رابط:", key="vid_u_v1111")
+                    vd = st.text_area("الوصف:", key="vid_d_v1111")
+                    if (
+                        st.form_submit_button("➕ إضافة", type="primary")
+                        and vt.strip()
+                        and vu.strip()
+                    ):
+                        if not _is_safe_url(vu.strip()):
+                            st.error(
+                                "⚠️ يرجى إدخال رابط يبدأ بـ http:// أو https://"
+                            )
+                        else:
+                            sanitize = lambda x, n: _call_if_exists(
+                                "_sanitize_message", x, n, default=x
+                            )
+                            studio["videos"].append(
+                                {
+                                    "title": sanitize(vt.strip(), 100),
+                                    "url": vu.strip()[:500],
+                                    "desc": sanitize(vd.strip(), 500),
+                                    "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                                }
+                            )
+                            _call_if_exists("_save_studio", studio)
+                            st.rerun()
+                for i, v in enumerate(list(studio["videos"])):
+                    with st.expander(
+                        f"🎬 {v.get('title', '')} — {v.get('ts', '')}"
+                    ):
+                        safe_url = _safe_html_url(v.get("url", ""))
+                        if safe_url:
+                            st.markdown(
+                                f'<a href="{safe_url}" target="_blank" '
+                                f'rel="noopener noreferrer">🔗 فتح الرابط</a>',
+                                unsafe_allow_html=True,
+                            )
+                        else:
+                            st.caption(f"🔗 {v.get('url', '')}")
+                        if v.get("desc"):
+                            st.caption(v["desc"])
+                        if st.button("🗑️", key=f"del_vid_{i}_v1111"):
+                            studio["videos"].pop(i)
+                            _call_if_exists("_save_studio", studio)
+                            st.rerun()
+
+            with sub_s2:
+                with st.form("ss_v1111", clear_on_submit=True):
+                    s_title = st.text_input("العنوان:", key="sl_t_v1111")
+                    s_url = st.text_input("رابط الصورة:", key="sl_u_v1111")
+                    if (
+                        st.form_submit_button("➕ إضافة", type="primary")
+                        and s_title.strip()
+                        and s_url.strip()
+                    ):
+                        if not _is_safe_url(s_url.strip()):
+                            st.error(
+                                "⚠️ يرجى إدخال رابط صورة يبدأ بـ http:// أو https://"
+                            )
+                        else:
+                            sanitize = lambda x, n: _call_if_exists(
+                                "_sanitize_message", x, n, default=x
+                            )
+                            studio["slides"].append(
+                                {
+                                    "title": sanitize(s_title.strip(), 100),
+                                    "url": s_url.strip()[:500],
+                                    "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                                }
+                            )
+                            _call_if_exists("_save_studio", studio)
+                            st.rerun()
+                for i, s in enumerate(list(studio["slides"])):
+                    st.markdown(f"**{s.get('title', '')}**")
+                    safe_url = _safe_html_url(s.get("url", ""))
+                    if safe_url:
+                        try:
+                            st.image(safe_url, use_container_width=True)
+                        except Exception:
+                            st.caption(f"🔗 {s.get('url', '')}")
+                    else:
+                        st.caption(f"🔗 {s.get('url', '')}")
+                    if st.button("🗑️", key=f"del_sl_{i}_v1111"):
+                        studio["slides"].pop(i)
+                        _call_if_exists("_save_studio", studio)
+                        st.rerun()
+
+            with sub_s3:
+                with st.form("sn_v1111", clear_on_submit=True):
+                    nt = st.text_area("ملاحظة:", key="note_t_v1111")
+                    if (
+                        st.form_submit_button("➕ حفظ", type="primary")
+                        and nt.strip()
+                    ):
+                        sanitize = lambda x, n: _call_if_exists(
+                            "_sanitize_message", x, n, default=x
+                        )
+                        author = _call_if_exists(
+                            "_safe_username",
+                            default=st.session_state.get("chat_username", "مستخدم"),
+                        )
+                        studio["notes"].append(
+                            {
+                                "text": sanitize(nt.strip(), 1000),
+                                "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                                "author": author,
+                            }
+                        )
+                        _call_if_exists("_save_studio", studio)
+                        st.rerun()
+                total_notes = len(studio["notes"])
+                for i, n in enumerate(reversed(list(studio["notes"]))):
+                    ri = total_notes - 1 - i
+                    safe_author = html.escape(str(n.get("author", "")))
+                    safe_ts = html.escape(str(n.get("ts", "")))
+                    safe_text = html.escape(
+                        str(n.get("text", ""))
+                    ).replace(chr(10), "<br>")
+                    st.markdown(
+                        f'<div class="formula-item">'
+                        f"<b>{safe_author}</b> — <small>{safe_ts}</small>"
+                        f"<br>{safe_text}</div>",
+                        unsafe_allow_html=True,
+                    )
+                    if st.button("🗑️", key=f"del_note_{ri}_v1111"):
+                        if 0 <= ri < len(studio["notes"]):
+                            studio["notes"].pop(ri)
+                            _call_if_exists("_save_studio", studio)
+                            st.rerun()
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ 📚 المراجع ═══
+if "📚 المراجع" in tab_map:
+    with tab_map["📚 المراجع"]:
+        try:
+            st.markdown(
+                '<div class="section-title">📚 المراجع</div>',
+                unsafe_allow_html=True,
+            )
+            st.markdown("### 🎯 مراجع حسب الحالة")
+            ref_animal = st.selectbox(
+                "اختر الحيوان:",
+                ["أبقار", "أغنام", "ماعز", "إبل", "خيول", "دواجن", "سمان", "أسماك", "أرانب"],
+                key="ref_animal_v1111",
+            )
+            ref_prod_map = {
+                "أبقار": ["حليب_عالي", "حليب_متوسط", "حليب_منخفض", "تسمين_مكثف", "تسمين_عادي", "حمل_أخير", "صيانة"],
+                "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تيد", "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
+                "ماعز": ["تسمين_جديان", "تيوس", "حلابة_عالي", "حلابة_متوسط", "حامل_أخير", "صيانة"],
+                "إبل": ["نمو", "تسمين", "حليب", "سباق", "صيانة"],
+                "خيول": ["رياضة_مكثف", "رياضة_عادي", "نمو_أمهار", "مرضعات", "صيانة", "مربط"],
+                "دواجن": ["لاحم", "بياض"],
+                "سمان": ["تسمين", "بياض"],
+                "أسماك": ["بادئ زريعة", "نمو", "تسمين"],
+                "أرانب": ["تسمين", "حليب", "صيانة"],
+            }
+            ref_prod = st.selectbox(
+                "نوع الإنتاج:",
+                ref_prod_map.get(ref_animal, ["عام"]),
+                key="ref_prod_v1111",
+            )
+
+            refs = _call_if_exists(
+                "get_references", ref_animal, ref_prod, default={}
+            ) or {}
+            eqs = _call_if_exists(
+                "get_reference_equations", ref_animal, ref_prod, default={}
+            ) or {}
+
+            st.markdown(
+                f"""<div class="physio-card">
+                <h4>📖 المرجع الأساسي</h4>
+                <p style="color:#1a237e; font-size:1.15rem; font-weight:700; margin:0;">{html.escape(str(refs.get('primary', '—')))}</p>
+                <p style="color:#555; margin:8px 0 0 0;">📑 <b>الجدول:</b> {html.escape(str(refs.get('table', '—')))}</p>
+            </div>""",
+                unsafe_allow_html=True,
+            )
+
+            if eqs:
+                st.markdown("### 📐 المعادلات المرجعية")
+                eq_data = [
+                    {"المؤشر": k, "المعادلة": v}
+                    for k, v in eqs.items()
+                    if k not in ("source", "example")
+                ]
+                if eq_data:
+                    st.table(pd.DataFrame(eq_data))
+                if eqs.get("source"):
+                    st.caption(f"📖 المصدر: {eqs['source']}")
+                if eqs.get("example"):
+                    st.info(f"💡 **مثال:** {eqs['example']}")
+
+            if refs.get("secondary"):
+                st.markdown("### 📚 مراجع داعمة")
+                for s in refs["secondary"]:
+                    st.markdown(f"- {s}")
+
+            gen_refs = _g("GENERAL_REFERENCES", []) or []
+            if gen_refs:
+                st.markdown("---")
+                st.markdown("### 📖 المراجع العامة")
+                for i, ref in enumerate(gen_refs, 1):
+                    st.markdown(f"{i}. {ref}")
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ 📖 الدليل ═══
+if "📖 الدليل" in tab_map:
+    with tab_map["📖 الدليل"]:
+        try:
+            st.markdown(
+                '<div class="section-title">📖 دليل المستخدم</div>',
+                unsafe_allow_html=True,
+            )
+            app_n = _g("APP_NAME", "تاور نولجي")
+            app_v = _g("APP_VERSION", "11.11.1")
+            oils_cnt = len(
+                _call_if_exists("get_oil_ingredients", default={}) or {}
+            )
+            wa_num = _g("WHATSAPP_NUMBER", "")
+            own_mail = _g("OWNER_EMAIL", "")
+            dua_f = _g("DUA_FULL", "")
+
+            st.markdown(
+                f"""
+### 🎯 الغرض
+**{html.escape(str(app_n))} v{html.escape(str(app_v))}** — منصة ذكية لتركيب الأعلاف.
+
+### ✨ الميزات الرئيسية
+- 🐄 9 قطاعات × متغيرات متعددة
+- 🌰 {oils_cnt} زيتاً + معايير
+- 🧬 DP/CP
+- ✅ ضمان جودة ≥ 70%
+- 🎯 محرك NLP (SLSQP)
+- 📏 شريط قياس بصور حيوانات مع أسهم
+- 🧪 مختبر بالمكتبة الكاملة
+- 💬 غرفة تواصل
+- 🎬 استديو
+- 📷 OCR
+- 🏗️ حظائر 3D + إسطبلات خيول كاملة
+- 📊 جدوى
+- 🍼 بدائل حليب
+- 📄 PDF بختم رسمي + مراجع NRC + نظام موافقة
+- 📱 مشاركة واتساب + بريد + استشارة مباشرة
+
+### 🔐 بوابات الدخول
+- 👑 **المالك:** كود آمن + تحميل PDF مباشر + إدارة طلبات
+- 🔬 **المختص:** دخول مباشر (PDF بموافقة المالك)
+- 👥 **الزائر:** مجاني بحاسبة + مختبر + PDF (بموافقة)
+
+### 📞 التواصل
+📧 {html.escape(str(own_mail))}
+📱 {html.escape(str(wa_num))}
+
+---
+{html.escape(str(dua_f))}
+"""
+            )
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# التذييل
+# ═══════════════════════════════════════════════════════════════════════
+_app_ver = _g("APP_VERSION", "11.11.1")
+_cur_year = datetime.now().year
+_app_name_footer = _g("APP_NAME", "تاور نولجي")
+_supervisor_footer = _g("SUPERVISOR", "")
+_dua_footer = _g("DUA_SHORT", "")
+
+st.markdown(
+    f'<div class="mini-signature">🌾 {html.escape(str(_app_name_footer))} '
+    f"v{html.escape(str(_app_ver))} | "
+    f"{html.escape(str(_supervisor_footer))} © {_cur_year}</div>",
+    unsafe_allow_html=True,
+)
+if _dua_footer:
+    st.markdown(
+        f'<div class="dua-fixed-banner">🤲 {html.escape(str(_dua_footer))} 🤲</div>',
+        unsafe_allow_html=True,
+    )
+st.markdown("</div>", unsafe_allow_html=True)
