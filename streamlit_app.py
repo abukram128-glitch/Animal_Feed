@@ -7464,7 +7464,7 @@ if "🧪 مختبر التركيبات" in tab_map:
             st.error(f"⚠️ {e}")
             with st.expander("التفاصيل"):
                 st.code(traceback.format_exc())
-                       username = _call_if_exists(
+                username = _call_if_exists(
                 "_safe_username",
                 default=st.session_state.get("chat_username", "مستخدم"),
             )
