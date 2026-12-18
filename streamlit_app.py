@@ -2427,3 +2427,2436 @@ INGREDIENT_LIMITS_BY_ANIMAL = {
 
 def get_animal_limits(animal):
     return INGREDIENT_LIMITS_BY_ANIMAL.get(animal, {})
+# ═══════════════════════════════════════════════════════════════════════
+# الاحتياجات الغذائية
+# ═══════════════════════════════════════════════════════════════════════
+
+
+@dataclass
+class AnimalRequirement:
+    DP: float
+    CP: float
+    SE: float
+    NDF: float
+    ADF: float
+    EE: float
+    ASH: float
+    Ca: float
+    P: float
+    name_ar: str = ""
+    note: str = ""
+
+
+def get_cattle_requirements(t, milk_yield=20.0, weight_kg=500.0):
+    if t == "حليب_عالي":
+        dp = min(9.0 + milk_yield * 0.175, 16.0)
+        return AnimalRequirement(
+            round(dp, 2), round(dp / .72, 2), round(60 + milk_yield * .35, 1),
+            30, 19, 5.5, 8, round(.55 + milk_yield * .003, 3),
+            round(.33 + milk_yield * .0015, 3), "أبقار حلابة عالية", f"حليب {milk_yield}",
+        )
+    if t == "حليب_متوسط":
+        dp = min(8.5 + milk_yield * 0.17, 14.0)
+        return AnimalRequirement(
+            round(dp, 2), round(dp / .72, 2), round(55 + milk_yield * .30, 1),
+            33, 21, 4.5, 8, round(.5 + milk_yield * .0025, 3),
+            round(.3 + milk_yield * .0012, 3), "أبقار حلابة متوسطة", f"حليب {milk_yield}",
+        )
+    if t == "حليب_منخفض":
+        dp = min(8.0 + milk_yield * 0.16, 12.5)
+        return AnimalRequirement(
+            round(dp, 2), round(dp / .75, 2), round(50 + milk_yield * .25, 1),
+            38, 24, 4, 8.5, round(.45 + milk_yield * .002, 3),
+            round(.28 + milk_yield * .001, 3), "أبقار حلابة منخفضة", f"حليب {milk_yield}",
+        )
+    if t == "تسمين_مكثف":
+        return AnimalRequirement(11.5, 14.5, 72, 32, 20, 4.5, 7.5, .65, .38, "تسمين مكثف", "ADG >1.3")
+    if t == "تسمين_عادي":
+        return AnimalRequirement(9.5, 12, 65, 38, 24, 4, 7.5, .55, .32, "تسمين عادي", "ADG ~0.8")
+    if t == "حمل_أخير":
+        return AnimalRequirement(11.5, 14.5, 67, 35, 22, 4.2, 8, .7, .42, "حمل آخر", "شهر 7-9")
+    return AnimalRequirement(7.5, 10, 53, 45, 28, 3, 8.5, .42, .26, "أبقار صيانة", "بدون إنتاج")
+
+
+def get_sheep_requirements(t, is_male=True, weight_kg=50.0, litter_size=1):
+    if is_male:
+        if t == "تسمين_مكثف":
+            return AnimalRequirement(11.5, 14.5, 64, 28, 17, 4, 8, .65, .36, "تسمين مكثف", "ADG >250")
+        if t == "تسمين_عادي":
+            return AnimalRequirement(9.5, 12, 59, 33, 21, 3.6, 8, .55, .32, "تسمين عادي", "ADG ~180")
+        return AnimalRequirement(8.5, 11, 55, 38, 24, 3.2, 8.5, .5, .3, "حملان تيد", "بداية")
+    if t == "مرضعات":
+        dp = 10.5 + (litter_size - 1) * 1.5
+        return AnimalRequirement(
+            round(dp, 2), round(dp / .72, 2), round(60 + (litter_size - 1) * 5, 1),
+            30, 19, 4.5, 8.5, round(.65 + (litter_size - 1) * .1, 3),
+            round(.38 + (litter_size - 1) * .05, 3), f"نعاج مرضعات ({litter_size})", "",
+        )
+    if t == "حامل_أخير":
+        return AnimalRequirement(10.5, 13.5, 62, 32, 20, 3.8, 8, .6, .35, "نعاج حامل (4-5)", "")
+    if t == "حامل_متوسط":
+        return AnimalRequirement(8.5, 11, 55, 38, 24, 3.4, 8, .5, .3, "نعاج حامل (1-3)", "")
+    return AnimalRequirement(7.2, 9.5, 48, 45, 28, 3, 8.5, .42, .26, "نعاج صيانة", "")
+
+
+def get_goat_requirements(t, is_male=True, milk_yield=2.0):
+    if is_male:
+        if t == "تسمين_جديان":
+            return AnimalRequirement(11, 14, 62, 30, 19, 3.8, 8, .62, .34, "تسمين جديان", "")
+        return AnimalRequirement(9, 11.5, 57, 36, 22, 3.5, 8, .55, .3, "تيوس تسمين", "")
+    if t == "حلابة_عالي":
+        dp = min(9.5 + milk_yield * 0.35, 13.5)
+        return AnimalRequirement(
+            round(dp, 2), round(dp / .72, 2), round(58 + milk_yield * .45, 1),
+            29, 18, 4.5, 8.5, round(.6 + milk_yield * .008, 3),
+            round(.35 + milk_yield * .004, 3), f"عنزات حلابة ({milk_yield})", "",
+        )
+    if t == "حلابة_متوسط":
+        dp = min(8.5 + milk_yield * 0.30, 12.0)
+        return AnimalRequirement(
+            round(dp, 2), round(dp / .72, 2), round(55 + milk_yield * .40, 1),
+            32, 20, 4, 8.5, round(.55 + milk_yield * .006, 3),
+            round(.32 + milk_yield * .003, 3), f"عنزات حلابة ({milk_yield})", "",
+        )
+    if t == "حامل_أخير":
+        return AnimalRequirement(10, 13, 60, 33, 21, 3.8, 8, .6, .35, "عنزات حامل", "")
+    return AnimalRequirement(6.8, 9, 46, 46, 28, 3, 8.5, .42, .26, "عنزات صيانة", "")
+
+
+def get_camel_requirements(t, weight_kg=400.0, milk_yield=5.0):
+    if t == "نمو":
+        return AnimalRequirement(10.5, 13.5, 60, 38, 24, 4, 8, .65, .38, "إبل نمو", f"{weight_kg}")
+    if t == "تسمين":
+        return AnimalRequirement(9.5, 12, 65, 35, 22, 4.5, 7.5, .6, .35, "إبل تسمين", f"{weight_kg}")
+    if t == "حليب":
+        dp = min(10.5 + milk_yield * 0.20, 14.0)
+        return AnimalRequirement(
+            round(dp, 2), round(dp / .72, 2), round(62 + milk_yield * .4, 1),
+            32, 20, 5, 8.5, round(.7 + milk_yield * .006, 3),
+            round(.4 + milk_yield * .003, 3), f"إبل حلابة ({milk_yield})", "",
+        )
+    if t == "سباق":
+        return AnimalRequirement(14, 17, 72, 28, 17, 6, 9, .85, .5, "إبل سباق", "طاقة عالية")
+    return AnimalRequirement(7, 9, 48, 48, 30, 3.5, 9, .42, .26, "إبل صيانة", f"{weight_kg}")
+
+
+def get_horse_requirements(t, weight_kg=450.0):
+    if t == "رياضة_مكثف":
+        return AnimalRequirement(10.5, 13.5, 70, 30, 18, 7, 7.5, .7, .4, "خيول رياضة مكثف", "")
+    if t == "رياضة_عادي":
+        return AnimalRequirement(9, 11.5, 63, 36, 22, 5, 7.5, .55, .32, "خيول رياضة عادي", "")
+    if t == "نمو_أمهار":
+        return AnimalRequirement(12, 15, 65, 30, 18, 5, 8, .75, .42, "أمهار نمو", "")
+    if t == "مرضعات":
+        return AnimalRequirement(12.5, 16, 68, 32, 20, 5.5, 8, .8, .45, "فرسات مرضعات", "")
+    return AnimalRequirement(7.2, 9.5, 53, 46, 29, 3.5, 8, .45, .28, "خيول صيانة", "")
+
+
+def get_poultry_requirements(strain, age_weeks=1):
+    if strain == "لاحم":
+        if age_weeks <= 1:
+            return AnimalRequirement(20, 23, 76, 8, 4, 5, 6.5, 1, .5, "بادي", "")
+        if age_weeks <= 3:
+            return AnimalRequirement(18.5, 21, 74, 9, 5, 5, 6, .9, .45, "نامي", "")
+        if age_weeks <= 5:
+            return AnimalRequirement(17, 19.5, 75, 10, 5.5, 4.5, 6, .87, .43, "ناهي", "")
+        return AnimalRequirement(16.5, 19, 75, 10, 5.5, 4.5, 6, .85, .42, "ناهي+", "")
+    if age_weeks <= 6:
+        return AnimalRequirement(17, 20, 72, 10, 5.5, 4, 7, 1, .5, "بادي بياض", "")
+    if age_weeks <= 18:
+        return AnimalRequirement(14.5, 17, 70, 12, 6.5, 4, 9, 1.5, .45, "نامي بياض", "")
+    return AnimalRequirement(15.5, 18, 72, 11, 6, 4.2, 11.5, 3.8, .45, "بياض", "")
+
+
+def get_quail_requirements(strain, age_weeks=1):
+    if strain == "بياض":
+        return AnimalRequirement(15, 18, 68, 11, 5.5, 4.5, 9, 2.5, .45, "سمان بياض", "")
+    if age_weeks <= 2:
+        return AnimalRequirement(20.5, 24, 74, 8, 4, 5.5, 6.5, 1, .55, "سمان بادي", "")
+    if age_weeks <= 4:
+        return AnimalRequirement(18.5, 22, 72, 9, 4.5, 5, 6, .9, .5, "سمان نامي", "")
+    return AnimalRequirement(17, 20, 70, 10, 5, 4.5, 6, .85, .45, "سمان ناهي", "")
+
+
+def get_fish_requirements(species, stage):
+    if "بادئ" in stage or "زريعة" in stage:
+        return AnimalRequirement(32, 40, 72, 8, 4, 10, 11, 1.5, .9, f"{species} بادئ", "")
+    if "نمو" in stage:
+        return AnimalRequirement(25, 32, 70, 12, 6, 8, 9, 1, .7, f"{species} نمو", "")
+    return AnimalRequirement(22, 28, 68, 13, 7, 8, 9.5, .9, .65, f"{species} تسمين", "")
+
+
+def get_rabbit_requirements(t, weight_kg=4.0):
+    if t == "تسمين":
+        return AnimalRequirement(15, 17, 65, 25, 15, 3, 8, .7, .35, "أرانب تسمين", "ADG 40")
+    if t == "حليب":
+        return AnimalRequirement(18, 20, 68, 25, 15, 4, 8.5, .85, .45, "أرانب حلابة", "أمهات")
+    return AnimalRequirement(12, 14, 60, 30, 20, 2.5, 8.5, .6, .3, "أرانب صيانة", "")
+
+
+def requirement_to_standard(req):
+    return {
+        "CP": req.CP, "DP": req.DP, "SE": req.SE, "NDF": req.NDF,
+        "ADF": req.ADF, "EE": req.EE, "ASH": req.ASH, "Ca": req.Ca, "P": req.P,
+    }
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# الحسابات
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def compute_formula_nutrients(formula):
+    totals = {k: 0.0 for k in ["CP", "DP", "SE", "NDF", "ADF", "EE", "ASH", "Ca", "P", "Lys", "Met"]}
+    if not isinstance(formula, dict):
+        return totals
+    lookup = _get_ingredient_lookup()
+    for ing, pct in formula.items():
+        if ing not in lookup:
+            continue
+        d = lookup[ing]
+        try:
+            f = float(pct) / 100.0
+        except (TypeError, ValueError):
+            continue
+        for k in totals:
+            if k == "DP":
+                totals[k] += f * float(d.get("CP", 0.0)) * float(d.get("DC", 0.0))
+            else:
+                totals[k] += f * float(d.get(k, 0.0))
+    return totals
+
+
+def compute_total_oil_percentage(formula):
+    if not isinstance(formula, dict):
+        return 0.0
+    oils = set(get_oil_ingredients().keys())
+    total_oil = 0.0
+    for i, p in formula.items():
+        if i in oils:
+            try:
+                total_oil += float(p)
+            except (TypeError, ValueError):
+                pass
+    return total_oil
+
+
+def evaluate_difference(pct_diff, standard_value=None):
+    try:
+        diff_val = float(pct_diff)
+    except (TypeError, ValueError):
+        diff_val = 0.0
+    if standard_value is not None and float(standard_value) == 0.0:
+        if abs(diff_val) < 0.001:
+            return {"label": "🎯 مطابق", "color": "#0d5302", "bg": "#c8e6c9", "score": 100}
+        return {"label": "⚠️ صفر", "color": "#ef6c00", "bg": "#fff3e0", "score": 40}
+    a = abs(diff_val)
+    if a <= 0.5:
+        return {"label": "🎯 مطابق", "color": "#0d5302", "bg": "#c8e6c9", "score": 100}
+    if a <= 2:
+        return {"label": "🌟 ممتاز", "color": "#1b5e20", "bg": "#dcedc8", "score": 95}
+    if a <= 5:
+        return {"label": "✅ جيد جداً", "color": "#2e7d32", "bg": "#e8f5e9", "score": 85}
+    if a <= 10:
+        return {"label": "🟢 جيد", "color": "#558b2f", "bg": "#f1f8e9", "score": 75}
+    if a <= 15:
+        return {"label": "⭐ مقبول", "color": "#f9a825", "bg": "#fff8e1", "score": 65}
+    if a <= 25:
+        return {"label": "⚠️ بتحفظ", "color": "#ef6c00", "bg": "#fff3e0", "score": 50}
+    if a <= 40:
+        return {"label": "🟠 ضعيف", "color": "#e65100", "bg": "#ffe0b2", "score": 35}
+    return {"label": "❌ غير مطابق", "color": "#c62828", "bg": "#ffebee", "score": 20}
+
+
+def evaluate_quality_weighted(formula, targets, animal_type, basis="DP"):
+    actual = compute_formula_nutrients(formula)
+    targets = targets or {}
+    is_rum = animal_type in ("أبقار", "أغنام", "ماعز", "إبل")
+    is_poultry = animal_type in ("دواجن", "سمان")
+    weights: Dict[str, float] = {}
+    weights["DP" if basis == "DP" else "CP"] = 0.30
+    if targets.get("SE"):
+        weights["SE"] = 0.15
+    if targets.get("NDF"):
+        weights["NDF"] = 0.15 if is_rum else 0.10
+    if targets.get("ADF"):
+        weights["ADF"] = 0.10
+    if targets.get("Ca"):
+        weights["Ca"] = 0.10
+    if targets.get("P"):
+        weights["P"] = 0.10
+    if is_poultry and targets.get("Lys"):
+        weights["Lys"] = 0.05
+    if is_poultry and targets.get("Met"):
+        weights["Met"] = 0.05
+
+    total_w, weighted = 0.0, 0.0
+    for nut, w in weights.items():
+        t_val = float(targets.get(nut) or 0.0)
+        if t_val <= 0:
+            continue
+        diff_pct = abs(float(actual.get(nut, 0.0)) - t_val) / t_val * 100.0
+        ev = evaluate_difference(diff_pct, standard_value=t_val)
+        weighted += ev["score"] * w
+        total_w += w
+
+    ca = float(actual.get("Ca", 0.0))
+    phos = float(actual.get("P", 0.0))
+    if ca > 0 and phos > 0 and float(targets.get("Ca", 0.0)) > 0:
+        r = ca / phos
+        if is_poultry:
+            if 1.5 <= r <= 2.2:
+                rs = 100
+            elif 1.3 <= r < 1.5 or 2.2 < r <= 2.5:
+                rs = 80
+            elif 1.0 <= r < 1.3 or 2.5 < r <= 3.5:
+                rs = 50
+            else:
+                rs = 10
+        else:
+            if 1.5 <= r <= 2.0:
+                rs = 100
+            elif 1.2 <= r < 1.5 or 2.0 < r <= 2.5:
+                rs = 85
+            elif 0.9 <= r < 1.2 or 2.5 < r <= 3.5:
+                rs = 55
+            else:
+                rs = 15
+        weighted += rs * 0.10
+        total_w += 0.10
+    return (weighted / total_w if total_w > 0 else 0.0), actual
+
+
+def get_default_selections(animal_type, production_type, requirement=None):
+    d = {"ملح الطعام", "مضاد سموم فطرية"}
+    if animal_type != "دواجن":
+        d |= {"الحجر الجيري", "فوسفات ثنائي الكالسيوم"}
+    if animal_type in ("أبقار", "أغنام", "ماعز", "إبل"):
+        d.add("بيكربونات الصوديوم")
+    if animal_type in ("دواجن", "سمان"):
+        d.add("بريمكس بياض" if "بياض" in str(production_type) else "بريمكس تسمين دواجن")
+    elif animal_type == "أبقار":
+        d.add("بريمكس أبقار")
+    elif animal_type in ("أغنام", "ماعز", "أرانب"):
+        d.add("بريمكس مجترات")
+    elif animal_type == "خيول":
+        d.add("بريمكس خيول")
+    elif animal_type == "إبل":
+        d.add("بريمكس إبل")
+    elif animal_type == "أسماك":
+        d.add("بريمكس أسماك")
+    return d
+
+
+def _normalize_ingredient_name(name):
+    name = re.sub(r"\s+", " ", str(name or "").strip())
+    lookup = _get_ingredient_lookup()
+    if name in lookup:
+        return name
+    for lib in lookup.keys():
+        if lib.lower() in name.lower() or name.lower() in lib.lower():
+            return lib
+    kw = {
+        "ذره": "ذرة صفراء",
+        "ذرة": "ذرة صفراء",
+        "صويا": "كسب فول صويا 44%",
+        "شعير": "شعير مطحون",
+        "قمح": "قمح محلي",
+        "نخاله": "نخالة قمح (ردة)",
+        "نخالة": "نخالة قمح (ردة)",
+        "ملح": "ملح الطعام",
+        "حجر": "الحجر الجيري",
+        "فوسفات": "فوسفات ثنائي الكالسيوم",
+        "يوريا": "يوريا علفية",
+    }
+    for k, v in kw.items():
+        if k in name.lower():
+            return v
+    return name
+
+
+def auto_formulate_smart(
+    available_ingredients,
+    prices,
+    custom_standard,
+    standard_key="",
+    basis="DP",
+    min_quality=70.0,
+    animal_type="",
+    production_type="",
+):
+    if not SCIPY_AVAILABLE or linprog is None:
+        return {"success": False, "message": "SCIPY غير متوفرة"}
+    available_ingredients = [_normalize_ingredient_name(i) for i in (available_ingredients or [])]
+    available_ingredients = list(dict.fromkeys(available_ingredients))
+    lookup = _get_ingredient_lookup()
+    ing_data = {i: lookup[i] for i in available_ingredients if i in lookup}
+    valid = list(ing_data.keys())
+    if len(valid) < 2:
+        return {"success": False, "message": "اختر مكونين على الأقل"}
+
+    custom_standard = custom_standard or {}
+    prices = prices or {}
+    is_ruminant = animal_type in ("أبقار", "أغنام", "ماعز", "إبل")
+    is_poultry = animal_type in ("دواجن", "سمان")
+    n = len(valid)
+    c = [float(prices.get(i, 300.0)) for i in valid]
+    rows: Dict[str, List[float]] = {}
+    for nut in ["CP", "SE", "NDF", "ADF", "EE", "ASH", "Ca", "P", "Lys", "Met"]:
+        rows[nut] = [float(ing_data[i].get(nut, 0.0)) for i in valid]
+    rows["DP"] = [float(ing_data[i].get("CP", 0.0)) * float(ing_data[i].get("DC", 0.0)) for i in valid]
+
+    target_key = "DP" if basis == "DP" else "CP"
+    target_protein = float(custom_standard.get(target_key, 15.0))
+    target_ca = float(custom_standard.get("Ca", 0.0))
+    target_p = float(custom_standard.get("P", 0.0))
+    target_se = float(custom_standard.get("SE", 0.0))
+    target_ndf = float(custom_standard.get("NDF", 0.0))
+    target_adf = float(custom_standard.get("ADF", 0.0))
+
+    MIN_USE = 0.5
+    limits = get_animal_limits(animal_type)
+    bounds = []
+    for ing in valid:
+        lim = limits.get(ing, (0.0, 100.0))
+        lb = max(MIN_USE, float(lim[0]))
+        ub = min(60.0, float(lim[1]))
+        if lb > ub:
+            lb = ub
+        bounds.append((lb, ub))
+
+    energy_sources_idx = [
+        i
+        for i, ing in enumerate(valid)
+        if float(ing_data[ing].get("SE", 0.0)) > 40.0 and float(ing_data[ing].get("CP", 0.0)) < 20.0
+    ]
+    protein_sources_idx = [
+        i
+        for i, ing in enumerate(valid)
+        if float(ing_data[ing].get("CP", 0.0)) >= 20.0
+    ]
+
+    A_eq_base = [[1.0] * n, rows[target_key]]
+    b_eq_base = [100.0, target_protein * 100.0]
+    A_ub_base, b_ub_base = [], []
+
+    target_me = (target_se * 41.0) if target_se > 0 else 2500.0
+    if target_me > 0:
+        A_ub_base.append([-x * 41.0 for x in rows["SE"]])
+        b_ub_base.append(-target_me * 0.90)
+
+    if energy_sources_idx and protein_sources_idx:
+        balance_row = [0.0] * n
+        for i in energy_sources_idx:
+            balance_row[i] = 1.0
+        for i in protein_sources_idx:
+            balance_row[i] = -1.0
+        A_ub_base.append([-x for x in balance_row])
+        b_ub_base.append(-10.0)
+
+    if energy_sources_idx:
+        e_row = [1.0 if i in energy_sources_idx else 0.0 for i in range(n)]
+        A_ub_base.append([-x for x in e_row])
+        b_ub_base.append(-40.0)
+
+    if protein_sources_idx:
+        p_row = [1.0 if i in protein_sources_idx else 0.0 for i in range(n)]
+        A_ub_base.append(p_row)
+        b_ub_base.append(40.0)
+
+    if target_ca > 0 and target_p > 0:
+        if is_poultry:
+            ca_p_min, ca_p_max = 1.5, 2.2
+        elif is_ruminant:
+            ca_p_min, ca_p_max = 1.4, 2.5
+        else:
+            ca_p_min, ca_p_max = 1.5, 2.0
+        A_ub_base.append([-rows["Ca"][i] + ca_p_min * rows["P"][i] for i in range(n)])
+        b_ub_base.append(0.0)
+        A_ub_base.append([rows["Ca"][i] - ca_p_max * rows["P"][i] for i in range(n)])
+        b_ub_base.append(0.0)
+
+    if target_ndf > 0 and is_ruminant:
+        A_ub_base.append([-x for x in rows["NDF"]])
+        b_ub_base.append(-target_ndf * 0.85 * 100.0)
+        A_ub_base.append(rows["NDF"])
+        b_ub_base.append(target_ndf * 1.20 * 100.0)
+
+    if target_adf > 0:
+        A_ub_base.append(rows["ADF"])
+        adf_mult = 1.30 if is_ruminant else (1.10 if is_poultry else 1.20)
+        b_ub_base.append(target_adf * adf_mult * 100.0)
+
+    oil_std = get_oil_standard(standard_key)
+    oil_set = set(get_oil_ingredients().keys())
+    oil_ind = [1.0 if ing in oil_set else 0.0 for ing in valid]
+    if sum(oil_ind) > 0:
+        A_ub_base.append(oil_ind)
+        b_ub_base.append(float(oil_std.get("max", 5.0)) * 100.0)
+
+    strategies = [
+        ("دقيق 100%", 1.00),
+        ("مرن 97%", 0.97),
+        ("مرن 95%", 0.95),
+        ("مرن 92%", 0.92),
+        ("مرن 90%", 0.90),
+        ("مرن 85%", 0.85),
+        ("مرن 80%", 0.80),
+        ("طوارئ قصوى", 0.75),
+    ]
+    best, best_q = None, 0.0
+    attempts = []
+
+    for label, mult in strategies:
+        try:
+            A_eq = list(A_eq_base)
+            b_eq = [100.0, target_protein * 100.0 * mult]
+            A_ub = list(A_ub_base)
+            b_ub = list(b_ub_base)
+            res = linprog(
+                c,
+                A_ub=A_ub,
+                b_ub=b_ub,
+                A_eq=A_eq,
+                b_eq=b_eq,
+                bounds=bounds,
+                method="highs",
+                options={"presolve": True, "time_limit": 15},
+            )
+            if res.success and res.x is not None:
+                formula = {valid[i]: float(res.x[i]) for i in range(n) if float(res.x[i]) > 0.01}
+                q, actual = evaluate_quality_weighted(formula, custom_standard, animal_type, basis)
+                if q > best_q:
+                    best_q = q
+                    best = {
+                        "success": True,
+                        "formula": formula,
+                        "cost": float(res.fun) / 100.0,
+                        "actual_nutrients": actual,
+                        "quality_score": q,
+                        "strategy": label,
+                        "meets_standard": q >= min_quality,
+                        "targets": custom_standard,
+                        "basis": basis,
+                        "oil_std": oil_std,
+                        "total_oil": compute_total_oil_percentage(formula),
+                    }
+                attempts.append(f"✅ {label}: {q:.1f}%")
+                if q >= 92:
+                    break
+            else:
+                attempts.append(f"❌ {label}")
+        except Exception as e:
+            attempts.append(f"⚠️ {label}: {e}")
+            continue
+
+    if best:
+        if not best["meets_standard"]:
+            best["warning"] = f"⚠️ جودة {best_q:.1f}% < {min_quality}%"
+        return best
+
+    fallback_formula: Dict[str, float] = {}
+    remaining = 100.0
+    oil_names = [ing for ing in valid if ing in oil_set]
+    if oil_names:
+        oil_share = min(3.0, 100.0 / (len(valid) + 2))
+        for ing in oil_names:
+            fallback_formula[ing] = oil_share / len(oil_names)
+            remaining -= fallback_formula[ing]
+
+    salt_names = [ing for ing in valid if "ملح" in ing or "حجر" in ing]
+    if salt_names:
+        salt_share = min(2.0, remaining / (len(valid) + 1))
+        for ing in salt_names:
+            fallback_formula[ing] = salt_share / len(salt_names)
+            remaining -= fallback_formula[ing]
+
+    other = [ing for ing in valid if ing not in fallback_formula]
+    if other:
+        for ing in other:
+            fallback_formula[ing] = remaining / len(other)
+
+    total = sum(fallback_formula.values())
+    if total > 0:
+        for ing in fallback_formula:
+            fallback_formula[ing] *= 100.0 / total
+
+    q, actual = evaluate_quality_weighted(fallback_formula, custom_standard, animal_type, basis)
+    return {
+        "success": True,
+        "formula": fallback_formula,
+        "cost": sum(fallback_formula[ing] / 100.0 * float(prices.get(ing, 300.0)) for ing in fallback_formula),
+        "actual_nutrients": actual,
+        "quality_score": q,
+        "strategy": "🆘 طوارئ",
+        "meets_standard": q >= min_quality,
+        "targets": custom_standard,
+        "basis": basis,
+        "oil_std": oil_std,
+        "total_oil": compute_total_oil_percentage(fallback_formula),
+        "warning": f"⚠️ حل طوارئ — جودة {q:.1f}%",
+        "attempts_log": attempts,
+    }
+
+
+def _parse_ingredients_from_text(full_text):
+    if not full_text:
+        return {}
+    fixes = {
+        "٥": "5",
+        "٦": "6",
+        "٧": "7",
+        "٨": "8",
+        "٩": "9",
+        "٠": "0",
+        "١": "1",
+        "٢": "2",
+        "٣": "3",
+        "٤": "4",
+    }
+    text = str(full_text)
+    for old, new in fixes.items():
+        text = text.replace(old, new)
+    text = text.replace("٪", "%")
+    lookup = _get_ingredient_lookup()
+    all_names = sorted(lookup.keys(), key=len, reverse=True)
+    ingredients: Dict[str, float] = {}
+
+    for line in text.split("\n"):
+        line = line.strip()
+        if len(line) < 3:
+            continue
+        matched_any = False
+        for ing_name in all_names:
+            if ing_name in line:
+                idx = line.find(ing_name) + len(ing_name)
+                remainder = line[idx:].strip()
+                num_match = re.search(
+                    r"[:\-=:\.\s]*(\d{1,3}(?:\.\d{1,2})?)\s*(?:%|كجم|كج|kg|جرام|g)?",
+                    remainder,
+                )
+                if num_match:
+                    try:
+                        val = float(num_match.group(1))
+                        if 0.01 <= val <= 100.0:
+                            ingredients[ing_name] = round(val, 2)
+                            matched_any = True
+                            break
+                    except ValueError:
+                        continue
+        if not matched_any:
+            pct_match = re.search(r"(\d{1,3}(?:\.\d{1,2})?)\s*%", line)
+            target_match = pct_match or re.search(r"(\d{1,3}(?:\.\d{1,2})?)\s*$", line)
+            if target_match:
+                try:
+                    val = float(target_match.group(1))
+                except ValueError:
+                    continue
+                if 0.01 <= val <= 100.0:
+                    name_part = line[: target_match.start()].strip()
+                    name_part = re.sub(r"^[\d\.\-\)\(]+\s*", "", name_part)
+                    name_part = re.sub(r"[:\-=:\.\s]+$", "", name_part)
+                    if len(name_part) > 2:
+                        matched = match_ingredient_name(name_part)
+                        if matched:
+                            ingredients[matched] = round(val, 2)
+    return ingredients
+
+
+def match_ingredient_name(text):
+    if not text:
+        return None
+    tl = str(text).strip().lower()
+    lookup = _get_ingredient_lookup()
+    for name in lookup.keys():
+        if name.lower() == tl:
+            return name
+    best_match = None
+    best_len = 0
+    for name in lookup.keys():
+        if name.lower() in tl and len(name) > best_len:
+            best_match = name
+            best_len = len(name)
+    if best_match:
+        return best_match
+    kw = {
+        "ذرة": "ذرة صفراء",
+        "ذره": "ذرة صفراء",
+        "صويا": "كسب فول صويا 44%",
+        "شعير": "شعير مطحون",
+        "قمح": "قمح محلي",
+        "نخالة": "نخالة قمح (ردة)",
+        "نخاله": "نخالة قمح (ردة)",
+        "ملح": "ملح الطعام",
+        "حجر": "الحجر الجيري",
+        "فوسفات": "فوسفات ثنائي الكالسيوم",
+        "يوريا": "يوريا علفية",
+    }
+    for k, v in kw.items():
+        if k in tl:
+            return v
+    return None
+
+
+def analyze_existing_formula(formula, animal_type, production_type):
+    if not formula or sum(float(v) for v in formula.values()) <= 0:
+        return {"success": False, "message": "التركيبة فارغة"}
+    total = sum(float(v) for v in formula.values())
+    normalized = {k: round(float(v) / total * 100.0, 2) for k, v in formula.items()}
+    try:
+        if animal_type == "أبقار":
+            req = get_cattle_requirements(production_type)
+        elif animal_type == "أغنام":
+            req = get_sheep_requirements(production_type, is_male=True)
+        elif animal_type == "ماعز":
+            req = get_goat_requirements(production_type, is_male=False)
+        elif animal_type == "إبل":
+            req = get_camel_requirements(production_type)
+        elif animal_type == "خيول":
+            req = get_horse_requirements(production_type)
+        elif animal_type == "دواجن":
+            req = get_poultry_requirements("بياض" if "بياض" in str(production_type) else "لاحم")
+        elif animal_type == "سمان":
+            req = get_quail_requirements("بياض" if "بياض" in str(production_type) else "لاحم")
+        elif animal_type == "أسماك":
+            req = get_fish_requirements("البلطي النيلي", production_type)
+        elif animal_type == "أرانب":
+            req = get_rabbit_requirements(production_type)
+        else:
+            return {"success": False, "message": "حيوان غير مدعوم"}
+    except Exception as e:
+        return {"success": False, "message": f"خطأ: {e}"}
+
+    standard = requirement_to_standard(req)
+    actual = compute_formula_nutrients(normalized)
+    labels = {
+        "CP": "بروتين خام",
+        "DP": "بروتين مهضوم",
+        "SE": "طاقة SE",
+        "NDF": "NDF",
+        "ADF": "ADF",
+        "EE": "دهن",
+        "ASH": "رماد",
+        "Ca": "Ca",
+        "P": "P",
+        "Lys": "Lys",
+        "Met": "Met",
+    }
+    comparison = []
+    for k, sv in standard.items():
+        if sv == 0:
+            continue
+        cv = actual.get(k, 0.0)
+        diff = cv - sv
+        pct = (diff / sv * 100.0) if sv else 0.0
+        ev = evaluate_difference(pct, standard_value=sv)
+        comparison.append({
+            "key": k,
+            "العنصر": labels.get(k, k),
+            "المعيار": sv,
+            "المحسوب": cv,
+            "الفرق": diff,
+            "الفرق %": pct,
+            "التقييم": ev["label"],
+            "score": ev["score"],
+        })
+
+    quality, _ = evaluate_quality_weighted(normalized, standard, animal_type)
+    ca, phos = actual.get("Ca", 0.0), actual.get("P", 0.0)
+    ca_p = ca / phos if phos > 0 else 0.0
+    lookup = _get_ingredient_lookup()
+    energy_ings = [
+        ing
+        for ing in normalized
+        if float(lookup.get(ing, {}).get("SE", 0.0)) > 40.0
+        and float(lookup.get(ing, {}).get("CP", 0.0)) < 20.0
+    ]
+    protein_ings = [
+        ing for ing in normalized if float(lookup.get(ing, {}).get("CP", 0.0)) >= 20.0
+    ]
+    energy_share = sum(normalized[ing] for ing in energy_ings)
+    protein_share = sum(normalized[ing] for ing in protein_ings)
+    cost = sum(
+        normalized.get(ing, 0.0) / 100.0 * float(lookup.get(ing, {}).get("price", 300.0))
+        for ing in normalized
+    )
+    refs = get_references(animal_type, production_type) if "get_references" in globals() else {}
+
+    return {
+        "success": True,
+        "formula": normalized,
+        "original": dict(formula),
+        "standard": standard,
+        "actual": actual,
+        "comparison": comparison,
+        "quality_score": quality,
+        "ca_p_ratio": ca_p,
+        "energy_share_pct": round(energy_share, 1),
+        "protein_share_pct": round(protein_share, 1),
+        "cost_per_ton": round(cost, 2),
+        "requirement_name": req.name_ar,
+        "requirement_note": req.note,
+        "animal_type": animal_type,
+        "production_type": production_type,
+        "references": refs,
+        "total_oil": compute_total_oil_percentage(normalized),
+    }
+
+
+MILK_REPLACER_STANDARDS = {
+    "عجول (Calves)": {"CP": 24, "Fat": 20, "Lactose": 45, "Ca": 0.85, "P": 0.7, "Lys": 2.2, "Met": 0.65, "source": "NRC Dairy Cattle", "Ca_P_optimal": (1.2, 1.5)},
+    "حملان (Lambs)": {"CP": 24, "Fat": 24, "Lactose": 40, "Ca": 0.9, "P": 0.7, "Lys": 2.4, "Met": 0.7, "source": "NRC Small Ruminants", "Ca_P_optimal": (1.2, 1.6)},
+    "جديان (Goat Kids)": {"CP": 24, "Fat": 24, "Lactose": 42, "Ca": 0.9, "P": 0.7, "Lys": 2.3, "Met": 0.7, "source": "NRC Small Ruminants", "Ca_P_optimal": (1.2, 1.6)},
+    "إبل (Camels)": {"CP": 26, "Fat": 28, "Lactose": 38, "Ca": 0.95, "P": 0.75, "Lys": 2.5, "Met": 0.8, "source": "FAO Camel", "Ca_P_optimal": (1.2, 1.5)},
+    "أمهار (Foals)": {"CP": 22, "Fat": 18, "Lactose": 48, "Ca": 1.0, "P": 0.8, "Lys": 2.1, "Met": 0.6, "source": "NRC Horses", "Ca_P_optimal": (1.2, 1.4)},
+}
+
+MILK_REPLACER_INGREDIENTS = {
+    "حليب مجفف منزوع الدسم": {"CP": 34, "Fat": 1, "Lactose": 52, "Ca": 1.3, "P": 1, "Lys": 2.7, "Met": 0.9, "price": 3200, "max": 60, "type": "بروتين"},
+    "حليب مجفف كامل الدسم": {"CP": 26, "Fat": 28, "Lactose": 38, "Ca": 0.95, "P": 0.75, "Lys": 2.1, "Met": 0.65, "price": 3800, "max": 70, "type": "بروتين+دهن"},
+    "شرش حليب مجفف": {"CP": 12, "Fat": 1.5, "Lactose": 75, "Ca": 0.9, "P": 0.75, "Lys": 0.9, "Met": 0.2, "price": 1800, "max": 35, "type": "كربوهيدرات"},
+    "بروتين شرش WPC 80%": {"CP": 80, "Fat": 5, "Lactose": 8, "Ca": 0.5, "P": 0.3, "Lys": 7.5, "Met": 1.6, "price": 8500, "max": 25, "type": "بروتين"},
+    "مركز بروتين صويا": {"CP": 66, "Fat": 1, "Lactose": 0, "Ca": 0.2, "P": 0.8, "Lys": 4.2, "Met": 0.9, "price": 2800, "max": 15, "type": "نباتي"},
+    "زيت جوز الهند": {"CP": 0, "Fat": 100, "Lactose": 0, "Ca": 0, "P": 0, "Lys": 0, "Met": 0, "price": 2200, "max": 15, "type": "دهن"},
+    "زيت النخيل": {"CP": 0, "Fat": 100, "Lactose": 0, "Ca": 0, "P": 0, "Lys": 0, "Met": 0, "price": 1200, "max": 15, "type": "دهن"},
+    "لاكتوز نقي": {"CP": 0, "Fat": 0, "Lactose": 100, "Ca": 0, "P": 0, "Lys": 0, "Met": 0, "price": 1400, "max": 25, "type": "كربوهيدرات"},
+    "ليسين L-Lysine": {"CP": 94, "Fat": 0, "Lactose": 0, "Ca": 0, "P": 0, "Lys": 94, "Met": 0, "price": 4200, "max": 1, "type": "أميني"},
+    "ميثيونين": {"CP": 58, "Fat": 0, "Lactose": 0, "Ca": 0, "P": 0, "Lys": 0, "Met": 58, "price": 5800, "max": 0.8, "type": "أميني"},
+    "بريمكس فيتامينات": {"CP": 0, "Fat": 0, "Lactose": 0, "Ca": 5, "P": 3, "Lys": 0, "Met": 0, "price": 6500, "max": 1, "type": "بريمكس"},
+    "كالسيوم كربونات": {"CP": 0, "Fat": 0, "Lactose": 0, "Ca": 38, "P": 0, "Lys": 0, "Met": 0, "price": 200, "max": 2.5, "type": "معدن"},
+    "فوسفات ثنائي الكالسيوم": {"CP": 0, "Fat": 0, "Lactose": 0, "Ca": 23, "P": 18, "Lys": 0, "Met": 0, "price": 1100, "max": 2.5, "type": "معدن"},
+    "ملح طعام": {"CP": 0, "Fat": 0, "Lactose": 0, "Ca": 0, "P": 0, "Lys": 0, "Met": 0, "price": 150, "max": 0.5, "type": "معدن"},
+}
+
+
+def formulate_milk_replacer(animal, volume=100.0, selected=None):
+    if not SCIPY_AVAILABLE or linprog is None:
+        return {"success": False, "message": "SCIPY غير متوفرة"}
+    std = MILK_REPLACER_STANDARDS.get(animal)
+    if not std:
+        return {"success": False, "message": "حيوان غير مدعوم"}
+    valid = [i for i in (selected or list(MILK_REPLACER_INGREDIENTS.keys())) if i in MILK_REPLACER_INGREDIENTS]
+    n = len(valid)
+    if n < 3:
+        return {"success": False, "message": "اختر 3 مكونات على الأقل"}
+    min_util_by_count = {3: 0.40, 4: 0.50, 5: 0.60, 6: 0.65, 7: 0.70, 8: 0.75}
+    min_util = min_util_by_count.get(n, 0.75)
+
+    c = [MILK_REPLACER_INGREDIENTS[i]["price"] for i in valid]
+    cp = [MILK_REPLACER_INGREDIENTS[i]["CP"] for i in valid]
+    fat = [MILK_REPLACER_INGREDIENTS[i]["Fat"] for i in valid]
+    lac = [MILK_REPLACER_INGREDIENTS[i]["Lactose"] for i in valid]
+    ca = [MILK_REPLACER_INGREDIENTS[i]["Ca"] for i in valid]
+    p = [MILK_REPLACER_INGREDIENTS[i]["P"] for i in valid]
+    lys = [MILK_REPLACER_INGREDIENTS[i]["Lys"] for i in valid]
+    met = [MILK_REPLACER_INGREDIENTS[i]["Met"] for i in valid]
+    base_bounds = [(0.0, MILK_REPLACER_INGREDIENTS[i].get("max", 100.0)) for i in valid]
+
+    s1_ub = [
+        (lac, std["Lactose"] * 1.15 * 100.0),
+        ([-x for x in lac], -std["Lactose"] * 0.85 * 100.0),
+        ([-x for x in lys], -std["Lys"] * 0.70 * 100.0),
+        ([-x for x in met], -std["Met"] * 0.70 * 100.0),
+        ([-x for x in ca], -std["Ca"] * 0.85 * 100.0),
+        ([-x for x in p], -std["P"] * 0.85 * 100.0),
+    ]
+    s2_ub = s1_ub[:2] + s1_ub[4:]
+    s3_ub = [
+        (cp, std["CP"] * 1.05 * 100.0),
+        ([-x for x in cp], -std["CP"] * 0.95 * 100.0),
+        (fat, std["Fat"] * 1.05 * 100.0),
+        ([-x for x in fat], -std["Fat"] * 0.95 * 100.0),
+    ]
+    s4_ub = [
+        (cp, std["CP"] * 1.15 * 100.0),
+        ([-x for x in cp], -std["CP"] * 0.85 * 100.0),
+        (fat, std["Fat"] * 1.30 * 100.0),
+        ([-x for x in fat], -std["Fat"] * 0.50 * 100.0),
+    ]
+    strategies = [
+        ("S1", [[1.0] * n, cp, fat], [100.0, std["CP"] * 100.0, std["Fat"] * 100.0], [u for u, _ in s1_ub], [b for _, b in s1_ub]),
+        ("S2", [[1.0] * n, cp, fat], [100.0, std["CP"] * 100.0, std["Fat"] * 100.0], [u for u, _ in s2_ub], [b for _, b in s2_ub]),
+        ("S3", [[1.0] * n], [100.0], [u for u, _ in s3_ub], [b for _, b in s3_ub]),
+        ("S4", [[1.0] * n], [100.0], [u for u, _ in s4_ub], [b for _, b in s4_ub]),
+    ]
+
+    best = None
+    best_effective = 0.0
+    for label, A_eq, b_eq, A_ub, b_ub in strategies:
+        try:
+            res = linprog(
+                c,
+                A_ub=A_ub,
+                b_ub=b_ub,
+                A_eq=A_eq,
+                b_eq=b_eq,
+                bounds=base_bounds,
+                method="highs",
+                options={"presolve": True, "time_limit": 10},
+            )
+            if not res.success or res.x is None:
+                continue
+            formula = {valid[i]: float(res.x[i]) for i in range(n) if float(res.x[i]) > 0.001}
+            used = sum(1 for v in formula.values() if v > 0.5)
+            used_pct = used / n * 100.0
+            actual = {k: 0.0 for k in ["CP", "Fat", "Lactose", "Ca", "P", "Lys", "Met"]}
+            for ing, pct in formula.items():
+                d = MILK_REPLACER_INGREDIENTS[ing]
+                for k in actual:
+                    actual[k] += pct / 100.0 * float(d.get(k, 0.0))
+            scores = []
+            for k in ["CP", "Fat", "Lactose", "Ca", "P", "Lys", "Met"]:
+                t = std.get(k, 0.0)
+                if t <= 0:
+                    continue
+                diff = abs(actual[k] - t) / t * 100.0
+                if diff <= 2:
+                    scores.append(100.0)
+                elif diff <= 5:
+                    scores.append(92.0)
+                elif diff <= 10:
+                    scores.append(78.0)
+                elif diff <= 15:
+                    scores.append(62.0)
+                elif diff <= 25:
+                    scores.append(45.0)
+                else:
+                    scores.append(max(0.0, 100.0 - diff))
+            ca_p = actual["Ca"] / actual["P"] if actual["P"] > 0 else 0.0
+            cp_min, cp_max = std.get("Ca_P_optimal", (1.2, 1.5))
+            if cp_min <= ca_p <= cp_max:
+                scores.append(100.0)
+            elif cp_min * 0.8 <= ca_p <= cp_max * 1.3:
+                scores.append(75.0)
+            else:
+                scores.append(30.0)
+            quality = sum(scores) / len(scores) if scores else 0.0
+            util_factor = 1.0 if used_pct >= min_util * 100.0 else used_pct / (min_util * 100.0)
+            effective = quality * (0.7 + 0.3 * util_factor)
+            if effective > best_effective:
+                best_effective = effective
+                best = {
+                    "formula": formula,
+                    "cost": float(res.fun) / 100.0,
+                    "cost_per_kg": float(res.fun) / 10000.0,
+                    "used_count": used,
+                    "used_pct": used_pct,
+                    "actual": actual,
+                    "quality_score": quality,
+                    "ca_p_ratio": ca_p,
+                    "strategy": label,
+                }
+            if quality >= 90 and used_pct >= min_util * 100.0:
+                break
+        except Exception:
+            continue
+
+    if not best:
+        return {"success": False, "message": "لا يوجد حل"}
+    warning = f"⚠️ تم استخدام {best['used_count']}/{n}" if best["used_pct"] < min_util * 100.0 else None
+    return {
+        "success": True,
+        "formula": best["formula"],
+        "cost_per_100kg": best["cost"],
+        "cost_per_kg": best["cost_per_kg"],
+        "standard": std,
+        "actual": best["actual"],
+        "animal": animal,
+        "volume": float(volume or 100.0),
+        "used_count": best["used_count"],
+        "used_pct": best["used_pct"],
+        "quality_score": best["quality_score"],
+        "ca_p_ratio": best["ca_p_ratio"],
+        "strategy": best["strategy"],
+        "warning": warning,
+        "targets": {k: std.get(k, 0) for k in ["CP", "Fat", "Lactose", "Ca", "P", "Lys", "Met"]},
+    }
+
+
+# ═══ OCR ═══
+def _preprocess_image_variants(img):
+    variants = []
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
+    enhanced = clahe.apply(gray)
+    variants.append(enhanced)
+    _, otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    variants.append(otsu)
+    variants.append(cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 15, 5))
+    variants.append(cv2.fastNlMeansDenoising(enhanced, None, 10, 7, 21))
+    variants.append(cv2.bitwise_not(gray))
+    return variants
+
+
+def _extract_with_confidence(image):
+    try:
+        data = pytesseract.image_to_data(
+            image, lang="ara+eng", output_type=pytesseract.Output.DICT, config=r"--oem 3 --psm 6"
+        )
+        good_lines = []
+        current_line = []
+        current_y = None
+        for i, word in enumerate(data["text"]):
+            if int(data["conf"][i]) < 30:
+                continue
+            word = word.strip()
+            if not word:
+                continue
+            y = data["top"][i]
+            if current_y is None:
+                current_y = y
+            if abs(y - current_y) > 15:
+                if current_line:
+                    good_lines.append(" ".join(current_line))
+                current_line = [word]
+                current_y = y
+            else:
+                current_line.append(word)
+        if current_line:
+            good_lines.append(" ".join(current_line))
+        return "\n".join(good_lines), len(good_lines)
+    except Exception:
+        return "", 0
+
+
+def extract_ingredients_from_image(image_bytes):
+    if not OCR_AVAILABLE:
+        return {"success": False, "message": "pytesseract غير مثبتة"}
+    try:
+        nparr = np.frombuffer(image_bytes, np.uint8)
+        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if img is None:
+            return {"success": False, "message": "تعذر قراءة الصورة"}
+        h, w = img.shape[:2]
+        if max(h, w) < 1500:
+            scale = 1800.0 / max(h, w)
+            img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        variants = _preprocess_image_variants(img)
+        best_text, best_score, all_texts = "", 0, []
+        for variant in variants:
+            try:
+                txt, score = _extract_with_confidence(variant)
+                if score > best_score:
+                    best_score, best_text = score, txt
+                if txt and len(txt.strip()) > 5:
+                    all_texts.append(txt)
+            except Exception:
+                continue
+        if not all_texts:
+            return {"success": False, "message": "لم يتم استخراج نص"}
+        full_text = "\n".join(dict.fromkeys(all_texts))
+        ingredients = _parse_ingredients_from_text(full_text)
+        return {
+            "success": True,
+            "ingredients": ingredients,
+            "raw_text": full_text,
+            "best_text": best_text,
+            "count": len(ingredients),
+            "total": sum(ingredients.values()),
+            "quality": "جيد" if best_score > 3 else "ضعيف",
+        }
+    except Exception as e:
+        return {"success": False, "message": f"خطأ: {e}"}
+
+
+def render_ocr_correction_ui(ingredients):
+    st.markdown("### ✏️ تصحيح يدوي")
+    corrected = {}
+    lookup = _get_ingredient_lookup()
+    all_names = sorted(lookup.keys())
+    if ingredients:
+        for i, (name, pct) in enumerate(list(ingredients.items())):
+            matched = match_ingredient_name(name) if name not in lookup else name
+            if matched is None:
+                st.caption(f"⚠️ المادة المستخرجة «{name}» غير مطابقة مباشرة في المكتبة؛ اختر أقرب مادة.")
+            ca, cb, cc = st.columns([0.5, 0.3, 0.2])
+            with ca:
+                idx = all_names.index(matched) if matched in all_names else 0
+                new_name = st.selectbox(f"المادة {i + 1}", options=all_names, index=idx, key=f"ocr_fix_name_{i}")
+            with cb:
+                try:
+                    pct_val = float(pct or 0.0)
+                except (TypeError, ValueError):
+                    pct_val = 0.0
+                new_pct = st.number_input("النسبة %", 0.0, 100.0, pct_val, 0.5, key=f"ocr_fix_pct_{i}")
+            with cc:
+                keep = st.checkbox("احتفظ", value=True, key=f"ocr_keep_{i}")
+            if keep and new_pct > 0:
+                corrected[new_name] = round(corrected.get(new_name, 0.0) + float(new_pct), 2)
+    return corrected
+
+
+# ═══ الرسوم البيانية ═══
+def _get_mpl_fp():
+    fm_obj = globals().get("font_mgr")
+    return getattr(fm_obj, "mpl_font_prop", None) if fm_obj is not None else None
+
+
+def create_colorful_bar_chart(standard, actual, keys=None):
+    if not MATPLOTLIB_AVAILABLE:
+        return None
+    standard = standard or {}
+    actual = actual or {}
+    fp = _get_mpl_fp()
+    try:
+        if keys is None:
+            keys = ["CP", "DP", "SE", "NDF", "ADF", "EE", "ASH"]
+        nuts = [n for n in keys if n in standard and float(standard[n] or 0) > 0]
+        if not nuts:
+            return None
+        fig, ax = plt.subplots(figsize=(9, 4.5))
+        x = np.arange(len(nuts))
+        width = 0.35
+        b1 = ax.bar(
+            x - width / 2,
+            [float(standard[n]) for n in nuts],
+            width,
+            label=_safe_ar("المعيار"),
+            color="#1976d2",
+            edgecolor="#0d47a1",
+            linewidth=1.5,
+        )
+        b2 = ax.bar(
+            x + width / 2,
+            [float(actual.get(n, 0.0) or 0.0) for n in nuts],
+            width,
+            label=_safe_ar("المحسوب"),
+            color="#43a047",
+            edgecolor="#1b5e20",
+            linewidth=1.5,
+        )
+        for bar in b1:
+            hh = bar.get_height()
+            if hh > 0:
+                ax.text(bar.get_x() + bar.get_width() / 2, hh, f"{hh:.1f}", ha="center", va="bottom", fontsize=9, fontweight="bold")
+        for bar in b2:
+            hh = bar.get_height()
+            if hh > 0:
+                ax.text(bar.get_x() + bar.get_width() / 2, hh, f"{hh:.1f}", ha="center", va="bottom", fontsize=9, fontweight="bold")
+        ax.set_title(_safe_ar("مقارنة العناصر"), fontsize=13, fontweight="bold", color="#1b5e20", fontproperties=fp)
+        ax.set_xticks(x)
+        ax.set_xticklabels(nuts)
+        ax.legend(loc="upper right", prop=fp)
+        ax.grid(axis="y", alpha=0.3)
+        ax.set_facecolor("#fafafa")
+        buf = io.BytesIO()
+        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+        buf.seek(0)
+        return buf
+    except Exception:
+        return None
+
+
+def create_colorful_pie_chart(formula):
+    if not MATPLOTLIB_AVAILABLE or not isinstance(formula, dict) or len(formula) < 2:
+        return None
+    fp = _get_mpl_fp()
+    try:
+        colors = ["#e53935", "#8e24aa", "#3949ab", "#1e88e5", "#00897b", "#43a047", "#7cb342", "#fdd835", "#fb8c00", "#6d4c41"]
+        names = [_safe_ar(n) for n in formula.keys()]
+        vals = [float(v or 0.0) for v in formula.values()]
+        if sum(vals) <= 0:
+            return None
+        fig, ax = plt.subplots(figsize=(8, 5))
+        _, _, autotexts = ax.pie(
+            vals,
+            autopct="%1.1f%%",
+            colors=colors[: len(names)],
+            startangle=90,
+            pctdistance=0.75,
+            wedgeprops=dict(edgecolor="white", linewidth=2),
+        )
+        for t in autotexts:
+            t.set_color("white")
+            t.set_fontweight("bold")
+            t.set_fontsize(9)
+        ax.legend(names, loc="center left", bbox_to_anchor=(1, 0, 0.5, 1), fontsize=9, prop=fp)
+        ax.set_title(_safe_ar("توزيع المكونات"), fontsize=13, fontweight="bold", color="#1b5e20", fontproperties=fp)
+        buf = io.BytesIO()
+        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+        buf.seek(0)
+        return buf
+    except Exception:
+        return None
+
+
+def create_radar_chart(standard, actual, keys=None):
+    if not MATPLOTLIB_AVAILABLE:
+        return None
+    standard = standard or {}
+    actual = actual or {}
+    fp = _get_mpl_fp()
+    try:
+        if keys is None:
+            keys = ["CP", "DP", "SE", "NDF", "ADF", "EE", "Ca", "P"]
+        nuts = [n for n in keys if n in standard and float(standard[n] or 0) > 0]
+        if len(nuts) < 3:
+            return None
+        std_norm = [100.0] * len(nuts)
+        act_norm = [(float(actual.get(n, 0.0) or 0.0) / float(standard[n])) * 100.0 for n in nuts]
+        angles = np.linspace(0, 2 * np.pi, len(nuts), endpoint=False).tolist()
+        std_norm += std_norm[:1]
+        act_norm += act_norm[:1]
+        angles += angles[:1]
+        fig, ax = plt.subplots(figsize=(6, 6), subplot_kw=dict(polar=True))
+        ax.plot(angles, std_norm, "o-", linewidth=2.5, color="#1976d2", label=_safe_ar("المعيار"))
+        ax.fill(angles, std_norm, alpha=0.15, color="#1976d2")
+        ax.plot(angles, act_norm, "o-", linewidth=2.5, color="#43a047", label=_safe_ar("المحسوب"))
+        ax.fill(angles, act_norm, alpha=0.25, color="#43a047")
+        ax.set_xticks(angles[:-1])
+        ax.set_xticklabels(nuts)
+        ax.set_title(_safe_ar("المقارنة %"), fontweight="bold", color="#1b5e20", pad=20, fontproperties=fp)
+        ax.legend(loc="upper right", bbox_to_anchor=(1.3, 1.1), prop=fp)
+        buf = io.BytesIO()
+        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+        buf.seek(0)
+        return buf
+    except Exception:
+        return None
+
+
+def create_gauge_chart(score):
+    if not MATPLOTLIB_AVAILABLE:
+        return None
+    try:
+        sc = max(0.0, min(100.0, float(score or 0.0)))
+        fig, ax = plt.subplots(figsize=(4, 4), subplot_kw=dict(aspect="equal"))
+        colors = ["#c62828", "#ef6c00", "#f9a825", "#7cb342", "#43a047", "#1b5e20"]
+        for i, c in enumerate(colors):
+            t1 = 180 - (i * 30)
+            t2 = 180 - ((i + 1) * 30)
+            ax.add_patch(Wedge((0, 0), 1, t2, t1, width=0.3, facecolor=c, edgecolor="white", linewidth=2))
+        angle = 180 - (sc / 100.0) * 180.0
+        rad = np.radians(angle)
+        ax.plot([0, 0.85 * np.cos(rad)], [0, 0.85 * np.sin(rad)], color="#1a1a1a", linewidth=3, zorder=10)
+        ax.add_patch(Circle((0, 0), 0.08, color="#1a1a1a", zorder=11))
+        ax.text(0, -0.25, f"{sc:.0f}%", ha="center", fontsize=20, fontweight="bold", color="#1b5e20")
+        ax.set_xlim(-1.2, 1.2)
+        ax.set_ylim(-0.7, 1.2)
+        ax.axis("off")
+        buf = io.BytesIO()
+        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+        buf.seek(0)
+        return buf
+    except Exception:
+        return None
+
+
+def create_ca_p_ratio_chart(ca, p, target_ca=0, target_p=0):
+    if not MATPLOTLIB_AVAILABLE:
+        return None
+    p_val = float(p or 0.0)
+    ca_val = float(ca or 0.0)
+    if p_val <= 0:
+        return None
+    fp = _get_mpl_fp()
+    try:
+        ratio = ca_val / p_val
+        fig, ax = plt.subplots(figsize=(8, 3))
+        zones = [
+            (0, 0.8, "#b71c1c"),
+            (0.8, 1.2, "#ef6c00"),
+            (1.2, 1.5, "#f9a825"),
+            (1.5, 2.0, "#2e7d32"),
+            (2.0, 3.0, "#f9a825"),
+            (3.0, 5.0, "#ef6c00"),
+            (5.0, 8.0, "#b71c1c"),
+        ]
+        for x0, x1, c in zones:
+            ax.axvspan(x0, x1, alpha=0.35, color=c)
+        ratio_clipped = min(max(ratio, 0.0), 7.9)
+        ax.axvline(ratio_clipped, color="#0d47a1", linewidth=4, zorder=10)
+        ax.text(
+            ratio_clipped,
+            0.85,
+            f"{ratio:.2f}",
+            ha="center",
+            fontsize=18,
+            fontweight="bold",
+            color="#0d47a1",
+            bbox=dict(boxstyle="round,pad=0.5", facecolor="white", edgecolor="#0d47a1", linewidth=2),
+        )
+        ax.set_xlim(0, 8)
+        ax.set_ylim(0, 1.2)
+        ax.set_yticks([])
+        ax.set_title(
+            _safe_ar(f"نسبة الكالسيوم للفوسفور Ca:P — Ca={ca_val:.2f}% | P={p_val:.2f}%"),
+            fontweight="bold",
+            color="#1b5e20",
+            fontproperties=fp,
+        )
+        buf = io.BytesIO()
+        plt.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+        buf.seek(0)
+        return buf
+    except Exception:
+        return None
+
+
+def create_quality_breakdown_chart(rows):
+    if not MATPLOTLIB_AVAILABLE or not rows:
+        return None
+    fp = _get_mpl_fp()
+    try:
+        labels = [_safe_ar(r.get("العنصر", "")) for r in rows[:9]]
+        scores = [float(r.get("score", 50) or 50) for r in rows[:9]]
+        colors = []
+        for s in scores:
+            if s >= 95:
+                colors.append("#1b5e20")
+            elif s >= 85:
+                colors.append("#43a047")
+            elif s >= 70:
+                colors.append("#7cb342")
+            elif s >= 55:
+                colors.append("#f9a825")
+            else:
+                colors.append("#c62828")
+        fig, ax = plt.subplots(figsize=(9, 4))
+        bars = ax.bar(labels, scores, color=colors, edgecolor="#333")
+        for bar in bars:
+            hh = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2, hh, f"{hh:.0f}", ha="center", va="bottom", fontweight="bold")
+        ax.axhline(y=70, color="#c62828", linestyle="--", linewidth=2, label=_safe_ar("حد القبول 70%"))
+        ax.set_ylim(0, 105)
+        ax.set_title(_safe_ar("تقييم العناصر"), fontweight="bold", color="#1b5e20", fontproperties=fp)
+        ax.legend(loc="lower right", prop=fp)
+        ax.grid(axis="y", alpha=0.3)
+        plt.xticks(rotation=30, ha="right")
+        buf = io.BytesIO()
+        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
+        plt.close(fig)
+        buf.seek(0)
+        return buf
+    except Exception:
+        return None
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# دوال مساعدة آمنة للتنسيق والأمان وتقارير PDF
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def _safe_ar(text) -> str:
+    if text is None:
+        return ""
+    s = str(text)
+    if not s:
+        return ""
+    if "ar" in globals() and callable(globals()["ar"]):
+        try:
+            return globals()["ar"](s)
+        except Exception:
+            pass
+    if ARABIC_AVAILABLE:
+        try:
+            return get_display(arabic_reshaper.reshape(s), base_dir="R")
+        except Exception:
+            return s
+    return s
+
+
+def _safe_sanitize(text, max_len: int = 200) -> str:
+    if text is None:
+        return ""
+    if "_sanitize_message" in globals() and callable(globals()["_sanitize_message"]):
+        try:
+            return globals()["_sanitize_message"](text, max_len)
+        except Exception:
+            pass
+    cleaned = " ".join(str(text).split())
+    return cleaned[:max_len]
+
+
+def _get_font_name() -> str:
+    if "font_mgr" in globals() and getattr(globals()["font_mgr"], "font_name", None):
+        return globals()["font_mgr"].font_name
+    return "Helvetica"
+
+
+def _get_global(name: str, default):
+    val = globals().get(name, default)
+    return default if val is None else val
+
+
+def _append_pdf_stamp_and_photo_block(story, font_name: str, supervisor: str, supervisor_title: str = ""):
+    """إضافة الختم الرسمي والصورة الشخصية في نهاية تقارير PDF."""
+    if not REPORTLAB_AVAILABLE:
+        return
+    try:
+        story.append(Spacer(1, 14))
+        stamp_fn = _get_global("generate_official_pdf_stamp_png", None)
+        stamp_buf = stamp_fn() if callable(stamp_fn) else None
+        photo_path = None
+        for cand in [_get_global("OWNER_PHOTO_FILE", "24027.jpg")] + list(_get_global("PHOTO_OPTIONS", [])):
+            if cand and os.path.exists(cand) and os.path.getsize(cand) > 0:
+                photo_path = cand
+                break
+
+        row_cells = []
+        if photo_path:
+            row_cells.append(RLImage(photo_path, width=72, height=72))
+        else:
+            row_cells.append(Paragraph("", ParagraphStyle("empty_s", fontName=font_name, fontSize=8)))
+
+        info_lines = [_safe_ar(supervisor or "عبدالقادر إسماعيل تاور")]
+        if supervisor_title:
+            info_lines.append(_safe_ar(supervisor_title))
+        info_lines.append(_safe_ar(datetime.now().strftime("%Y-%m-%d")))
+        row_cells.append(
+            Paragraph(
+                "<br/>".join(info_lines),
+                ParagraphStyle(
+                    "sig_blk",
+                    fontName=font_name,
+                    fontSize=11,
+                    alignment=TA_CENTER,
+                    textColor=HexColor("#1b5e20"),
+                    leading=16,
+                ),
+            )
+        )
+
+        if stamp_buf:
+            row_cells.append(RLImage(stamp_buf, width=88, height=88))
+        else:
+            row_cells.append(
+                Paragraph(
+                    _safe_ar("ختم معتمد"),
+                    ParagraphStyle(
+                        "st_txt",
+                        fontName=font_name,
+                        fontSize=11,
+                        alignment=TA_CENTER,
+                        textColor=HexColor("#8b0000"),
+                    ),
+                )
+            )
+
+        sig_tbl = Table([row_cells], colWidths=[120, 230, 140])
+        sig_tbl.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("BOX", (0, 0), (-1, -1), 1.0, HexColor("#d4af37")),
+                    ("BACKGROUND", (0, 0), (-1, -1), HexColor("#fcfdf8")),
+                    ("PADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        story.append(sig_tbl)
+    except Exception:
+        pass
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# PDF Generator
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class PDFGenerator:
+    def __init__(self):
+        self.font_name = _get_font_name()
+        self.logo_path = None
+        logo_candidates = list(_get_global("LOGO_OPTIONS", [])) + list(_get_global("PHOTO_OPTIONS", []))
+        for lp in logo_candidates:
+            if lp and os.path.exists(lp):
+                self.logo_path = lp
+                break
+
+    def _ar(self, t) -> str:
+        return _safe_ar(t)
+
+    def _para_style(
+        self,
+        name: str,
+        size: int = 11,
+        align=None,
+        color: str = "#1a1a1a",
+        space_after: int = 6,
+        leading_mult: float = 1.6,
+        font_name: Optional[str] = None,
+        left_indent: int = 0,
+    ):
+        if not REPORTLAB_AVAILABLE:
+            return None
+        if align is None:
+            align = TA_RIGHT
+        return ParagraphStyle(
+            name=name,
+            fontName=font_name or self.font_name,
+            fontSize=size,
+            alignment=align,
+            textColor=HexColor(color),
+            spaceAfter=space_after,
+            leading=max(size * leading_mult, size + 2),
+            leftIndent=left_indent,
+        )
+
+    def _draw_page(self, canvas_obj, doc):
+        if not REPORTLAB_AVAILABLE:
+            return
+        try:
+            canvas_obj.saveState()
+            w, h = doc.pagesize
+            supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
+            dua_short = _get_global("DUA_SHORT", "رحم الله والدي إسماعيل تاور وأختي ابتسام")
+
+            canvas_obj.setFillColor(HexColor("#1b5e20"))
+            canvas_obj.rect(0, h - 90, w, 90, fill=1, stroke=0)
+            canvas_obj.setFillColor(HexColor("#d4af37"))
+            canvas_obj.rect(0, h - 95, w, 5, fill=1, stroke=0)
+
+            canvas_obj.setFillColor(white)
+            canvas_obj.setFont(self.font_name, 20)
+            canvas_obj.drawCentredString(w / 2, h - 38, self._ar("تاور نولجي  Tawor Nology"))
+
+            canvas_obj.setFont(self.font_name, 12)
+            canvas_obj.setFillColor(HexColor("#e8f5e9"))
+            canvas_obj.drawCentredString(w / 2, h - 58, self._ar("للإنتاج الحيواني وتغذية الحيوان"))
+
+            canvas_obj.setFont(self.font_name, 10)
+            canvas_obj.setFillColor(HexColor("#d4af37"))
+            canvas_obj.drawCentredString(w / 2, h - 76, self._ar(f"إعداد: {supervisor}"))
+
+            canvas_obj.setFillColor(HexColor("#1b5e20"))
+            canvas_obj.rect(0, 42, w, 42, fill=1, stroke=0)
+            canvas_obj.setFillColor(HexColor("#d4af37"))
+            canvas_obj.rect(0, 84, w, 3, fill=1, stroke=0)
+            canvas_obj.setFillColor(HexColor("#ffeb3b"))
+            canvas_obj.setFont(self.font_name, 10)
+            canvas_obj.drawCentredString(w / 2, 62, self._ar(f"🤲 {dua_short} 🤲"))
+
+            canvas_obj.setFillColor(HexColor("#1b5e20"))
+            canvas_obj.rect(0, 0, w, 42, fill=1, stroke=0)
+            canvas_obj.setFillColor(white)
+            canvas_obj.setFont(self.font_name, 8)
+            canvas_obj.drawCentredString(w / 2, 25, self._ar("تاور نولجي © 2026"))
+            canvas_obj.setFont(self.font_name, 7)
+            canvas_obj.drawCentredString(
+                w / 2, 11, self._ar(f"صفحة {canvas_obj.getPageNumber()}")
+            )
+            canvas_obj.restoreState()
+        except Exception:
+            pass
+
+    def _add_references_page(self, story, animal_type, production_type):
+        if not REPORTLAB_AVAILABLE:
+            return
+        try:
+            get_refs_fn = _get_global("get_references", lambda a, p: {})
+            get_eqs_fn = _get_global("get_reference_equations", lambda a, p: {})
+            gen_refs = _get_global("GENERAL_REFERENCES", [])
+
+            refs = get_refs_fn(animal_type, production_type) or {}
+            eqs = get_eqs_fn(animal_type, production_type) or {}
+
+            story.append(PageBreak())
+            story.append(
+                Paragraph(
+                    self._ar("📚 المراجع والمعادلات"),
+                    self._para_style("rt", size=16, align=TA_CENTER, color="#1b5e20", space_after=15),
+                )
+            )
+            if refs.get("primary"):
+                story.append(
+                    Paragraph(
+                        self._ar(f"📖 المرجع: {refs['primary']}"),
+                        self._para_style("rp", size=11, align=TA_RIGHT, color="#0d47a1", space_after=8),
+                    )
+                )
+            if refs.get("table"):
+                story.append(
+                    Paragraph(
+                        self._ar(f"📑 الجدول: {refs['table']}"),
+                        self._para_style("rt2", size=10, align=TA_RIGHT, color="#1565c0", space_after=8),
+                    )
+                )
+            if eqs:
+                story.append(Spacer(1, 10))
+                story.append(
+                    Paragraph(
+                        self._ar("📐 المعادلات المرجعية:"),
+                        self._para_style("eqt", size=12, align=TA_RIGHT, color="#2e7d32", space_after=8),
+                    )
+                )
+                eq_data = [[self._ar("المؤشر"), self._ar("المعادلة")]]
+                for k, v in eqs.items():
+                    if k in ("source", "example"):
+                        continue
+                    eq_data.append([self._ar(k), self._ar(v)])
+                if len(eq_data) > 1:
+                    et = Table(eq_data, colWidths=[110, 380])
+                    et.setStyle(
+                        TableStyle(
+                            [
+                                ("BACKGROUND", (0, 0), (-1, 0), HexColor("#2e7d32")),
+                                ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                                ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#2e7d32")),
+                                ("INNERGRID", (0, 0), (-1, -1), 0.5, HexColor("#c8e6c9")),
+                                ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+                                ("FONTNAME", (0, 0), (-1, -1), self.font_name),
+                                ("FONTSIZE", (0, 0), (-1, -1), 9),
+                                ("PADDING", (0, 0), (-1, -1), 5),
+                            ]
+                        )
+                    )
+                    story.append(et)
+
+                if eqs.get("example"):
+                    story.append(Spacer(1, 8))
+                    story.append(
+                        Paragraph(
+                            self._ar(f"💡 مثال: {eqs['example']}"),
+                            self._para_style("ex", size=10, align=TA_RIGHT, color="#c62828"),
+                        )
+                    )
+
+            if refs.get("secondary"):
+                story.append(Spacer(1, 12))
+                story.append(
+                    Paragraph(
+                        self._ar("📚 مراجع داعمة:"),
+                        self._para_style("rst", size=11, align=TA_RIGHT, color="#2e7d32", space_after=6),
+                    )
+                )
+                for sec in refs["secondary"]:
+                    story.append(
+                        Paragraph(
+                            self._ar(f"• {sec}"),
+                            self._para_style("rs", size=10, align=TA_RIGHT, space_after=4),
+                        )
+                    )
+
+            if gen_refs:
+                story.append(Spacer(1, 15))
+                story.append(HRFlowable(width="100%", thickness=1.5, color=HexColor("#d4af37")))
+                story.append(Spacer(1, 10))
+                story.append(
+                    Paragraph(
+                        self._ar("📖 مراجع عامة:"),
+                        self._para_style("rg", size=11, align=TA_RIGHT, color="#1b5e20", space_after=8),
+                    )
+                )
+                for i, ref in enumerate(gen_refs, 1):
+                    ref_str = str(ref)
+                    has_arabic = any("\u0600" <= ch <= "\u06ff" for ch in ref_str)
+                    story.append(
+                        Paragraph(
+                            self._ar(f"{i}. {ref_str}") if has_arabic else f"{i}. {ref_str}",
+                            self._para_style(
+                                f"rli_{i}",
+                                size=9,
+                                align=TA_RIGHT if has_arabic else TA_LEFT,
+                                space_after=4,
+                                leading_mult=1.35,
+                                font_name=self.font_name if has_arabic else "Helvetica",
+                                left_indent=0 if has_arabic else 10,
+                            ),
+                        )
+                    )
+        except Exception as e:
+            story.append(
+                Paragraph(
+                    self._ar(f"تعذر تحميل المراجع: {e}"),
+                    self._para_style("err", size=9, align=TA_RIGHT, color="#c62828"),
+                )
+            )
+
+    def _comparison_table(self, std: Dict, calc: Dict):
+        labels = {
+            "CP": "بروتين",
+            "DP": "مهضوم",
+            "SE": "SE",
+            "NDF": "NDF",
+            "ADF": "ADF",
+            "EE": "دهن",
+            "ASH": "رماد",
+            "Ca": "Ca",
+            "P": "P",
+        }
+        eval_fn = _get_global(
+            "evaluate_difference",
+            lambda pct, standard_value=0: {"label": "—", "bg": "#ffffff"},
+        )
+        data = [[self._ar(x) for x in ["العنصر", "المعيار", "المحسوب", "الفرق", "%", "التقييم"]]]
+        cmds = [
+            ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1b5e20")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), white),
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+            ("FONTNAME", (0, 0), (-1, -1), self.font_name),
+            ("FONTSIZE", (0, 0), (-1, -1), 9),
+            ("GRID", (0, 0), (-1, -1), 1, HexColor("#9e9e9e")),
+            ("TOPPADDING", (0, 0), (-1, -1), 7),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ]
+        row = 1
+        for k in ["CP", "DP", "SE", "NDF", "ADF", "EE", "ASH", "Ca", "P"]:
+            if k not in std or not std[k]:
+                continue
+            sv = float(std[k])
+            cv = float(calc.get(k, 0) or 0)
+            diff = cv - sv
+            pct = (diff / sv * 100.0) if sv else 0.0
+            ev = eval_fn(pct, standard_value=sv) or {}
+            bg_hex = ev.get("bg", "#ffffff")
+            data.append([
+                self._ar(labels[k]),
+                f"{sv:.2f}",
+                f"{cv:.2f}",
+                f"{diff:+.3f}",
+                f"{pct:+.2f}%",
+                self._ar(ev.get("label", "—")),
+            ])
+            try:
+                cmds.append(("BACKGROUND", (0, row), (-1, row), HexColor(bg_hex)))
+            except Exception:
+                pass
+            row += 1
+
+        if len(data) == 1:
+            data.append([self._ar("لا توجد بيانات مقارنة"), "—", "—", "—", "—", "—"])
+
+        t = Table(data, colWidths=[100, 70, 70, 70, 70, 105])
+        t.setStyle(TableStyle(cmds))
+        return t
+
+    def generate_report(
+        self,
+        formula: Dict,
+        requirement,
+        animal_type: str,
+        breed: str,
+        cost: float,
+        city: str = "",
+        local_cost: Optional[float] = None,
+        local_sym: str = "",
+        requester_name: str = "",
+        protein_basis: str = "DP",
+        standard_key: str = "",
+        include_charts: bool = True,
+        quality_score: float = 0.0,
+    ) -> Optional[bytes]:
+        if not REPORTLAB_AVAILABLE:
+            return None
+        try:
+            buffer = io.BytesIO()
+            doc = SimpleDocTemplate(
+                buffer,
+                pagesize=A4,
+                rightMargin=40,
+                leftMargin=40,
+                topMargin=115,
+                bottomMargin=145,
+            )
+            story = []
+
+            def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
+                return Paragraph(
+                    self._ar(text),
+                    self._para_style("rep_p", size=size, align=align, color=color),
+                )
+
+            story.append(P("تقرير فني رسمي", size=20, align=TA_CENTER, color="#1b5e20"))
+            story.append(Spacer(1, 6))
+            story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
+            story.append(Spacer(1, 12))
+
+            client = [
+                [self._ar("👤 طالب:"), self._ar(requester_name or "—")],
+                [self._ar("🐾 الفصيل:"), self._ar(f"{animal_type or '—'} — {breed or '—'}")],
+                [self._ar("📍 الموقع:"), self._ar(city or "—")],
+                [self._ar("🧬 الأساس:"), self._ar(protein_basis or "—")],
+                [self._ar("📅 التاريخ:"), datetime.now().strftime("%Y-%m-%d")],
+            ]
+            ct = Table(client, colWidths=[150, 340])
+            ct.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (0, -1), HexColor("#e8f5e9")),
+                        ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#2e7d32")),
+                        ("INNERGRID", (0, 0), (-1, -1), 0.6, HexColor("#c8e6c9")),
+                        ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+                        ("FONTNAME", (0, 0), (-1, -1), self.font_name),
+                        ("FONTSIZE", (0, 0), (-1, -1), 11),
+                        ("PADDING", (0, 0), (-1, -1), 8),
+                    ]
+                )
+            )
+            story.append(ct)
+            story.append(Spacer(1, 15))
+
+            req_to_std = _get_global("requirement_to_standard", lambda r: {})
+            comp_nutrients = _get_global("compute_formula_nutrients", lambda f: {})
+            std_vals = req_to_std(requirement) or {}
+            calc_vals = comp_nutrients(formula or {}) or {}
+
+            q_score = float(quality_score or 0.0)
+            passed = q_score >= 70.0
+            qd = [
+                [self._ar("الجودة"), self._ar("الحالة"), self._ar("حد القبول 70%")],
+                [
+                    f"{q_score:.1f}%",
+                    self._ar("✅ ناجح" if passed else "⚠️ يحتاج تحسين"),
+                    self._ar("✅" if passed else "❌"),
+                ],
+            ]
+            qt = Table(qd, colWidths=[130, 200, 160])
+            qt.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1565c0")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                        ("BACKGROUND", (0, 1), (-1, -1), HexColor("#e8f5e9" if passed else "#ffebee")),
+                        ("GRID", (0, 0), (-1, -1), 1, HexColor("#1976d2")),
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                        ("FONTNAME", (0, 0), (-1, -1), self.font_name),
+                    ]
+                )
+            )
+            story.append(qt)
+            story.append(Spacer(1, 15))
+
+            story.append(P("📊 مقارنة العناصر", size=14, color="#1b5e20"))
+            story.append(Spacer(1, 8))
+            story.append(self._comparison_table(std_vals, calc_vals))
+
+            if include_charts:
+                story.append(Spacer(1, 15))
+                ca_val = float(calc_vals.get("Ca", 0.0) or 0.0)
+                p_val = float(calc_vals.get("P", 0.0) or 0.0)
+                chart_specs = [
+                    ("create_colorful_bar_chart", (std_vals, calc_vals)),
+                    ("create_colorful_pie_chart", (formula or {},)),
+                    ("create_radar_chart", (std_vals, calc_vals)),
+                    ("create_gauge_chart", (q_score,)),
+                    ("create_ca_p_ratio_chart", (ca_val, p_val)),
+                ]
+                for fn_name, args in chart_specs:
+                    fn = _get_global(fn_name, None)
+                    if callable(fn):
+                        try:
+                            c = fn(*args)
+                            if c:
+                                story.append(RLImage(c, width=450, height=230))
+                                story.append(Spacer(1, 10))
+                        except Exception:
+                            pass
+
+            story.append(PageBreak())
+            story.append(P("💰 التكاليف", size=14, color="#1b5e20"))
+            cost_val = float(cost or 0.0)
+            cost_data = [
+                [self._ar("البند"), self._ar("القيمة")],
+                [self._ar("التكلفة/طن (دولار)"), f"${cost_val:.2f}"],
+            ]
+            if local_cost is not None:
+                try:
+                    lc_num = float(local_cost)
+                    sym_clean = _safe_sanitize(local_sym, 15)
+                    cost_data.append([
+                        self._ar("التكلفة/طن (محلي)"),
+                        self._ar(f"{lc_num:.2f} {sym_clean}".strip()),
+                    ])
+                except Exception:
+                    pass
+
+            tc = Table(cost_data, colWidths=[280, 210])
+            tc.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1b5e20")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                        ("GRID", (0, 0), (-1, -1), 1, HexColor("#2e7d32")),
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                        ("FONTNAME", (0, 0), (-1, -1), self.font_name),
+                    ]
+                )
+            )
+            story.append(tc)
+            story.append(Spacer(1, 18))
+
+            if formula:
+                story.append(P("🌾 المكونات للطن", size=14, color="#1b5e20"))
+                ing_data = [[self._ar("المكون"), self._ar("%"), self._ar("كجم/طن")]]
+                for ing, pct in formula.items():
+                    pct_val = float(pct or 0.0)
+                    ing_data.append([self._ar(ing), f"{pct_val:.2f}%", f"{pct_val * 10.0:.1f}"])
+                ti = Table(ing_data, colWidths=[270, 110, 110])
+                ti.setStyle(
+                    TableStyle(
+                        [
+                            ("BACKGROUND", (0, 0), (-1, 0), HexColor("#2e7d32")),
+                            ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                            ("FONTNAME", (0, 0), (-1, -1), self.font_name),
+                            ("GRID", (0, 0), (-1, -1), 1, HexColor("#bdbdbd")),
+                            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [HexColor("#ffffff"), HexColor("#f5f5f5")]),
+                        ]
+                    )
+                )
+                story.append(ti)
+                story.append(Spacer(1, 16))
+
+            _append_pdf_stamp_and_photo_block(
+                story,
+                self.font_name,
+                _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور"),
+                _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"),
+            )
+
+            self._add_references_page(story, animal_type, standard_key or breed)
+            doc.build(story, onFirstPage=self._draw_page, onLaterPages=self._draw_page)
+            buffer.seek(0)
+            return buffer.getvalue()
+        except Exception:
+            return None
+
+    def generate_ocr_report(self, ingredients: Dict, nutrients: Dict = None, raw_text: str = "") -> Optional[bytes]:
+        if not REPORTLAB_AVAILABLE:
+            return None
+        try:
+            ingredients = ingredients or {}
+            buffer = io.BytesIO()
+            doc = SimpleDocTemplate(
+                buffer,
+                pagesize=A4,
+                rightMargin=40,
+                leftMargin=40,
+                topMargin=115,
+                bottomMargin=145,
+            )
+            story = []
+
+            def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
+                return Paragraph(
+                    self._ar(text),
+                    self._para_style("ocr_p", size=size, align=align, color=color),
+                )
+
+            story.append(P("تقرير تحليل OCR", size=20, align=TA_CENTER, color="#1b5e20"))
+            story.append(Spacer(1, 6))
+            story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
+            story.append(Spacer(1, 12))
+
+            total_pct = 0.0
+            data = [[self._ar("المادة"), self._ar("%")]]
+            for k, v in ingredients.items():
+                val = float(v or 0.0)
+                total_pct += val
+                data.append([self._ar(k), f"{val:.2f}%"])
+            data.append([self._ar("الإجمالي"), f"{total_pct:.2f}%"])
+
+            t = Table(data, colWidths=[300, 200])
+            t.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1b5e20")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                        ("FONTNAME", (0, 0), (-1, -1), self.font_name),
+                        ("GRID", (0, 0), (-1, -1), 1, HexColor("#bdbdbd")),
+                        ("BACKGROUND", (0, -1), (-1, -1), HexColor("#ffe0b2")),
+                    ]
+                )
+            )
+            story.append(t)
+
+            if len(ingredients) >= 2:
+                pie_fn = _get_global("create_colorful_pie_chart", None)
+                if callable(pie_fn):
+                    pf = pie_fn(ingredients)
+                    if pf:
+                        story.append(Spacer(1, 12))
+                        story.append(RLImage(pf, width=420, height=230))
+
+            if nutrients:
+                story.append(Spacer(1, 16))
+                story.append(P("🧪 العناصر الغذائية المستخرجة", size=14, color="#1b5e20"))
+                ndata = [[self._ar("العنصر"), self._ar("القيمة")]]
+                for nk, nv in nutrients.items():
+                    ndata.append([self._ar(nk), self._ar(nv)])
+                nt = Table(ndata, colWidths=[300, 200])
+                nt.setStyle(
+                    TableStyle(
+                        [
+                            ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1565c0")),
+                            ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                            ("FONTNAME", (0, 0), (-1, -1), self.font_name),
+                            ("GRID", (0, 0), (-1, -1), 0.8, HexColor("#bdbdbd")),
+                        ]
+                    )
+                )
+                story.append(nt)
+
+            if raw_text:
+                story.append(Spacer(1, 14))
+                story.append(P("📝 النص الخام المستخرج", size=12, color="#1565c0"))
+                story.append(P(_safe_sanitize(raw_text, 1000), size=9, color="#333333"))
+
+            _append_pdf_stamp_and_photo_block(
+                story,
+                self.font_name,
+                _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور"),
+                _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"),
+            )
+
+            doc.build(story, onFirstPage=self._draw_page, onLaterPages=self._draw_page)
+            buffer.seek(0)
+            return buffer.getvalue()
+        except Exception:
+            return None
+
+
+pdf_gen = PDFGenerator()
+
+
+def generate_nlp_math_pdf(
+    result: Dict,
+    animal_type: str,
+    production_type: str,
+    nlp_sel=None,
+    ing_data=None,
+    nlp_prices=None,
+) -> Optional[bytes]:
+    if not REPORTLAB_AVAILABLE or not isinstance(result, dict):
+        return None
+    try:
+        font_name = _get_font_name()
+        supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
+        supervisor_title = _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
+        ref_eqs_all = _get_global("REFERENCE_EQUATIONS", {})
+        comp_nutrients = _get_global("compute_formula_nutrients", lambda f: {})
+        get_nlp_req = _get_global("_get_requirement_for_nlp", lambda a, p: {})
+
+        buffer = io.BytesIO()
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            rightMargin=40,
+            leftMargin=40,
+            topMargin=115,
+            bottomMargin=145,
+        )
+        story = []
+
+        def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
+            return Paragraph(
+                _safe_ar(text),
+                ParagraphStyle(
+                    "nlp_p",
+                    fontName=font_name,
+                    fontSize=size,
+                    alignment=align,
+                    textColor=HexColor(color),
+                    spaceAfter=6,
+                    leading=size * 1.6,
+                ),
+            )
+
+        story.append(P("تقرير التحسين غير الخطي (NLP)", size=20, align=TA_CENTER, color="#1b5e20"))
+        story.append(Spacer(1, 6))
+        story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
+        story.append(Spacer(1, 12))
+
+        info = [
+            [_safe_ar("الحيوان"), _safe_ar(animal_type or "—")],
+            [_safe_ar("الحالة"), _safe_ar(production_type or "—")],
+            [_safe_ar("الاستراتيجية"), _safe_ar(result.get("strategy", "—"))],
+            [_safe_ar("التكلفة"), f"${float(result.get('final_cost', 0.0)):.4f}/كجم"],
+            [_safe_ar("الطاقة"), f"{float(result.get('final_me', 0.0)):.0f} kcal/kg"],
+            [_safe_ar("البروتين"), f"{float(result.get('final_cp', 0.0)):.2f}%"],
+            [_safe_ar("صافي الربح"), f"${float(result.get('max_profit', 0.0)):.4f}"],
+        ]
+        t = Table(info, colWidths=[160, 330])
+        t.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (0, -1), HexColor("#e8f5e9")),
+                    ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#2e7d32")),
+                    ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+                    ("FONTNAME", (0, 0), (-1, -1), font_name),
+                    ("PADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        story.append(t)
+        story.append(Spacer(1, 15))
+
+        nlp_eq = ref_eqs_all.get("معادلة_التركيب_NLP", {})
+        if nlp_eq:
+            story.append(P("📐 المعادلات", size=14, color="#1565c0"))
+            story.append(Spacer(1, 8))
+            eq_data = [[_safe_ar("البند"), _safe_ar("القيمة")]]
+            for k, v in nlp_eq.items():
+                if k == "source":
+                    continue
+                eq_data.append([_safe_ar(k), _safe_ar(v)])
+            et = Table(eq_data, colWidths=[130, 360])
+            et.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1565c0")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                        ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+                        ("FONTNAME", (0, 0), (-1, -1), font_name),
+                        ("GRID", (0, 0), (-1, -1), 0.6, HexColor("#bbdefb")),
+                        ("FONTSIZE", (0, 0), (-1, -1), 9),
+                        ("PADDING", (0, 0), (-1, -1), 6),
+                    ]
+                )
+            )
+            story.append(et)
+
+        formula_map = result.get("formula") or {}
+        if formula_map:
+            story.append(PageBreak())
+            story.append(P("🌾 التركيبة", size=16, color="#1b5e20"))
+            ing_pdf = [[_safe_ar("المكوّن"), _safe_ar("%"), _safe_ar("كجم/طن")]]
+            for ing, pct in formula_map.items():
+                pct_val = float(pct or 0.0)
+                ing_pdf.append([_safe_ar(ing), f"{pct_val:.2f}%", f"{pct_val * 10.0:.1f}"])
+            it = Table(ing_pdf, colWidths=[280, 110, 110])
+            it.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#2e7d32")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                        ("FONTNAME", (0, 0), (-1, -1), font_name),
+                        ("GRID", (0, 0), (-1, -1), 0.8, HexColor("#bdbdbd")),
+                    ]
+                )
+            )
+            story.append(it)
+
+        bar_fn = _get_global("create_colorful_bar_chart", None)
+        pie_fn = _get_global("create_colorful_pie_chart", None)
+        profit_fn = _get_global("create_nlp_profit_curve", None)
+        chart_to_png = _get_global("chart_fig_to_png_bytes", None)
+        if callable(bar_fn) or callable(pie_fn) or callable(profit_fn):
+            story.append(PageBreak())
+            story.append(P("📈 الرسوم", size=16, color="#1b5e20"))
+            story.append(Spacer(1, 10))
+            if callable(bar_fn):
+                try:
+                    actual = comp_nutrients(formula_map) or {}
+                    nlp_req = get_nlp_req(animal_type, production_type) or {}
+                    if "ME" in nlp_req and "CP" in nlp_req and "DP" in nlp_req:
+                        std_c = {
+                            "ME/100": float(nlp_req["ME"]) / 100.0,
+                            "CP": float(nlp_req["CP"]),
+                            "DP": float(nlp_req["DP"]),
+                        }
+                        act_c = {
+                            "ME/100": float(actual.get("SE", 0.0)) * 41.0 / 100.0,
+                            "CP": float(actual.get("CP", 0.0)),
+                            "DP": float(actual.get("DP", 0.0)),
+                        }
+                        bf = bar_fn(std_c, act_c)
+                        if bf:
+                            story.append(RLImage(bf, width=470, height=240))
+                            story.append(P("1️⃣ مقارنة ME/CP/DP", size=9, align=TA_CENTER, color="#555555"))
+                            story.append(Spacer(1, 8))
+                except Exception:
+                    pass
+            if callable(pie_fn) and formula_map:
+                try:
+                    pf = pie_fn(formula_map)
+                    if pf:
+                        story.append(RLImage(pf, width=380, height=230))
+                        story.append(P("2️⃣ التوزيع", size=9, align=TA_CENTER, color="#555555"))
+                        story.append(Spacer(1, 8))
+                except Exception:
+                    pass
+            if callable(profit_fn) and callable(chart_to_png) and nlp_sel and ing_data and nlp_prices:
+                try:
+                    pfig = profit_fn(result, list(nlp_sel), ing_data, nlp_prices)
+                    png_b = chart_to_png(pfig)
+                    if png_b:
+                        story.append(RLImage(io.BytesIO(png_b), width=460, height=220))
+                        story.append(P("3️⃣ منحنى الربحية", size=9, align=TA_CENTER, color="#555555"))
+                except Exception:
+                    pass
+
+        pdf_gen._add_references_page(story, animal_type, production_type)
+        _append_pdf_stamp_and_photo_block(story, font_name, supervisor, supervisor_title)
+
+        doc.build(story, onFirstPage=pdf_gen._draw_page, onLaterPages=pdf_gen._draw_page)
+        buffer.seek(0)
+        return buffer.getvalue()
+    except Exception:
+        return None
+
+
+def generate_milk_replacer_pdf(result: Dict) -> Optional[bytes]:
+    if not REPORTLAB_AVAILABLE or not isinstance(result, dict):
+        return None
+    try:
+        font_name = _get_font_name()
+        supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
+        supervisor_title = _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
+
+        buffer = io.BytesIO()
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            rightMargin=40,
+            leftMargin=40,
+            topMargin=115,
+            bottomMargin=145,
+        )
+        story = []
+
+        def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
+            return Paragraph(
+                _safe_ar(text),
+                ParagraphStyle(
+                    "mr_p",
+                    fontName=font_name,
+                    fontSize=size,
+                    alignment=align,
+                    textColor=HexColor(color),
+                    spaceAfter=6,
+                    leading=size * 1.6,
+                ),
+            )
+
+        std = result.get("standard") or {}
+        actual = result.get("actual") or {}
+        quality = float(result.get("quality_score", 0.0) or 0.0)
+        formula = result.get("formula") or {}
+        volume = float(result.get("volume", 100.0) or 100.0)
+        animal_name = result.get("animal", "عجول")
+        prod_type = result.get("production_type", "حليب")
+
+        story.append(P("تقرير بديل الحليب", size=20, align=TA_CENTER, color="#1b5e20"))
+        story.append(Spacer(1, 6))
+        story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
+        story.append(Spacer(1, 10))
+
+        info = [
+            [_safe_ar("الحيوان:"), _safe_ar(animal_name)],
+            [_safe_ar("المرجع:"), _safe_ar(std.get("source", "—"))],
+            [_safe_ar("الجودة:"), f"{quality:.1f}%"],
+            [_safe_ar("الكمية:"), _safe_ar(f"{volume:.0f} كجم")],
+        ]
+        ct = Table(info, colWidths=[160, 330])
+        ct.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (0, -1), HexColor("#e3f2fd")),
+                    ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#1565c0")),
+                    ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+                    ("FONTNAME", (0, 0), (-1, -1), font_name),
+                    ("PADDING", (0, 0), (-1, -1), 7),
+                ]
+            )
+        )
+        story.append(ct)
+        story.append(Spacer(1, 15))
+
+        if formula:
+            story.append(P("🍼 المكونات", size=14, color="#1b5e20"))
+            ing_data = [[_safe_ar("المكون"), _safe_ar("%"), _safe_ar("كجم")]]
+            for ing, pct in formula.items():
+                pct_val = float(pct or 0.0)
+                kg = pct_val * volume / 100.0
+                ing_data.append([_safe_ar(ing), f"{pct_val:.2f}%", f"{kg:.2f}"])
+            it = Table(ing_data, colWidths=[200, 130, 130])
+            it.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#2e7d32")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                        ("FONTNAME", (0, 0), (-1, -1), font_name),
+                        ("GRID", (0, 0), (-1, -1), 0.8, HexColor("#bdbdbd")),
+                    ]
+                )
+            )
+            story.append(it)
+            story.append(Spacer(1, 12))
+
+        bar_fn = _get_global("create_colorful_bar_chart", None)
+        pie_fn = _get_global("create_colorful_pie_chart", None)
+        if callable(bar_fn) and std and actual:
+            bf = bar_fn(std, actual, keys=["CP", "Fat", "Lactose", "Ca", "P", "Lys", "Met"])
+            if bf:
+                story.append(RLImage(bf, width=450, height=220))
+                story.append(Spacer(1, 10))
+        if callable(pie_fn) and len(formula) >= 2:
+            pf = pie_fn(formula)
+            if pf:
+                story.append(RLImage(pf, width=400, height=220))
+                story.append(Spacer(1, 10))
+
+        pdf_gen._add_references_page(story, animal_name, prod_type)
+        _append_pdf_stamp_and_photo_block(story, font_name, supervisor, supervisor_title)
+
+        doc.build(story, onFirstPage=pdf_gen._draw_page, onLaterPages=pdf_gen._draw_page)
+        buffer.seek(0)
+        return buffer.getvalue()
+    except Exception:
+        return None
+
+
+def generate_lab_pdf(result: Dict, ctx: Dict = None) -> Optional[bytes]:
+    if not REPORTLAB_AVAILABLE or not isinstance(result, dict):
+        return None
+    try:
+        ctx = ctx or {}
+        font_name = _get_font_name()
+        supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
+        supervisor_title = _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
+        get_eqs_fn = _get_global("get_reference_equations", lambda a, p: {})
+
+        buffer = io.BytesIO()
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            rightMargin=40,
+            leftMargin=40,
+            topMargin=115,
+            bottomMargin=145,
+        )
+        story = []
+
+        def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
+            return Paragraph(
+                _safe_ar(text),
+                ParagraphStyle(
+                    "lab_p",
+                    fontName=font_name,
+                    fontSize=size,
+                    alignment=align,
+                    textColor=HexColor(color),
+                    spaceAfter=6,
+                    leading=size * 1.6,
+                ),
+            )
+
+        story.append(P("تقرير تحليل تركيبة", size=18, align=TA_CENTER, color="#1b5e20"))
+        story.append(Spacer(1, 6))
+        story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
+        story.append(Spacer(1, 10))
+
+        q_score = float(result.get("quality_score", 0.0) or 0.0)
+        actual = result.get("actual") or {}
+        standard = result.get("standard") or {}
+        formula = result.get("formula") or {}
+
+        info = [
+            [_safe_ar("الحيوان"), _safe_ar(ctx.get("animal") or result.get("animal_type") or "—")],
+            [_safe_ar("الإنتاج"), _safe_ar(ctx.get("production") or result.get("production_type") or "—")],
+            [_safe_ar("الجودة"), f"{q_score:.1f}%"],
+            [_safe_ar("Ca:P"), f"{float(result.get('ca_p_ratio', 0.0) or 0.0):.2f}"],
+            [_safe_ar("التكلفة"), f"${float(result.get('cost_per_ton', 0.0) or 0.0):.2f}"],
+            [_safe_ar("التاريخ"), datetime.now().strftime("%Y-%m-%d %H:%M")],
+        ]
+        t = Table(info, colWidths=[160, 330])
+        t.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (0, -1), HexColor("#e8f5e9")),
+                    ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#2e7d32")),
+                    ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+                    ("FONTNAME", (0, 0), (-1, -1), font_name),
+                    ("PADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        story.append(t)
+        story.append(Spacer(1, 15))
+
+        comp_rows = result.get("comparison") or []
+        if comp_rows:
+            story.append(P("📊 المقارنة", size=14, color="#1b5e20"))
+            data = [[_safe_ar(x) for x in ["العنصر", "المعيار", "المحسوب", "الفرق", "%", "التقييم"]]]
+            cmds = [
+                ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1b5e20")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("FONTNAME", (0, 0), (-1, -1), font_name),
+                ("GRID", (0, 0), (-1, -1), 0.8, HexColor("#9e9e9e")),
+            ]
+            for i, c in enumerate(comp_rows, 1):
+                std_v = float(c.get("المعيار", 0.0) or 0.0)
+                calc_v = float(c.get("المحسوب", 0.0) or 0.0)
+                diff_v = float(c.get("الفرق", calc_v - std_v) or 0.0)
+                pct_v = float(c.get("الفرق %", 0.0) or 0.0)
+                score_v = float(c.get("score", 0.0) or 0.0)
+                data.append([
+                    _safe_ar(c.get("العنصر", "—")),
+                    f"{std_v:.2f}",
+                    f"{calc_v:.2f}",
+                    f"{diff_v:+.3f}",
+                    f"{pct_v:+.2f}%",
+                    _safe_ar(c.get("التقييم", "—")),
+                ])
+                bg = "#e8f5e9" if score_v >= 70 else "#ffebee" if score_v < 50 else "#fff8e1"
+                cmds.append(("BACKGROUND", (0, i), (-1, i), HexColor(bg)))
+            ct = Table(data, colWidths=[90, 65, 65, 65, 65, 120])
+            ct.setStyle(TableStyle(cmds))
+            story.append(ct)
+
+        story.append(Spacer(1, 12))
+        for fn_name, args in [
+            ("create_colorful_bar_chart", (standard, actual)),
+            ("create_colorful_pie_chart", (formula,)),
+            ("create_quality_breakdown_chart", (comp_rows,)),
+            ("create_gauge_chart", (q_score,)),
+            ("create_ca_p_ratio_chart", (float(actual.get("Ca", 0.0) or 0.0), float(actual.get("P", 0.0) or 0.0))),
+        ]:
+            fn = _get_global(fn_name, None)
+            if callable(fn):
+                try:
+                    img_b = fn(*args)
+                    if img_b:
+                        story.append(RLImage(img_b, width=440, height=215))
+                        story.append(Spacer(1, 8))
+                except Exception:
+                    pass
+
+        animal_t = result.get("animal_type") or ctx.get("animal") or "عام"
+        prod_t = result.get("production_type") or ctx.get("production") or "عام"
+        eqs = get_eqs_fn(animal_t, prod_t) or {}
+        if eqs:
+            story.append(PageBreak())
+            story.append(P("📐 المعادلات المرجعية", size=14, color="#1565c0"))
+            eq_data = [[_safe_ar("المؤشر"), _safe_ar("المعادلة")]]
+            for k, v in eqs.items():
+                if k in ("source", "example"):
+                    continue
+                eq_data.append([_safe_ar(k), _safe_ar(v)])
+            if len(eq_data) > 1:
+                et = Table(eq_data, colWidths=[100, 390])
+                et.setStyle(
+                    TableStyle(
+                        [
+                            ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1565c0")),
+                            ("TEXTCOLOR", (0, 0), (-1, 0), white),
+                            ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
+                            ("FONTNAME", (0, 0), (-1, -1), font_name),
+                            ("GRID", (0, 0), (-1, -1), 0.6, HexColor("#bbdefb")),
+                            ("FONTSIZE", (0, 0), (-1, -1), 9),
+                        ]
+                    )
+                )
+                story.append(et)
+
+        pdf_gen._add_references_page(story, animal_t, prod_t)
+        _append_pdf_stamp_and_photo_block(story, font_name, supervisor, supervisor_title)
+
+        doc.build(story, onFirstPage=pdf_gen._draw_page, onLaterPages=pdf_gen._draw_page)
+        buffer.seek(0)
+        return buffer.getvalue()
+    except Exception:
+        return None
