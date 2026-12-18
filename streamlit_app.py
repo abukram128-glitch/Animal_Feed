@@ -1,6 +1,6 @@
 # ============================================================================
 # منصة تاور العلمية للإنتاج الحيواني وتركيب الأعلاف
-# الإصدار: 3.4 (نظام المعادلات الإنتاجية المتقدمة)
+# الإصدار: 3.3 (نظام إدارة المزارع المتكامل مع حفظ البيانات)
 # المشرف: الاختصاصي م. عبد القادر إسماعيل تاور
 # ============================================================================
 
@@ -873,16 +873,6 @@ class ScientificReferenceSystem:
             "answer": "تستخدم بيكربونات الصوديوم في أعلاف المجترات كمنظم لحموضة الكرش. تعمل على معادلة الأحماض الناتجة عن تخمر الكربوهيدرات، وتمنع حدوث الحماض الكرشي.",
             "reference": "REF012",
             "simplified": "بيكربونات الصوديوم تحافظ على توازن الحموضة في كرش الحيوان، مما يمنع مشاكل الهضم."
-        },
-        "ما هي معادلات إنتاج الألبان": {
-            "answer": "معادلات إنتاج الألبان تحسب الاحتياجات الغذائية بناءً على: 1) بروتين الإدامة (الصيانة) = 2.5 × الوزن^0.75، 2) بروتين الأيض = 1.2 × الوزن^0.75، 3) بروتين الإنتاج = (إنتاج الحليب × نسبة البروتين في الحليب) / كفاءة استخدام البروتين. المرجع: NRC 2001.",
-            "reference": "REF004",
-            "simplified": "تحسب احتياجات البقرة الحلابة من البروتين والطاقة بناءً على وزنها وإنتاجها من الحليب."
-        },
-        "ما هي معادلات التسمين": {
-            "answer": "معادلات التسمين تحسب الاحتياجات الغذائية بناءً على: 1) بروتين الصيانة = 2.0 × الوزن^0.75، 2) بروتين الإنتاج = (الزيادة الوزنية اليومية × نسبة البروتين في اللحم) / كفاءة استخدام البروتين. المرجع: NRC 2000.",
-            "reference": "REF003",
-            "simplified": "تحسب احتياجات حيوان التسمين من البروتين والطاقة بناءً على وزنه ومعدل نموه اليومي."
         }
     }
     
@@ -907,260 +897,7 @@ class ScientificReferenceSystem:
         return None
 
 # ============================================================
-# 6. نظام المعادلات الإنتاجية المتقدمة (جديد)
-# ============================================================
-
-class AdvancedProductionEquations:
-    """
-    نظام المعادلات المتقدمة لتركيب الأعلاف بناءً على الاحتياجات الإنتاجية
-    المرجع: NRC 2000 (Beef Cattle), NRC 2001 (Dairy Cattle), AFRC 1993
-    """
-
-    # ===== معادلات الألبان =====
-    
-    @staticmethod
-    def calculate_milk_protein_requirement(milk_yield_kg: float, milk_fat_pct: float = 3.5, 
-                                           milk_protein_pct: float = 3.3) -> float:
-        """
-        حساب البروتين اللازم لإنتاج لتر الحليب
-        المعادلة: البروتين = (إنتاج الحليب × نسبة البروتين في الحليب) / كفاءة استخدام البروتين
-        
-        الكفاءة الافتراضية: 0.65 (65%) للاستفادة من بروتين العلف
-        
-        المرجع: NRC 2001 - Dairy Cattle
-        """
-        efficiency = 0.65
-        protein_in_milk = milk_yield_kg * (milk_protein_pct / 100)
-        return protein_in_milk / efficiency
-    
-    @staticmethod
-    def calculate_maintenance_protein(weight_kg: float) -> float:
-        """
-        حساب البروتين اللازم للإدامة (الصيانة) للأبقار
-        المعادلة: بروتين الصيانة = 2.5 × (الوزن الحي ^ 0.75)
-        
-        المرجع: AFRC 1993
-        """
-        return 2.5 * (weight_kg ** 0.75)
-    
-    @staticmethod
-    def calculate_metabolic_protein(weight_kg: float) -> float:
-        """
-        حساب البروتين اللازم للأيض الأساسي
-        المعادلة: بروتين الأيض = 1.2 × (الوزن الحي ^ 0.75)
-        
-        المرجع: INRA 2007
-        """
-        return 1.2 * (weight_kg ** 0.75)
-    
-    @staticmethod
-    def calculate_total_protein_for_dairy(weight_kg: float, milk_yield_kg: float, 
-                                          milk_fat_pct: float = 3.5, 
-                                          milk_protein_pct: float = 3.3) -> dict:
-        """
-        حساب إجمالي البروتين المطلوب للأبقار الحلابة
-        """
-        maintenance = AdvancedProductionEquations.calculate_maintenance_protein(weight_kg)
-        metabolic = AdvancedProductionEquations.calculate_metabolic_protein(weight_kg)
-        production = AdvancedProductionEquations.calculate_milk_protein_requirement(
-            milk_yield_kg, milk_fat_pct, milk_protein_pct
-        )
-        
-        total_protein = maintenance + metabolic + production
-        
-        return {
-            'maintenance': maintenance,
-            'metabolic': metabolic,
-            'production': production,
-            'total': total_protein,
-            'dp_requirement': (total_protein / (weight_kg * 10)) * 100  # تحويل إلى نسبة مئوية تقريبية
-        }
-    
-    @staticmethod
-    def calculate_energy_for_dairy(weight_kg: float, milk_yield_kg: float, 
-                                   milk_fat_pct: float = 3.5) -> dict:
-        """
-        حساب الطاقة اللازمة للأبقار الحلابة (معادل النشاء)
-        
-        الطاقة للإدامة: 0.08 × (الوزن ^ 0.75) ميجا جول
-        الطاقة للإنتاج: 5.3 × إنتاج الحليب (لكل كجم حليب 4% دهن)
-        المرجع: NRC 2001
-        """
-        maintenance_energy = 0.08 * (weight_kg ** 0.75)
-        
-        # تصحيح طاقة الحليب حسب نسبة الدهن
-        fat_correction = 1 + 0.15 * (milk_fat_pct - 3.5)
-        production_energy = 5.3 * milk_yield_kg * fat_correction
-        
-        total_energy = maintenance_energy + production_energy
-        
-        return {
-            'maintenance_energy': maintenance_energy,
-            'production_energy': production_energy,
-            'total_energy': total_energy,
-            'se_requirement': total_energy * 10  # تحويل إلى معادل النشاء
-        }
-    
-    # ===== معادلات التسمين =====
-    
-    @staticmethod
-    def calculate_protein_for_gain(weight_kg: float, daily_gain_kg: float, 
-                                   protein_in_gain_pct: float = 18.0) -> float:
-        """
-        حساب البروتين اللازم لكل كيلو لحم مكتسب
-        
-        البروتين في اللحم المكتسب ≈ 18-22%
-        كفاءة استخدام البروتين ≈ 0.60-0.70
-        المرجع: NRC 2000 - Beef Cattle
-        """
-        efficiency = 0.65
-        protein_in_gain = daily_gain_kg * (protein_in_gain_pct / 100)
-        return protein_in_gain / efficiency
-    
-    @staticmethod
-    def calculate_energy_for_gain(weight_kg: float, daily_gain_kg: float, 
-                                  gain_energy_pct: float = 5.0) -> float:
-        """
-        حساب الطاقة اللازمة لكل كيلو لحم مكتسب
-        
-        الطاقة في اللحم المكتسب ≈ 5 ميجا جول/كجم
-        المرجع: NRC 2000
-        """
-        efficiency = 0.70
-        energy_in_gain = daily_gain_kg * gain_energy_pct
-        return energy_in_gain / efficiency
-    
-    @staticmethod
-    def calculate_maintenance_protein_for_meat(weight_kg: float) -> float:
-        """
-        حساب بروتين الصيانة لحيوانات التسمين
-        معادلة مبسطة: 2.0 × (الوزن ^ 0.75)
-        """
-        return 2.0 * (weight_kg ** 0.75)
-    
-    @staticmethod
-    def calculate_maintenance_energy_for_meat(weight_kg: float) -> float:
-        """
-        حساب طاقة الصيانة لحيوانات التسمين
-        معادلة مبسطة: 0.07 × (الوزن ^ 0.75)
-        """
-        return 0.07 * (weight_kg ** 0.75)
-    
-    @staticmethod
-    def calculate_total_protein_for_fattening(weight_kg: float, daily_gain_kg: float) -> dict:
-        """
-        حساب إجمالي البروتين المطلوب للتسمين
-        """
-        maintenance = AdvancedProductionEquations.calculate_maintenance_protein_for_meat(weight_kg)
-        production = AdvancedProductionEquations.calculate_protein_for_gain(weight_kg, daily_gain_kg)
-        
-        # بروتين الأيض = 1.0 × (الوزن ^ 0.75) للتسمين
-        metabolic = 1.0 * (weight_kg ** 0.75)
-        
-        total_protein = maintenance + metabolic + production
-        
-        return {
-            'maintenance': maintenance,
-            'metabolic': metabolic,
-            'production': production,
-            'total': total_protein,
-            'dp_requirement': (total_protein / (weight_kg * 8)) * 100
-        }
-    
-    @staticmethod
-    def calculate_total_energy_for_fattening(weight_kg: float, daily_gain_kg: float) -> dict:
-        """
-        حساب إجمالي الطاقة المطلوبة للتسمين
-        """
-        maintenance = AdvancedProductionEquations.calculate_maintenance_energy_for_meat(weight_kg)
-        production = AdvancedProductionEquations.calculate_energy_for_gain(weight_kg, daily_gain_kg)
-        
-        total_energy = maintenance + production
-        
-        return {
-            'maintenance_energy': maintenance,
-            'production_energy': production,
-            'total_energy': total_energy,
-            'se_requirement': total_energy * 10
-        }
-    
-    @staticmethod
-    def calculate_protein_energy_ratio(protein_requirement: float, energy_requirement: float) -> float:
-        """
-        حساب نسبة البروتين إلى الطاقة (SE/DP)
-        النسبة المثالية للتسمين: 4-6
-        النسبة المثالية للألبان: 3-5
-        """
-        if protein_requirement <= 0:
-            return 0
-        return energy_requirement / protein_requirement
-    
-    @staticmethod
-    def get_recommended_ratio(production_type: str) -> dict:
-        """
-        الحصول على النسبة المثالية للبروتين والطاقة حسب نوع الإنتاج
-        """
-        ratios = {
-            'dairy_high': {'se_dp_ratio': 3.5, 'dp_pct': 16.0, 'se': 72.0},
-            'dairy_medium': {'se_dp_ratio': 4.0, 'dp_pct': 14.0, 'se': 68.0},
-            'dairy_low': {'se_dp_ratio': 4.5, 'dp_pct': 12.0, 'se': 64.0},
-            'fattening_high': {'se_dp_ratio': 5.0, 'dp_pct': 14.0, 'se': 74.0},
-            'fattening_medium': {'se_dp_ratio': 5.5, 'dp_pct': 12.0, 'se': 70.0},
-            'fattening_low': {'se_dp_ratio': 6.0, 'dp_pct': 10.0, 'se': 66.0},
-        }
-        return ratios.get(production_type, {'se_dp_ratio': 4.5, 'dp_pct': 14.0, 'se': 70.0})
-    
-    @staticmethod
-    def calculate_protein_efficiency(gain_kg: float, protein_intake_kg: float) -> float:
-        """
-        حساب كفاءة استخدام البروتين
-        كفاءة استخدام البروتين = البروتين المكتسب / البروتين المستهلك
-        المرجع: NRC 2000
-        """
-        if protein_intake_kg <= 0:
-            return 0
-        protein_in_gain = gain_kg * 0.18  # 18% بروتين في اللحم
-        return protein_in_gain / protein_intake_kg
-
-    @staticmethod
-    def calculate_energy_efficiency(gain_kg: float, energy_intake_mj: float) -> float:
-        """
-        حساب كفاءة استخدام الطاقة
-        كفاءة استخدام الطاقة = الطاقة المكتسبة / الطاقة المستهلكة
-        المرجع: NRC 2000
-        """
-        if energy_intake_mj <= 0:
-            return 0
-        energy_in_gain = gain_kg * 5.0  # 5 ميجا جول/كجم لحم
-        return energy_in_gain / energy_intake_mj
-
-    @staticmethod
-    def calculate_protein_energy_balance(protein_intake: float, energy_intake: float, 
-                                         gain_kg: float, weight_kg: float) -> dict:
-        """
-        حساب توازن البروتين والطاقة
-        """
-        # احتياجات الصيانة
-        maint_protein = 2.0 * (weight_kg ** 0.75)
-        maint_energy = 0.07 * (weight_kg ** 0.75)
-        
-        # احتياجات الإنتاج
-        prod_protein = gain_kg * 0.18 / 0.65
-        prod_energy = gain_kg * 5.0 / 0.70
-        
-        total_protein_needed = maint_protein + prod_protein
-        total_energy_needed = maint_energy + prod_energy
-        
-        return {
-            'protein_balance': protein_intake - total_protein_needed,
-            'energy_balance': energy_intake - total_energy_needed,
-            'protein_efficiency': prod_protein / protein_intake if protein_intake > 0 else 0,
-            'energy_efficiency': prod_energy / energy_intake if energy_intake > 0 else 0,
-            'se_dp_ratio': energy_intake / protein_intake if protein_intake > 0 else 0
-        }
-
-# ============================================================
-# 7. إعدادات المنصة
+# 6. إعدادات المنصة
 # ============================================================
 st.set_page_config(
     page_title="منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف",
@@ -1238,7 +975,7 @@ class ArabicTextProcessor:
 arabic_processor = ArabicTextProcessor()
 
 # ============================================================
-# 8. مولد PDF
+# 7. مولد PDF
 # ============================================================
 class ProfessionalPDFGenerator:
     def __init__(self):
@@ -1326,7 +1063,7 @@ class ProfessionalPDFGenerator:
 pdf_generator = ProfessionalPDFGenerator()
 
 # ============================================================
-# 9. كلاس إدارة مزارع الدجاج (محسّن مع حفظ دائم)
+# 8. كلاس إدارة مزارع الدجاج (محسّن مع حفظ دائم)
 # ============================================================
 class BroilerFarmManager:
     def __init__(self):
@@ -1421,7 +1158,7 @@ class BroilerFarmManager:
         }
 
 # ============================================================
-# 10. مكتبة الأعلاف الكاملة (موسعة)
+# 9. مكتبة الأعلاف الكاملة (موسعة)
 # ============================================================
 BIG_FEEDS_LIBRARY = {
     "🌾 الحبوب ومصادر الطاقة الكبرى": {
@@ -1500,7 +1237,7 @@ BIG_FEEDS_LIBRARY = {
 }
 
 # ============================================================
-# 11. نظام أسعار المدن والمخازن
+# 10. نظام أسعار المدن والمخازن
 # ============================================================
 CITY_PRICES_FILE = "city_prices.json"
 def load_city_prices():
@@ -1648,7 +1385,7 @@ if "active_stage_title" not in st.session_state: st.session_state["active_stage_
 if "computed_ton_cost" not in st.session_state: st.session_state["computed_ton_cost"] = 280.0
 
 # ============================================================
-# 12. حالة الجلسة
+# 11. حالة الجلسة
 # ============================================================
 if "approved" not in st.session_state: st.session_state["approved"] = False
 if "user_role" not in st.session_state: st.session_state["user_role"] = None
@@ -1668,10 +1405,6 @@ if "query_history" not in st.session_state:
     st.session_state["query_history"] = []
 if "audio_played" not in st.session_state:
     st.session_state["audio_played"] = False
-if "advanced_dp" not in st.session_state:
-    st.session_state["advanced_dp"] = None
-if "advanced_se" not in st.session_state:
-    st.session_state["advanced_se"] = None
 
 # تهيئة نظام إدارة المزارع
 farm_system = FarmManagementSystem()
@@ -1712,7 +1445,7 @@ def check_and_alert_medications(cycle_id, farm_phone, current_age):
     return alerts
 
 # ============================================================
-# 13. CSS المحسّن
+# 12. CSS المحسّن
 # ============================================================
 st.markdown(
     """
@@ -1948,24 +1681,13 @@ st.markdown(
         color: #0d47a1 !important;
         font-weight: bold;
     }
-    .equation-box {
-        background: linear-gradient(135deg, #f3e5f5, #e1bee7);
-        padding: 15px 20px;
-        border-radius: 12px;
-        border-right: 5px solid #7b1fa2;
-        margin: 10px 0;
-        direction: rtl;
-        text-align: right;
-        font-family: 'Courier New', monospace;
-    }
-    .equation-box * { color: #4a148c !important; }
     </style>
     """,
     unsafe_allow_html=True
 )
 
 # ============================================================
-# 14. بوابة الدخول
+# 13. بوابة الدخول
 # ============================================================
 MAX_LOGIN_ATTEMPTS = 5
 LOCKOUT_TIME = 300
@@ -2064,7 +1786,7 @@ if not st.session_state["login_welcome_shown"]:
     st.session_state["login_welcome_shown"] = True
 
 # ============================================================
-# 15. الواجهة الرئيسية
+# 14. الواجهة الرئيسية
 # ============================================================
 st.markdown('<div class="main-box">', unsafe_allow_html=True)
 
@@ -2120,7 +1842,6 @@ share_text_payload = """📢 دعوة علمية وتسويقية من منصة 
 • دعم كامل للعمل الميداني والبحث العلمي والخصم التلقائي للمستودعات في مكان واحد.
 • نظام تحليلات متقدم وتقارير PDF احترافية
 • إدارة مزارع الدجاج اللاحم مع حساب KPIs و EPEF (خاص بالمالك)
-• نظام معادلات إنتاجية متقدمة للألبان والتسمين
 
 🔗 رابط المنصة: [ضع رابط موقعك هنا]"""
 st.text_area("النص الدعائي والإعلامي الجاهز للنشر:", value=share_text_payload, height=140, key="top_share_box")
@@ -2135,15 +1856,15 @@ with col_share:
 st.markdown("---")
 
 welcome_messages = {
-    "owner": {"bg": "#eff6ff", "border": "#1d4ed8", "text": "👑 أهلاً بك في منصتك، الاختصاصي م. عبد القادر إسماعيل تاور. نظام التوازن الدقيق بالبروتين المهضوم ومعادل النشاء قيد التشغيل الآن بكفاءة متناهية. كما تم تفعيل إدارة مزارع الدجاج اللاحم مع حفظ دائم للبيانات، وإضافة نظام المعادلات الإنتاجية المتقدمة للألبان والتسمين."},
-    "specialist": {"bg": "#f0fdf4", "border": "#16a34a", "text": "🔬 مرحباً بكم في منصة تركيب وتحليل الأعلاف الذكية. يسعد الاختصاصي م. عبد القادر إسماعيل تاور بالترحيب بالزملاء من الأطباء البيطريين ومختصي الإنتاج الحيواني. تم إضافة نظام المعادلات الإنتاجية المتقدمة."},
-    "breeder": {"bg": "#fffbeb", "border": "#d97706", "text": "🚜 أهلاً وسهلاً بكم في منصة تاور العلمية. نرحب بإخواننا المربين. نوفر لكم خلطات مبنية على القيمة الغذائية الحقيقية الممتصة لضمان التوفير المالي العالي، مع نظام معادلات إنتاجية متقدم."}
+    "owner": {"bg": "#eff6ff", "border": "#1d4ed8", "text": "👑 أهلاً بك في منصتك، الاختصاصي م. عبد القادر إسماعيل تاور. نظام التوازن الدقيق بالبروتين المهضوم ومعادل النشاء قيد التشغيل الآن بكفاءة متناهية. كما تم تفعيل إدارة مزارع الدجاج اللاحم مع حفظ دائم للبيانات."},
+    "specialist": {"bg": "#f0fdf4", "border": "#16a34a", "text": "🔬 مرحباً بكم في منصة تركيب وتحليل الأعلاف الذكية. يسعد الاختصاصي م. عبد القادر إسماعيل تاور بالترحيب بالزملاء من الأطباء البيطريين ومختصي الإنتاج الحيواني."},
+    "breeder": {"bg": "#fffbeb", "border": "#d97706", "text": "🚜 أهلاً وسهلاً بكم في منصة تاور العلمية. نرحب بإخواننا المربين. نوفر لكم خلطات مبنية على القيمة الغذائية الحقيقية الممتصة لضمان التوفير المالي العالي."}
 }
 current_welcome = welcome_messages.get(st.session_state["user_role"], welcome_messages["breeder"])
 st.markdown(f"""<div style='background-color: {current_welcome["bg"]}; padding: 15px; border-radius: 8px; border-right: 5px solid {current_welcome["border"]}; text-align: right; direction: rtl; margin-bottom: 20px;'><b>{current_welcome["text"]}</b></div>""", unsafe_allow_html=True)
 
 # ============================================================
-# 16. تحديد التبويبات
+# 15. تحديد التبويبات
 # ============================================================
 if st.session_state["user_role"] == "owner":
     tabs_titles = [
@@ -2184,10 +1905,10 @@ else:
 tabs = st.tabs(tabs_titles)
 
 # ============================================================
-# 17. أدلة الاستخدام لكل تبويب (مع خيار صوتي)
+# 16. أدلة الاستخدام لكل تبويب (مع خيار صوتي)
 # ============================================================
 guides = {
-    "النمذجة": "في هذا التبويب يمكنك تركيب علفة مثالية بأقل تكلفة باستخدام البروتين المهضوم ومعادل النشاء. اختر الموقع الجغرافي، ثم القطاع الحيواني، وحدد المكونات، ثم اضغط على زر التشغيل. يمكنك أيضاً استخدام نظام المعادلات الإنتاجية المتقدمة لحساب الاحتياجات الغذائية بناءً على الوزن الحي والإنتاج الفعلي للألبان والتسمين.",
+    "النمذجة": "في هذا التبويب يمكنك تركيب علفة مثالية بأقل تكلفة باستخدام البروتين المهضوم ومعادل النشاء. اختر الموقع الجغرافي، ثم القطاع الحيواني، وحدد المكونات، ثم اضغط على زر التشغيل. يمكنك أيضاً تحليل خلطة جاهزة في مختبر التحليل.",
     "إدارة المزارع": "نظام متكامل لإدارة مزارع الدجاج اللاحم والبياض مع حفظ دائم للبيانات. يمكنك إنشاء مزارع، وإضافة دورات إنتاجية، وتسجيل بيانات يومية، ومقارنة الأداء مع المعايير القياسية، وتلقي تنبيهات اللقاحات التلقائية. جميع البيانات محفوظة في قاعدة بيانات SQLite وتستمر حتى بعد تغيير الكود.",
     "بورصة الأسعار": "يعرض هذا التبويب أسعار الماشية والمنتجات الحيوانية. يمكن للمالك تحديث الأسعار، وإضافة حيوانات أو منتجات جديدة. يستخدم النظام هذه الأسعار في حساب التكاليف.",
     "المستودعات": "يعرض أرصدة المواد العلفية في المخزن. يمكن للمالك تحديث الكميات، ويراقب النظام المخزون المنخفض وينبهك. تستخدم هذه الأرصدة عند إصدار الفواتير للخصم التلقائي.",
@@ -2195,16 +1916,16 @@ guides = {
     "الديباجة": "يتيح لك تصميم ديباجة جوالات الأعلاف بشكل فني، مع إضافة اسم البراند والصور والشعارات، ثم تصديرها كـ PDF للطباعة.",
     "التحليلات": "يعرض مؤشرات الأداء مثل عدد الخلطات، متوسط التكلفة، ونسبة التوفير. كما يوفر تنبؤات لأسعار المواد الخام ورسوماً بيانية لتوزيع الاستخدام واتجاه الأسعار.",
     "تعليقات المختصين": "قناة لتبادل الخبرات بين المختصين والأطباء البيطريين. يمكن إضافة تعليقات جديدة، وتظهر جميع التعليقات في سجل واحد.",
-    "المراجع": "يحتوي على مراجع علمية موثقة في تغذية الحيوان، مع إمكانية البحث في بنك المعرفة السريع عن مصطلحات مثل البروتين المهضوم ومعادل النشاء والمعادلات الإنتاجية.",
+    "المراجع": "يحتوي على مراجع علمية موثقة في تغذية الحيوان، مع إمكانية البحث في بنك المعرفة السريع عن مصطلحات مثل البروتين المهضوم ومعادل النشاء.",
     "المساعدة": "يجيب على الأسئلة الشائعة ويوفر روابط للدعم الفني. يمكنك طرح سؤالك والحصول على إجابة فورية من بنك المعرفة.",
-    "دليل المستخدم": "دليل شامل يشرح كيفية استخدام المنصة خطوة بخطوة، من تسجيل الدخول إلى تركيب العلف وإدارة المزارع والفواتير والمعادلات الإنتاجية."
+    "دليل المستخدم": "دليل شامل يشرح كيفية استخدام المنصة خطوة بخطوة، من تسجيل الدخول إلى تركيب العلف وإدارة المزارع والفواتير."
 }
 
 # ============================================================
-# 18. محتوى كل تبويب
+# 17. محتوى كل تبويب (كامل مع التبويب الجديد لإدارة المزارع)
 # ============================================================
 
-# ----- التبويب 0: النمذجة والحسابات العلفية (كامل مع المعادلات الجديدة) -----
+# ----- التبويب 0: النمذجة والحسابات العلفية (كامل) -----
 with tabs[0]:
     guide_section("النمذجة والحسابات العلفية", guides["النمذجة"])
     st.markdown('<div class="section-title">🌍 أولاً: تحديد الموقع الجغرافي وبورصة الأسعار</div>', unsafe_allow_html=True)
@@ -2353,226 +2074,6 @@ with tabs[0]:
             prod_stage = st.selectbox("نوع الإنتاج:", ["بادئ زريعة أسماك عالي", "نمو وتسمين أسماك نيلية"])
             default_dp = 29.5 if "زريعة" in prod_stage else 25.0
             default_se = 70.0
-
-    # ===== نظام المعادلات الإنتاجية المتقدمة =====
-    st.markdown('<div class="section-title">🧮 ثالثاً: المعادلات الإنتاجية المتقدمة</div>', unsafe_allow_html=True)
-
-    # التحقق مما إذا كان القطاع المختار يحتاج إلى معادلات إنتاجية
-    use_advanced_equations = False
-    if main_sector in ["الأغنام وسلالاتها 🐏", "الماعز وسلالاتها", "الأبقار وسلالاتها"]:
-        use_advanced_equations = True
-        
-    if use_advanced_equations:
-        st.info("📊 **نظام المعادلات الإنتاجية المتقدمة**: سيتم حساب الاحتياجات الغذائية بناءً على الوزن الحي والإنتاج الفعلي. المرجع: NRC 2000/2001")
-        
-        col_weight, col_prod_eq = st.columns(2)
-        
-        with col_weight:
-            animal_weight = st.number_input("⚖️ الوزن الحي المقدر (كجم):", min_value=10.0, value=450.0 if "أبقار" in main_sector else 35.0, step=5.0)
-        
-        with col_prod_eq:
-            if "أبقار" in main_sector:
-                if prod_stage == "إنتاج حليب وغزارة إدرار":
-                    daily_milk = st.number_input("🥛 إنتاج الحليب اليومي (لتر/يوم):", min_value=0.0, value=15.0, step=1.0)
-                    milk_fat = st.slider("نسبة دهن الحليب (%)", 2.5, 6.0, 3.5, 0.1)
-                    production_type = "dairy"
-                else:
-                    daily_gain = st.number_input("📈 الزيادة الوزنية اليومية (كجم):", min_value=0.0, value=0.8, step=0.1)
-                    production_type = "fattening"
-            elif "الأغنام" in main_sector or "الماعز" in main_sector:
-                if gender_option == "ذكور (تسمين)":
-                    daily_gain = st.number_input("📈 الزيادة الوزنية اليومية (كجم):", min_value=0.0, value=0.15, step=0.05)
-                    production_type = "fattening"
-                else:
-                    daily_milk = st.number_input("🥛 إنتاج الحليب اليومي (لتر/يوم):", min_value=0.0, value=2.0, step=0.5)
-                    milk_fat = st.slider("نسبة دهن الحليب (%)", 2.5, 6.0, 4.0, 0.1)
-                    production_type = "dairy"
-        
-        if st.button("🧮 حساب الاحتياجات الغذائية بالمعادلات المتقدمة", type="secondary"):
-            if production_type == "dairy":
-                # حساب احتياجات الألبان
-                protein_req = AdvancedProductionEquations.calculate_total_protein_for_dairy(
-                    animal_weight, daily_milk, milk_fat
-                )
-                energy_req = AdvancedProductionEquations.calculate_energy_for_dairy(
-                    animal_weight, daily_milk, milk_fat
-                )
-                
-                st.markdown("---")
-                st.markdown("### 📊 نتائج المعادلات الإنتاجية للألبان:")
-                
-                col_r1, col_r2 = st.columns(2)
-                with col_r1:
-                    st.markdown("#### 🧬 احتياجات البروتين (جم/يوم):")
-                    st.metric("بروتين الإدامة (الصيانة)", f"{protein_req['maintenance']:.1f} جم")
-                    st.metric("بروتين الأيض (التمثيل الغذائي)", f"{protein_req['metabolic']:.1f} جم")
-                    st.metric("بروتين الإنتاج (لكل لتر حليب)", f"{protein_req['production']:.1f} جم")
-                    st.metric("**الإجمالي**", f"**{protein_req['total']:.1f} جم**")
-                
-                with col_r2:
-                    st.markdown("#### ⚡ احتياجات الطاقة (ميجا جول/يوم):")
-                    st.metric("طاقة الإدامة (الصيانة)", f"{energy_req['maintenance_energy']:.2f} ميجا جول")
-                    st.metric("طاقة الإنتاج (لكل لتر حليب)", f"{energy_req['production_energy']:.2f} ميجا جول")
-                    st.metric("**الإجمالي**", f"**{energy_req['total_energy']:.2f} ميجا جول**")
-                
-                # حساب النسبة المثالية
-                se_dp_ratio = AdvancedProductionEquations.calculate_protein_energy_ratio(
-                    protein_req['total'], energy_req['total_energy']
-                )
-                
-                st.markdown("#### 📈 النسب الغذائية الموصى بها:")
-                col_rec1, col_rec2, col_rec3 = st.columns(3)
-                with col_rec1:
-                    st.metric("نسبة SE/DP", f"{se_dp_ratio:.2f}")
-                with col_rec2:
-                    dp_pct = (protein_req['total'] / (animal_weight * 10)) * 100
-                    st.metric("البروتين المهضوم المطلوب %", f"{dp_pct:.1f}%")
-                with col_rec3:
-                    se_val = energy_req['total_energy'] * 10
-                    st.metric("معادل النشاء المطلوب", f"{se_val:.0f}")
-                
-                # تحديث القيم الافتراضية
-                st.session_state['advanced_dp'] = dp_pct
-                st.session_state['advanced_se'] = se_val
-                
-                # عرض التوصيات
-                st.success(f"""
-                💡 **التوصية الغذائية بناءً على المعادلات المتقدمة للألبان:**
-                
-                - بروتين مهضوم (DP): **{dp_pct:.1f}%** من المادة الجافة
-                - معادل النشاء (SE): **{se_val:.0f}** وحدة
-                - نسبة الطاقة للبروتين (SE/DP): **{se_dp_ratio:.2f}** (المثالية: 3.5 - 4.5)
-                - لكل لتر حليب إضافي تحتاج: **{protein_req['production']/daily_milk:.1f} جم بروتين** و **{energy_req['production_energy']/daily_milk:.2f} ميجا جول طاقة**
-                - بروتين الإدامة (الصيانة): **{protein_req['maintenance']:.1f} جم/يوم**
-                - بروتين الأيض: **{protein_req['metabolic']:.1f} جم/يوم**
-                
-                📚 **المرجع العلمي:** NRC 2001 - Nutrient Requirements of Dairy Cattle
-                
-                يمكنك استخدام هذه القيم كمرجع في تركيب العلفة أعلاه.
-                """)
-                
-                # عرض المعادلات المستخدمة
-                with st.expander("📐 عرض المعادلات المستخدمة"):
-                    st.markdown("""
-                    <div class="equation-box">
-                    <b>معادلات الألبان (NRC 2001):</b><br><br>
-                    1. بروتين الإدامة = 2.5 × (الوزن<sup>0.75</sup>)<br>
-                    2. بروتين الأيض = 1.2 × (الوزن<sup>0.75</sup>)<br>
-                    3. بروتين الإنتاج = (إنتاج الحليب × نسبة بروتين الحليب) / 0.65<br>
-                    4. طاقة الإدامة = 0.08 × (الوزن<sup>0.75</sup>)<br>
-                    5. طاقة الإنتاج = 5.3 × إنتاج الحليب × (1 + 0.15 × (نسبة الدهن - 3.5))
-                    </div>
-                    """, unsafe_allow_html=True)
-                
-            elif production_type == "fattening":
-                # حساب احتياجات التسمين
-                protein_req = AdvancedProductionEquations.calculate_total_protein_for_fattening(
-                    animal_weight, daily_gain
-                )
-                energy_req = AdvancedProductionEquations.calculate_total_energy_for_fattening(
-                    animal_weight, daily_gain
-                )
-                
-                st.markdown("---")
-                st.markdown("### 📊 نتائج المعادلات الإنتاجية للتسمين:")
-                
-                col_r1, col_r2 = st.columns(2)
-                with col_r1:
-                    st.markdown("#### 🧬 احتياجات البروتين (جم/يوم):")
-                    st.metric("بروتين الإدامة (الصيانة)", f"{protein_req['maintenance']:.1f} جم")
-                    st.metric("بروتين الأيض (التمثيل الغذائي)", f"{protein_req['metabolic']:.1f} جم")
-                    st.metric("بروتين الإنتاج (لكل كجم لحم)", f"{protein_req['production']:.1f} جم")
-                    st.metric("**الإجمالي**", f"**{protein_req['total']:.1f} جم**")
-                
-                with col_r2:
-                    st.markdown("#### ⚡ احتياجات الطاقة (ميجا جول/يوم):")
-                    st.metric("طاقة الإدامة (الصيانة)", f"{energy_req['maintenance_energy']:.2f} ميجا جول")
-                    st.metric("طاقة الإنتاج (لكل كجم لحم)", f"{energy_req['production_energy']:.2f} ميجا جول")
-                    st.metric("**الإجمالي**", f"**{energy_req['total_energy']:.2f} ميجا جول**")
-                
-                # حساب النسبة المثالية
-                se_dp_ratio = AdvancedProductionEquations.calculate_protein_energy_ratio(
-                    protein_req['total'], energy_req['total_energy']
-                )
-                
-                st.markdown("#### 📈 النسب الغذائية الموصى بها:")
-                col_rec1, col_rec2, col_rec3 = st.columns(3)
-                with col_rec1:
-                    st.metric("نسبة SE/DP", f"{se_dp_ratio:.2f}")
-                with col_rec2:
-                    dp_pct = (protein_req['total'] / (animal_weight * 8)) * 100
-                    st.metric("البروتين المهضوم المطلوب %", f"{dp_pct:.1f}%")
-                with col_rec3:
-                    se_val = energy_req['total_energy'] * 10
-                    st.metric("معادل النشاء المطلوب", f"{se_val:.0f}")
-                
-                # تحديث القيم الافتراضية
-                st.session_state['advanced_dp'] = dp_pct
-                st.session_state['advanced_se'] = se_val
-                
-                # عرض التوصيات
-                st.success(f"""
-                💡 **التوصية الغذائية بناءً على المعادلات المتقدمة للتسمين:**
-                
-                - بروتين مهضوم (DP): **{dp_pct:.1f}%** من المادة الجافة
-                - معادل النشاء (SE): **{se_val:.0f}** وحدة
-                - نسبة الطاقة للبروتين (SE/DP): **{se_dp_ratio:.2f}** (المثالية للتسمين: 4.5 - 6.0)
-                - لكل كجم زيادة وزنية تحتاج: **{protein_req['production']/daily_gain:.1f} جم بروتين** و **{energy_req['production_energy']/daily_gain:.2f} ميجا جول طاقة**
-                
-                📚 **المرجع العلمي:** NRC 2000 - Nutrient Requirements of Beef Cattle
-                
-                يمكنك استخدام هذه القيم كمرجع في تركيب العلفة أعلاه.
-                """)
-                
-                # عرض تناسب الطاقة مع هضم البروتين
-                status_icon = "✅" if 4.5 <= se_dp_ratio <= 6.0 else ("⚠️" if se_dp_ratio > 6.0 else "⚠️")
-                status_text = "مثالية" if 4.5 <= se_dp_ratio <= 6.0 else ("مرتفعة (قد تؤدي إلى دهون زائدة)" if se_dp_ratio > 6.0 else "منخفضة (قد تحد من النمو)")
-                
-                st.info(f"""
-                🔬 **تناسب الطاقة مع هضم البروتين:**
-                
-                نسبة الطاقة للبروتين المحسوبة: **{se_dp_ratio:.2f}**
-                
-                - إذا كانت النسبة > 6: الطاقة عالية جداً، قد يؤدي إلى زيادة الدهن على حساب البروتين
-                - إذا كانت النسبة < 4: البروتين عالي جداً، قد يؤدي إلى هدر البروتين وزيادة التكلفة
-                - النسبة المثالية للتسمين: **4.5 - 6.0**
-                - النسبة المثالية للألبان: **3.5 - 4.5**
-                
-                ✅ **نسبتك الحالية** تعتبر {status_text} {status_icon}
-                """)
-                
-                # عرض المعادلات المستخدمة
-                with st.expander("📐 عرض المعادلات المستخدمة"):
-                    st.markdown("""
-                    <div class="equation-box">
-                    <b>معادلات التسمين (NRC 2000):</b><br><br>
-                    1. بروتين الصيانة = 2.0 × (الوزن<sup>0.75</sup>)<br>
-                    2. بروتين الأيض = 1.0 × (الوزن<sup>0.75</sup>)<br>
-                    3. بروتين الإنتاج = (الزيادة الوزنية اليومية × 0.18) / 0.65<br>
-                    4. طاقة الصيانة = 0.07 × (الوزن<sup>0.75</sup>)<br>
-                    5. طاقة الإنتاج = (الزيادة الوزنية اليومية × 5.0) / 0.70<br>
-                    6. نسبة SE/DP = الطاقة الكلية / البروتين الكلي
-                    </div>
-                    """, unsafe_allow_html=True)
-
-        # ===== زر تطبيق القيم المحسوبة =====
-        if 'advanced_dp' in st.session_state and st.session_state['advanced_dp'] is not None:
-            col_apply1, col_apply2 = st.columns(2)
-            with col_apply1:
-                if st.button("📥 تطبيق قيم البروتين المحسوبة", type="secondary"):
-                    if not use_cp_basis:
-                        final_target_dp = st.session_state['advanced_dp']
-                    else:
-                        final_target_cp = st.session_state['advanced_dp'] / 0.82
-                    st.success(f"✅ تم تطبيق البروتين المهضوم = {st.session_state['advanced_dp']:.1f}%")
-                    st.rerun()
-            with col_apply2:
-                if st.button("📥 تطبيق قيم الطاقة المحسوبة", type="secondary"):
-                    final_target_se = st.session_state['advanced_se']
-                    st.success(f"✅ تم تطبيق معادل النشاء = {st.session_state['advanced_se']:.0f}")
-                    st.rerun()
-    else:
-        st.info("💡 هذا القطاع لا يحتاج إلى معادلات إنتاجية متقدمة (الطيور والأسماك والخيول). يمكنك استخدام القيم المقترحة أعلاه.")
 
     if show_measurements:
         st.markdown('<div class="section-title">📐 القياسات الجسدية وتقدير الأوزان</div>', unsafe_allow_html=True)
@@ -2769,23 +2270,6 @@ with tabs[0]:
             if not use_cp_basis and final_target_dp > 0:
                 nutritive_ratio = computed_se_total / final_target_dp
                 st.info(f"📊 النسبة الغذائية للخلطة (Nutritive Ratio = SE / DP): **{nutritive_ratio:.2f}**")
-                
-                # عرض تناسب الطاقة مع البروتين للخلطة الناتجة
-                if main_sector in ["الأغنام وسلالاتها 🐏", "الماعز وسلالاتها", "الأبقار وسلالاتها"]:
-                    if "تسمين" in prod_stage:
-                        status_icon = "✅" if 4.5 <= nutritive_ratio <= 6.0 else ("⚠️" if nutritive_ratio > 6.0 else "⚠️")
-                        status_text = "مثالية للتسمين" if 4.5 <= nutritive_ratio <= 6.0 else ("مرتفعة (قد تؤدي إلى دهون زائدة)" if nutritive_ratio > 6.0 else "منخفضة (قد تحد من النمو)")
-                    else:
-                        status_icon = "✅" if 3.5 <= nutritive_ratio <= 4.5 else ("⚠️" if nutritive_ratio > 4.5 else "⚠️")
-                        status_text = "مثالية للألبان" if 3.5 <= nutritive_ratio <= 4.5 else ("مرتفعة" if nutritive_ratio > 4.5 else "منخفضة (قد تؤثر على الإنتاج)")
-                    
-                    st.info(f"""
-                    🔬 **تحليل تناسب الطاقة مع البروتين للخلطة الناتجة:**
-                    
-                    نسبة SE/DP في الخلطة: **{nutritive_ratio:.2f}**
-                    
-                    ✅ **تقييم الخلطة:** {status_text} {status_icon}
-                    """)
 
             if mandatory_warnings:
                 st.markdown("### 🔬 تقرير فحص العلل والتدخل البرمجي:")
@@ -2947,18 +2431,10 @@ with tabs[0]:
             encoded_lab = urllib.parse.quote(lab_share_text)
             st.markdown(f'<a href="https://wa.me/?text={encoded_lab}" target="_blank"><button style="background-color:#25D366; color:white; padding:10px; border-radius:5px;">📲 مشاركة النتيجة عبر واتساب</button></a>', unsafe_allow_html=True)
 
-# ============================================================
-# ملاحظة: باقي التبويبات (2-10) هي نفسها الموجودة في الكود الأصلي
-# نظراً لطول الكود، تم تضمين التبويب 0 فقط مع التعديلات المطلوبة
-# يمكن إضافة باقي التبويبات بنفس الشكل من الكود الأصلي
-# ============================================================
-
-# ----- التبويبات المتبقية (2-10) -----
-# سيتم عرضها بشكل مبسط هنا، مع الاحتفاظ بجميع الوظائف الأصلية
-
-# التبويب 2: إدارة المزارع والدورات الإنتاجية
+# ----- التبويب 1: إدارة المزارع والدورات الإنتاجية (جديد ومحسّن) -----
 with tabs[1]:
     guide_section("إدارة المزارع والدورات الإنتاجية", guides["إدارة المزارع"])
+    
     st.markdown('<div class="section-title">🏠 إدارة المزارع والدورات الإنتاجية المتكاملة</div>', unsafe_allow_html=True)
     
     st.info("""
@@ -3099,74 +2575,538 @@ with tabs[1]:
                             'ممتاز': 'comparison-excellent',
                             'جيد': 'comparison-good',
                             'بحاجة إلى تحسين': 'comparison-warning'
-                        }.get(comp[7], '')
+                        }.get(comp[6], '')
+                        
                         comp_data.append({
                             'المؤشر': comp[3],
                             'قيمة المزرعة': f"{comp[4]:.2f}",
                             'القيمة القياسية': f"{comp[5]:.2f}",
                             'الانحراف': f"{comp[6]:+.1f}%",
-                            'التقييم': f"<span class='{status_class}'>{comp[7]}</span>"
+                            'التقييم': f'<span class="{status_class}">{comp[7]}</span>'
                         })
                     st.markdown(pd.DataFrame(comp_data).to_html(escape=False, index=False), unsafe_allow_html=True)
+                
+                # عرض السجلات اليومية في جدول
+                st.markdown("#### 📋 السجلات اليومية")
+                daily_data = []
+                for record in daily_records[-10:]:  # آخر 10 سجلات
+                    daily_data.append({
+                        'التاريخ': record[2][:10],
+                        'العمر': record[3],
+                        'الوزن (كجم)': record[5],
+                        'العلف (كجم)': record[9],
+                        'النافق': record[11],
+                        'FCR': record[15],
+                        'النفوق %': record[16]
+                    })
+                st.dataframe(pd.DataFrame(daily_data), use_container_width=True)
+                
+                # عرض تنبيهات اللقاحات
+                st.markdown("#### 💉 تنبيهات اللقاحات والأدوية")
+                alerts = farm_system.check_vaccine_alerts(cycle_id)
+                if alerts:
+                    for alert in alerts:
+                        st.warning(f"🔔 **تنبيه:** {alert['vaccine_type']} {alert['vaccine_name']} - الجرعة: {alert['dose']} - طريقة الإعطاء: {alert['route']}")
+                else:
+                    st.success("✅ لا توجد تنبيهات مستحقة حالياً")
+                
+                # زر إرسال تنبيه واتساب
+                farm_phone = farm_data.get('owner_phone', WHATSAPP_NUMBER) if 'farm_data' in locals() else WHATSAPP_NUMBER
+                if st.button("📲 إرسال تنبيهات واتساب للدورة"):
+                    alerts = farm_system.check_vaccine_alerts(cycle_id)
+                    if alerts:
+                        for alert in alerts:
+                            alert_msg = f"🔔 تنبيه لدورة الإنتاج (العمر {cycle[3]} يوم):\n{alert['vaccine_type']} {alert['vaccine_name']} - الجرعة: {alert['dose']} - طريقة الإعطاء: {alert['route']}"
+                            send_whatsapp_broiler_alert(farm_phone, alert_msg)
+                        st.success("✅ تم إرسال التنبيهات")
+                    else:
+                        st.info("ℹ️ لا توجد تنبيهات مستحقة")
             else:
-                st.info("لا توجد سجلات يومية لهذه الدورة")
+                st.info("📝 لا توجد سجلات يومية لهذه الدورة")
             
             # زر إضافة سجل يومي
-            with st.expander("📝 إضافة سجل يومي جديد", expanded=False):
+            with st.expander("📝 إضافة سجل يومي جديد"):
                 with st.form("add_daily_record_form"):
                     col_rec1, col_rec2, col_rec3 = st.columns(3)
                     with col_rec1:
-                        age = st.number_input("العمر (يوم)", min_value=0, value=1)
-                        live = st.number_input("عدد الطيور الحية", min_value=0, value=100)
-                        avg_w = st.number_input("متوسط الوزن (كجم)", min_value=0.0, value=0.045, step=0.001)
+                        age_days = st.number_input("العمر (يوم)", min_value=1, value=1, step=1)
+                        live_birds = st.number_input("عدد الطيور الحية", min_value=1, value=100, step=10)
+                        avg_weight = st.number_input("متوسط الوزن (كجم)", min_value=0.0, value=0.045, step=0.01)
                     with col_rec2:
-                        feed = st.number_input("العلف المستهلك (كجم)", min_value=0.0, value=0.0)
-                        water = st.number_input("الماء المستهلك (لتر)", min_value=0.0, value=0.0)
-                        dead = st.number_input("عدد النافق", min_value=0, value=0)
+                        feed_consumed = st.number_input("العلف المستهلك (كجم)", min_value=0.0, value=0.0, step=10.0)
+                        water_consumed = st.number_input("الماء المستهلك (لتر)", min_value=0.0, value=0.0, step=10.0)
+                        dead_count = st.number_input("عدد النافق", min_value=0, value=0, step=1)
                     with col_rec3:
-                        temp = st.number_input("درجة الحرارة (مئوي)", value=33.0)
-                        hum = st.number_input("الرطوبة (%)", value=65.0)
-                        notes = st.text_input("ملاحظات")
+                        culled_count = st.number_input("عدد المستبعدين", min_value=0, value=0, step=1)
+                        temperature = st.number_input("درجة الحرارة (مئوي)", min_value=10.0, max_value=45.0, value=33.0, step=0.5)
+                        humidity = st.number_input("الرطوبة (%)", min_value=20.0, max_value=90.0, value=65.0, step=1.0)
+                    
+                    ventilation = st.selectbox("حالة التهوية", ["سيئة", "مقبولة", "جيدة", "ممتازة"])
+                    litter = st.selectbox("جودة الفرشة", ["سيئة", "مقبولة", "جيدة", "ممتازة"])
+                    notes = st.text_area("ملاحظات")
                     
                     if st.form_submit_button("💾 حفظ السجل"):
-                        if live > 0:
-                            record_data = {
-                                'age_days': age,
-                                'live_birds': live,
-                                'avg_weight': avg_w,
-                                'feed_consumed': feed,
-                                'water_consumed': water,
-                                'dead_count': dead,
-                                'temperature': temp,
-                                'humidity': hum,
-                                'notes': notes,
-                                'initial_count': cycle[5]
-                            }
-                            farm_system.add_daily_record(cycle_id, record_data)
-                            st.success("✅ تم إضافة السجل اليومي بنجاح!")
-                            st.rerun()
-                        else:
-                            st.error("⚠️ عدد الطيور الحية يجب أن يكون أكبر من صفر")
+                        record_data = {
+                            'age_days': age_days,
+                            'live_birds': live_birds,
+                            'avg_weight': avg_weight,
+                            'feed_consumed': feed_consumed,
+                            'water_consumed': water_consumed,
+                            'dead_count': dead_count,
+                            'culled_count': culled_count,
+                            'temperature': temperature,
+                            'humidity': humidity,
+                            'ventilation_status': ventilation,
+                            'litter_quality': litter,
+                            'notes': notes,
+                            'initial_count': cycle[5]  # العدد الأولي من الدورة
+                        }
+                        farm_system.add_daily_record(cycle_id, record_data)
+                        st.success("✅ تم حفظ السجل اليومي بنجاح!")
+                        st.rerun()
+            
+            # زر إضافة سجل صحي (لقاحات)
+            with st.expander("💊 إضافة سجل صحي (لقاحات/أدوية)"):
+                with st.form("add_health_record_form"):
+                    col_health1, col_health2 = st.columns(2)
+                    with col_health1:
+                        health_age = st.number_input("العمر (يوم)", min_value=0, value=0, step=1)
+                        treatment_type = st.selectbox("نوع العلاج", ["لقاح", "دواء", "فيتامين", "مضاد حيوي", "مطهر"])
+                        treatment_name = st.text_input("اسم العلاج")
+                    with col_health2:
+                        dose = st.number_input("الجرعة", min_value=0.0, value=1.0, step=0.1)
+                        dose_unit = st.selectbox("وحدة الجرعة", ["مل", "جم", "قطرة", "مل/لتر", "جم/لتر", "بخاخ"])
+                        admin_route = st.selectbox("طريقة الإعطاء", ["مياه الشرب", "العلف", "قطرة عين", "قطرة فم", "حقن", "رش", "بخاخ"])
+                    
+                    health_notes = st.text_area("ملاحظات إضافية")
+                    
+                    if st.form_submit_button("💾 حفظ السجل الصحي"):
+                        health_data = {
+                            'age_days': health_age,
+                            'treatment_type': treatment_type,
+                            'treatment_name': treatment_name,
+                            'dose': dose,
+                            'dose_unit': dose_unit,
+                            'administration_route': admin_route,
+                            'administered_by': st.session_state.get("user", {}).get("full_name", "غير محدد"),
+                            'notes': health_notes
+                        }
+                        farm_system.add_health_record(cycle_id, health_data)
+                        st.success("✅ تم حفظ السجل الصحي بنجاح!")
+                        st.rerun()
+            
+            # زر إنهاء الدورة
+            if cycle[9] == 'active':
+                if st.button("🔴 إنهاء الدورة", type="secondary"):
+                    farm_system.close_cycle(cycle_id)
+                    st.success("✅ تم إنهاء الدورة بنجاح!")
+                    st.rerun()
+    
+    # قسم إضافة دورة جديدة
+    if st.session_state.get("selected_farm_id"):
+        with st.expander("➕ إضافة دورة إنتاجية جديدة"):
+            with st.form("add_cycle_form"):
+                cycle_type = st.selectbox("نوع الدورة", ["دواجن لاحم", "دواجن بياض", "تسمين عجول", "إنتاج حليب", "تسمين أغنام", "تسمين ماعز"])
+                breed = st.text_input("السلالة", "Ross 308")
+                initial_count = st.number_input("العدد الأولي", min_value=1, value=100, step=10)
+                target_weight = st.number_input("الوزن المستهدف (كجم)", min_value=0.0, value=2.5, step=0.1)
+                target_age = st.number_input("العمر المستهدف (يوم)", min_value=0, value=42, step=1)
+                cycle_notes = st.text_area("ملاحظات")
+                
+                if st.form_submit_button("💾 بدء الدورة"):
+                    if st.session_state["selected_farm_id"]:
+                        cycle_id = farm_system.create_production_cycle(
+                            farm_id=st.session_state["selected_farm_id"],
+                            cycle_type=cycle_type,
+                            initial_count=initial_count,
+                            breed=breed,
+                            target_weight=target_weight,
+                            target_age=target_age
+                        )
+                        st.success(f"✅ تم بدء الدورة الجديدة بنجاح!")
+                        st.rerun()
 
-# التبويبات المتبقية (3-10) سيتم عرضها بشكل مختصر مع الاحتفاظ بالوظائف الأصلية
-# نظراً لطول الكود، سيتم عرضها في الرسالة التالية إذا رغبت في ذلك
+# ----- التبويب 2: بورصة الأسعار -----
+if st.session_state["user_role"] in ["owner", "specialist"]:
+    with tabs[2]:
+        guide_section("بورصة الأسعار المركزية", guides["بورصة الأسعار"])
+        st.markdown('<div class="section-title">📊 لوحة تحكم بورصة تاور المركزية الشاملة</div>', unsafe_allow_html=True)
+        if st.session_state["user_role"] == "specialist":
+            st.warning("⚠️ حساب مختص: متاح لك استعراض الأسعار فقط، التعديل محجوز لإدارة المنصة.")
+
+        tab_livestock, tab_products = st.tabs(["🐄 بورصة الماشية", "🥛 بورصة المنتجات"])
+        with tab_livestock:
+            col_edit1, col_edit2 = st.columns(2)
+            with col_edit1:
+                st.subheader("أسعار الماشية والداجن")
+                for animal, price in st.session_state["global_livestock_prices"].items():
+                    if st.session_state["user_role"] == "owner":
+                        st.session_state["global_livestock_prices"][animal] = st.number_input(f"تحديث: {animal}", min_value=0.0, value=float(price), step=0.1, key=f"livestock_{animal}")
+                    else:
+                        st.markdown(f"▪️ {animal}: **${price:.2f}**")
+            with col_edit2:
+                if st.session_state["user_role"] == "owner":
+                    st.subheader("إضافة حيوان جديد")
+                    new_animal = st.text_input("اسم الحيوان/السلالة:")
+                    new_price = st.number_input("السعر بالدولار:", min_value=0.0, value=0.0)
+                    if st.button("إضافة إلى البورصة") and new_animal:
+                        st.session_state["global_livestock_prices"][f"{new_animal} ($)"] = new_price
+                        st.success("تمت الإضافة بنجاح!")
+                        st.rerun()
+        with tab_products:
+            col_prod1, col_prod2 = st.columns(2)
+            with col_prod1:
+                st.subheader("أسعار المنتجات الحيوانية")
+                for product, price in st.session_state["global_products_prices"].items():
+                    if st.session_state["user_role"] == "owner":
+                        st.session_state["global_products_prices"][product] = st.number_input(f"تحديث: {product}", min_value=0.0, value=float(price), step=0.05, key=f"prod_edit_{product}")
+                    else:
+                        st.markdown(f"▪️ {product}: **${price:.2f}**")
+
+# ----- التبويب 3: إدارة المستودعات -----
+if st.session_state["user_role"] in ["owner", "specialist"]:
+    with tabs[3]:
+        guide_section("إدارة المستودعات الذكية", guides["المستودعات"])
+        st.markdown('<div class="section-title">🏭 لوحة التحكم الذكية بالمخازن والمستودعات المركزية</div>', unsafe_allow_html=True)
+        if st.session_state["user_role"] == "specialist":
+            st.warning("⚠️ حساب مختص: يمكنك مراجعة الأرصدة فقط دون تعديل.")
+        stock_warnings = InventoryManager.check_stock_levels()
+        col_stats1, col_stats2, col_stats3, col_stats4 = st.columns(4)
+        with col_stats1: st.metric("إجمالي المواد", len(st.session_state["inventory"]))
+        with col_stats2:
+            critical_items = sum(1 for v in stock_warnings.values() if v == "نفذ المخزون")
+            st.metric("مواد نفذت", critical_items, delta=f"-{critical_items}" if critical_items > 0 else "0")
+        with col_stats3:
+            low_items = sum(1 for v in stock_warnings.values() if v == "منخفض")
+            st.metric("مواد منخفضة", low_items, delta=f"-{low_items}" if low_items > 0 else "0")
+        with col_stats4:
+            healthy_items = len(st.session_state["inventory"]) - critical_items - low_items
+            st.metric("مواد آمنة", healthy_items)
+        st.markdown("---")
+        inv_cols = st.columns(3)
+        for idx, (ing_name, qty_data) in enumerate(list(st.session_state["inventory"].items())):
+            with inv_cols[idx % 3]:
+                qty = qty_data["quantity"]
+                threshold = qty_data["min_threshold"]
+                if qty <= 0:
+                    status_badge = f'<span class="stock-critical">⚠️ نفذ: {qty:.2f} طن</span>'
+                elif qty < threshold:
+                    status_badge = f'<span class="stock-critical">⚠️ حرج: {qty:.2f} طن</span>'
+                else:
+                    status_badge = f'<span class="stock-normal">آمن: {qty:.2f} طن</span>'
+                st.markdown(f"**{ing_name}** | {status_badge}", unsafe_allow_html=True)
+                if st.session_state["user_role"] == "owner":
+                    new_qty = st.number_input(f"تحديث ({ing_name}) طن:", min_value=0.0, value=float(qty), key=f"inv_input_{ing_name}")
+                    if new_qty != qty:
+                        st.session_state["inventory"][ing_name]["quantity"] = new_qty
+                        st.session_state["inventory"][ing_name]["last_updated"] = datetime.now().isoformat()
+
+# ----- التبويب 4: الفواتير -----
+if st.session_state["user_role"] in ["owner", "specialist"]:
+    with tabs[4]:
+        guide_section("التسويق وفواتير البيع", guides["الفواتير"])
+        st.markdown('<div class="section-title">💰 نظام تسويق المنتجات وإصدار الفواتير مع الخصم التلقائي</div>', unsafe_allow_html=True)
+        col_c1, col_c2, col_c3 = st.columns(3)
+        with col_c1: client_name = st.text_input("اسم العميل / المزرعة:", "مزارع الإنتاج المتكاملة")
+        with col_c2: required_tons = st.number_input("الكمية المطلوبة (طن):", min_value=0.1, value=2.0, step=0.5)
+        with col_c3: added_profit = st.number_input("هامش الربح للطن ($):", min_value=0.0, value=50.0)
+        selling_price = st.session_state["computed_ton_cost"] + added_profit
+        total_bill = selling_price * required_tons
+        st.markdown("### 🧾 فاتورة بيع وتوريد أعلاف رسمية")
+        col_fact1, col_fact2 = st.columns(2)
+        with col_fact1:
+            st.markdown(f"""<div class="price-card"><h4>تفاصيل الفاتورة:</h4><p>العميل: <b>{client_name}</b></p><p>الكمية: <b>{required_tons} طن</b></p><p>سعر الطن: <b>${selling_price:.2f}</b></p><p style="font-size: 1.2rem; color: #1b5e20;">الإجمالي: <b>${total_bill:.2f}</b></p></div>""", unsafe_allow_html=True)
+        with col_fact2:
+            st.markdown("#### 📊 مكونات الخلطة المباعة:")
+            if st.session_state["active_formula"]:
+                for ingredient, pct in st.session_state["active_formula"].items():
+                    required_amount = (pct / 100) * required_tons
+                    st.markdown(f"▪️ {ingredient}: **{required_amount:.2f}** طن ({pct:.1f}% من الخلطة)")
+        if st.session_state["user_role"] == "owner":
+            if st.button("✅ تأكيد عملية البيع وخصم المكونات من المستودع", type="primary", use_container_width=True):
+                can_deduct = True
+                for name, pct in st.session_state["active_formula"].items():
+                    current_stock = st.session_state["inventory"].get(name, {}).get("quantity", 0.0)
+                    required_amount = (pct / 100) * required_tons
+                    if current_stock < required_amount:
+                        can_deduct = False
+                        st.error(f"❌ رصيد غير كافي: {name}!")
+                        break
+                if can_deduct:
+                    for name, pct in st.session_state["active_formula"].items():
+                        required_amount = (pct / 100) * required_tons
+                        st.session_state["inventory"][name]["quantity"] -= required_amount
+                        st.session_state["inventory"][name]["last_updated"] = datetime.now().isoformat()
+                    st.success("🔥 تم الخصم التلقائي وتحديث المخازن بنجاح!")
+                    st.balloons()
+                    time.sleep(2)
+                    st.rerun()
+        else:
+            st.info("ℹ️ تأكيد الفواتير وحركات الخصم متاحة حصرياً لإدارة المالك.")
+
+# ----- التبويب 5: مصمم الديباجة -----
+if st.session_state["user_role"] in ["owner", "specialist"]:
+    with tabs[5]:
+        guide_section("مصمم الديباجة والدعاية", guides["الديباجة"])
+        st.markdown('<div class="section-title">👑 مصمم ديباجات الطباعة الفنية على جوالات الأعلاف</div>', unsafe_allow_html=True)
+        trade_brand = st.text_input("اسم البراند التجاري:", "منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف")
+        col_preview, col_options = st.columns([0.7, 0.3])
+        with col_preview:
+            st.markdown(f"""<div class="sack-tag"><img src="{st.session_state['active_animal_img']}" class="animal-banner-img"><h2 style="text-align: center; margin-top:0; color: #1b5e20;">🌟 {trade_brand} 🌟</h2><h3 style="text-align: center; color: #c62828; margin-top:0; font-weight: bold;">الاختصاصي م. عبد القادر إسماعيل تاور</h3><p style="text-align: center; font-weight: bold; background-color:#e8f5e9; padding:10px; color:#1b5e20; border-radius: 8px;">🎯 {st.session_state['active_stage_title']} | DP: {st.session_state['active_cp_tag']:.1f}% | SE: {st.session_state['active_se_tag']:.1f} وحدة</p><div style="text-align: center; margin-top: 15px;"><small style="color: #666;">تاريخ الإصدار: {datetime.now().strftime('%Y-%m-%d')}</small></div></div>""", unsafe_allow_html=True)
+        with col_options:
+            st.markdown("#### خيارات التخصيص:")
+            show_qr = st.checkbox("إضافة QR Code", value=True)
+            show_date = st.checkbox("إظهار تاريخ الإنتاج", value=True)
+            font_size = st.slider("حجم الخط", 12, 24, 16)
+            if st.button("📥 تصدير الديباجة كـ PDF", use_container_width=True):
+                st.success("تم تجهيز الديباجة للطباعة!")
+
+# ----- التبويب 6: التحليلات المتقدمة -----
+if st.session_state["user_role"] in ["owner", "specialist"]:
+    with tabs[6]:
+        guide_section("التحليلات المتقدمة", guides["التحليلات"])
+        st.markdown('<div class="section-title">📈 التحليلات المتقدمة ولوحة المؤشرات</div>', unsafe_allow_html=True)
+        
+        col_met1, col_met2, col_met3, col_met4 = st.columns(4)
+        with col_met1: st.markdown("""<div class="metric-card"><h3 style="color: #1b5e20;">عدد الخلطات</h3><h2 style="color: #2e7d32;">1,247</h2><p>خلطة تم توليدها</p></div>""", unsafe_allow_html=True)
+        with col_met2: st.markdown("""<div class="metric-card"><h3 style="color: #1565C0;">متوسط التكلفة</h3><h2 style="color: #1976D2;">$285</h2><p>لطن العلف</p></div>""", unsafe_allow_html=True)
+        with col_met3: st.markdown("""<div class="metric-card"><h3 style="color: #E65100;">نسبة التوفير</h3><h2 style="color: #F57C00;">18%</h2><p>مقارنة بالتقليدي</p></div>""", unsafe_allow_html=True)
+        with col_met4: st.markdown("""<div class="metric-card"><h3 style="color: #2E7D32;">رضا العملاء</h3><h2 style="color: #388E3C;">96%</h2><p>تقييم إيجابي</p></div>""", unsafe_allow_html=True)
+        
+        st.markdown("---")
+        st.subheader("🔮 تنبؤات الأسعار")
+        predictor = PricePredictor()
+        ingredients = ["ذرة صفراء", "كسب فول صويا 44%", "نخالة قمح"]
+        
+        col_preds = st.columns(3)
+        for idx, ing in enumerate(ingredients):
+            with col_preds[idx]:
+                pred = predictor.predict_price(ing, 7)
+                if pred.get('prediction'):
+                    trend_icon = "📈" if pred.get('trend') == 'up' else "📉" if pred.get('trend') == 'down' else "➡️"
+                    st.metric(
+                        f"{trend_icon} {ing}",
+                        f"${pred['prediction']:.2f}",
+                        delta=f"{pred['prediction'] - pred.get('current_price', 0):.2f}",
+                        help=f"الثقة: {pred.get('confidence', 0)*100:.0f}%"
+                    )
+        
+        st.markdown("---")
+        col_chart1, col_chart2 = st.columns(2)
+        with col_chart1:
+            st.subheader("📊 توزيع استخدام المواد العلفية")
+            usage_data = pd.DataFrame({'المادة': ['ذرة', 'صويا', 'نخالة', 'أملاح', 'أخرى'], 'نسبة الاستخدام': [45, 25, 15, 10, 5]})
+            fig = px.pie(usage_data, values='نسبة الاستخدام', names='المادة', title='المواد الأكثر استخداماً', color_discrete_sequence=px.colors.sequential.Greens)
+            st.plotly_chart(fig, use_container_width=True)
+        with col_chart2:
+            st.subheader("📈 اتجاه أسعار المواد الخام")
+            dates = pd.date_range(start='2024-01-01', periods=12, freq='ME')
+            price_trend = pd.DataFrame({'التاريخ': dates, 'الذرة': [220, 225, 230, 228, 235, 240, 238, 242, 245, 248, 250, 252], 'الصويا': [440, 445, 442, 448, 450, 455, 452, 458, 460, 462, 465, 468]})
+            fig = go.Figure()
+            fig.add_trace(go.Scatter(x=price_trend['التاريخ'], y=price_trend['الذرة'], mode='lines+markers', name='الذرة', line=dict(color='#2e7d32', width=2)))
+            fig.add_trace(go.Scatter(x=price_trend['التاريخ'], y=price_trend['الصويا'], mode='lines+markers', name='الصويا', line=dict(color='#1565C0', width=2)))
+            fig.update_layout(title='اتجاه أسعار المواد الخام خلال العام', xaxis_title='التاريخ', yaxis_title='السعر ($/طن)', hovermode='x unified')
+            st.plotly_chart(fig, use_container_width=True)
+
+# ----- التبويب 7: تعليقات المختصين -----
+if st.session_state["user_role"] in ["owner", "specialist"]:
+    with tabs[7]:
+        guide_section("تعليقات المختصين", guides["تعليقات المختصين"])
+        st.markdown('<div class="section-title">💬 قناة التواصل والتعليقات الفنية</div>', unsafe_allow_html=True)
+        st.markdown("### 📝 دفتر الملاحظات الفنية المشتركة:")
+        st.text_area("التعليقات الحالية:", value=st.session_state["shared_comments"], height=200, disabled=True)
+        col_comment1, col_comment2 = st.columns(2)
+        with col_comment1:
+            if st.session_state["user_role"] == "owner":
+                new_comment = st.text_area("📝 إضافة تعليق جديد (المالك):", placeholder="اكتب توجيهاً أو ملاحظة...")
+                if st.button("➕ نشر التعليق"):
+                    if new_comment:
+                        st.session_state["shared_comments"] += f"\n• [المالك {datetime.now().strftime('%Y-%m-%d %H:%M')}]: {new_comment}"
+                        st.success("تم نشر التعليق!")
+                        st.rerun()
+            else:
+                st.info("المختصون يمكنهم إضافة تعليقاتهم أدناه.")
+                spec_comment = st.text_area("📝 تعليق مختص:", placeholder="اكتب ملاحظتك الفنية...")
+                if st.button("➕ نشر تعليق المختص"):
+                    if spec_comment:
+                        st.session_state["shared_comments"] += f"\n• [مختص {datetime.now().strftime('%Y-%m-%d %H:%M')}]: {spec_comment}"
+                        st.success("تم نشر تعليق المختص!")
+                        st.rerun()
+
+# ----- التبويب 8: المراجع العلمية -----
+with tabs[8] if st.session_state["user_role"] in ["owner", "specialist"] else tabs[1]:
+    guide_section("المراجع العلمية", guides["المراجع"])
+    st.markdown('<div class="section-title">📚 بنك المراجع العلمية الموثقة</div>', unsafe_allow_html=True)
+    
+    search_query = st.text_input("🔍 ابحث في بنك المعرفة:", placeholder="اكتب سؤالاً مثل: ما هو البروتين المهضوم")
+    if search_query:
+        result = ScientificReferenceSystem.get_knowledge_answer(search_query)
+        if result:
+            st.markdown(f'<div class="manual-book"><h3>📖 الإجابة:</h3><div class="book-body">{result["answer"]}</div>', unsafe_allow_html=True)
+            if result.get("simplified"):
+                st.markdown(f'<div class="book-body" style="background:#e8f5e9;"><b>📌 التبسيط:</b> {result["simplified"]}</div>', unsafe_allow_html=True)
+            if result.get("reference"):
+                ref = result["reference"]
+                st.markdown(f'<div class="book-body" style="background:#e3f2fd;"><b>📚 المرجع:</b> {ref["authors"]} ({ref["year"]}) - {ref["title"]}. {ref["publisher"]}</div>', unsafe_allow_html=True)
+        else:
+            st.info("💡 لم يتم العثور على إجابة. يمكنك البحث في المراجع أدناه.")
+    
+    st.markdown("---")
+    for category_key, category_data in ScientificReferenceSystem.REFERENCES.items():
+        with st.expander(f"📂 {category_data['title']}", expanded=False):
+            for ref in category_data.get("references", []):
+                st.markdown(f"""
+                <div style='background:#f8f9fa; padding:15px; border-radius:8px; margin-bottom:10px; direction:rtl;'>
+                <b>[{ref['id']}]</b> {ref['authors']} ({ref['year']})<br>
+                <b>العنوان:</b> {ref['title']}<br>
+                <b>الناشر:</b> {ref.get('publisher', 'غير محدد')}
+                {f"<br><b>الطبعة:</b> {ref['edition']}" if ref.get('edition') else ""}
+                {f"<br><b>ISBN:</b> {ref['isbn']}" if ref.get('isbn') else ""}
+                <br><b>الملخص:</b> {ref.get('summary', '')}
+                </div>
+                """, unsafe_allow_html=True)
+
+# ----- التبويب 9: المساعدة الذكية -----
+with tabs[9] if st.session_state["user_role"] in ["owner", "specialist"] else tabs[2]:
+    guide_section("المساعدة الذكية", guides["المساعدة"])
+    st.markdown('<div class="section-title">💡 المساعدة الذكية والأسئلة الشائعة</div>', unsafe_allow_html=True)
+    
+    st.markdown("""
+    <div class="manual-book">
+    <h3>❓ الأسئلة الشائعة</h3>
+    <div class="book-body">
+    <b>س: كيف يمكنني تركيب علفة مثالية؟</b><br>
+    ج: اختر القطاع الحيواني، حدد المكونات، واضغط على زر تشغيل محرك الاستمثال الخطي.
+    </div>
+    <div class="book-body">
+    <b>س: ما الفرق بين البروتين الخام والمهضوم؟</b><br>
+    ج: البروتين الخام هو إجمالي البروتين في العلف، أما المهضوم فهو الجزء الذي يستفيد منه الحيوان فعلياً.
+    </div>
+    <div class="book-body">
+    <b>س: كيف يتم حفظ بيانات المزارع؟</b><br>
+    ج: جميع البيانات محفوظة في قاعدة بيانات SQLite (tower_platform.db) وتستمر حتى بعد تغيير الكود.
+    </div>
+    <div class="book-body">
+    <b>س: كيف أحصل على تنبيهات اللقاحات؟</b><br>
+    ج: يقوم النظام تلقائياً بفحص جدول اللقاحات وإرسال تنبيهات عبر واتساب عند اقتراب مواعيد اللقاحات.
+    </div>
+    </div>
+    """, unsafe_allow_html=True)
+    
+    st.markdown("---")
+    st.markdown("### 📞 طلب دعم فني")
+    col_support1, col_support2 = st.columns(2)
+    with col_support1:
+        st.markdown(f"""
+        <div style='background:#e8f5e9; padding:15px; border-radius:10px; direction:rtl;'>
+        <b>📧 البريد الإلكتروني:</b> {OWNER_EMAIL}<br>
+        <b>📱 واتساب:</b> <a href="https://wa.me/{WHATSAPP_NUMBER}">{WHATSAPP_NUMBER}</a>
+        </div>
+        """, unsafe_allow_html=True)
+    with col_support2:
+        st.markdown("""
+        <div style='background:#e3f2fd; padding:15px; border-radius:10px; direction:rtl;'>
+        <b>🌐 الموقع:</b> <a href="https://tower-scientific-platform.streamlit.app" target="_blank">منصة تاور العلمية</a><br>
+        <b>📚 الإصدار:</b> 3.3 (نظام إدارة المزارع المتكامل)
+        </div>
+        """, unsafe_allow_html=True)
+
+# ----- التبويب 10: دليل المستخدم -----
+with tabs[10] if st.session_state["user_role"] in ["owner", "specialist"] else tabs[3]:
+    guide_section("دليل المستخدم", guides["دليل المستخدم"])
+    st.markdown('<div class="section-title">📖 دليل المستخدم الشامل</div>', unsafe_allow_html=True)
+    
+    st.markdown("""
+    <div class="manual-book">
+    <h2>📘 دليل منصة تاور العلمية للإنتاج الحيواني وتركيب الأعلاف</h2>
+    <p style='font-size:1.1rem;'>تحت إشراف: <b>الاختصاصي م. عبد القادر إسماعيل تاور</b></p>
+    <hr>
+    
+    <div class="book-chapter">الفصل الأول: مقدمة عن المنصة</div>
+    <div class="book-body">
+    <b>📌 ما هي منصة تاور العلمية؟</b><br>
+    هي منصة متكاملة لتركيب الأعلاف وإدارة المزارع الحيوانية، تعتمد على محرك استمثال خطي متقدم يحسب أقل تكلفة لتحقيق متطلبات غذائية دقيقة.
+    <br><br>
+    <b>🎯 الأهداف الرئيسية:</b><br>
+    1. توفير خلطات علفية اقتصادية عالية الجودة<br>
+    2. تحسين كفاءة الإنتاج الحيواني<br>
+    3. إدارة المزارع بشكل احترافي مع حفظ دائم للبيانات<br>
+    4. تقديم تنبيهات ذكية لمواعيد اللقاحات والأدوية
+    </div>
+    
+    <div class="book-chapter">الفصل الثاني: كيفية استخدام التبويبات</div>
+    <div class="book-body">
+    <b>🔬 تبويب النمذجة والحسابات العلفية:</b><br>
+    - اختر الموقع الجغرافي لتحديد أسعار السوق<br>
+    - حدد القطاع الحيواني والنوع والإنتاجية<br>
+    - اختر المكونات المتاحة<br>
+    - اضغط على زر التشغيل للحصول على الخلطة المثالية
+    <br><br>
+    <b>🐔 تبويب إدارة المزارع:</b><br>
+    - إنشاء مزارع جديدة مع بيانات المالك<br>
+    - إضافة دورات إنتاجية (لاحم / بياض)<br>
+    - تسجيل بيانات يومية (وزن، علف، نفوق)<br>
+    - مراقبة الأداء ومقارنته مع المعايير القياسية<br>
+    - استلام تنبيهات اللقاحات التلقائية
+    <br><br>
+    <b>📊 تبويب بورصة الأسعار:</b><br>
+    - عرض أسعار الماشية والمنتجات الحيوانية<br>
+    - تحديث الأسعار (للمالك فقط)<br>
+    - إضافة أصناف جديدة (للمالك فقط)
+    <br><br>
+    <b>🏭 تبويب إدارة المستودعات:</b><br>
+    - مراجعة أرصدة المواد العلفية<br>
+    - تحديث الكميات (للمالك فقط)<br>
+    - تنبيهات المخزون المنخفض
+    </div>
+    
+    <div class="book-chapter">الفصل الثالث: نظام إدارة المزارع المتقدم</div>
+    <div class="book-body">
+    <b>📌 مميزات نظام إدارة المزارع:</b><br>
+    1. <b>حفظ دائم:</b> جميع البيانات محفوظة في قاعدة بيانات SQLite وتستمر حتى بعد تغيير الكود<br>
+    2. <b>دورات إنتاجية:</b> إدارة دورات للاحم والبياض مع تتبع الأداء<br>
+    3. <b>مقارنة مع المعايير:</b> مقارنة أداء المزرعة مع المعايير القياسية (Ross 308 / Hy-Line)<br>
+    4. <b>تنبيهات اللقاحات:</b> تنبيهات تلقائية عبر واتساب بمواعيد اللقاحات<br>
+    5. <b>تحليلات متقدمة:</b> حساب EPEF، ADG، FCR، ومؤشرات الأداء الأخرى
+    <br><br>
+    <b>📝 كيفية إضافة سجل يومي:</b><br>
+    1. اختر المزرعة والدورة<br>
+    2. اضغط على "إضافة سجل يومي جديد"<br>
+    3. أدخل بيانات العمر، الوزن، العلف، النفوق، الظروف البيئية<br>
+    4. احفظ السجل لتحديث المؤشرات تلقائياً
+    </div>
+    
+    <div class="book-chapter">الفصل الرابع: نصائح عملية</div>
+    <div class="book-body">
+    1. <b>لتحسين كفاءة المزرعة:</b> استخدم برامج تغذية دقيقة، طبق بروتوكول تحصين صارم، وتحكم في الظروف البيئية<br>
+    2. <b>لتقليل تكاليف الأعلاف:</b> استخدم المواد المتوفرة محلياً مع تحقيق التوازن الغذائي<br>
+    3. <b>لمتابعة الأداء:</b> سجل البيانات يومياً وقارنها مع المعايير القياسية<br>
+    4. <b>للتواصل مع الدعم:</b> استخدم زر المساعدة أو اتصل عبر واتساب
+    </div>
+    
+    <div class="book-chapter">الفصل الخامس: الدعم الفني</div>
+    <div class="book-body">
+    <b>📧 البريد الإلكتروني:</b> abukram128@gmail.com<br>
+    <b>📱 واتساب:</b> +249123533489<br>
+    <b>🌐 الموقع:</b> https://tower-scientific-platform.streamlit.app
+    </div>
+    
+    <hr>
+    <p style='text-align:center; color:#666;'>تم إعداد هذا الدليل بواسطة الاختصاصي م. عبد القادر إسماعيل تاور © 2026</p>
+    </div>
+    """, unsafe_allow_html=True)
 
 # ============================================================
-# تذييل المنصة
+# 18. التوقيع الثابت
 # ============================================================
-st.markdown("---")
-st.markdown("""
-<div style='text-align: center; direction: rtl; padding: 20px; background: linear-gradient(135deg, #f5f5f5, #e8f5e9); border-radius: 10px; margin-top: 30px;'>
-    <b>🌾 منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف</b><br>
-    <span style='color: #1b5e20;'>الإصدار 3.4 - نظام المعادلات الإنتاجية المتقدمة</span><br>
-    <span style='color: #c62828;'>تحت إشراف الاختصاصي م. عبد القادر إسماعيل تاور</span><br>
-    <span style='color: #666; font-size: 0.85rem;'>© 2026 جميع الحقوق محفوظة</span>
-</div>
-""", unsafe_allow_html=True)
-
-# التوقيع الجانبي
 st.markdown("""
 <div class="mini-left-signature">
-    🌾 منصة تاور العلمية | الاختصاصي م. عبد القادر إسماعيل تاور
+🌾 منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف | الاختصاصي م. عبد القادر إسماعيل تاور © 2026
 </div>
 """, unsafe_allow_html=True)
+
+st.markdown('</div>', unsafe_allow_html=True)
+
+# ============================================================
+# نهاية الكود
+# ============================================================
