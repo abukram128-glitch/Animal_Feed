@@ -1,1152 +1,2065 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-
-"""
-منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف
-النسخة المتكاملة الكاملة v5.0 - مع إرسال الكود للمالك والأعلام وأحدث التقنيات
-المشرف العام: الاختصاصي م. عبد القادر إسماعيل تاور
-"""
-
-# ==========================================
-# المكتبات الأساسية
-# ==========================================
-
-import streamlit as st
-import numpy as np
-import pandas as pd
+import base64
+import io
 import json
 import os
-import base64
 import smtplib
 import time
 import urllib.parse
-import hashlib
-import secrets
-import io
-import sqlite3
-import logging
-import logging.handlers
-import shutil
-import random
-import re
-import sys
-import gc
-import zipfile
-import tempfile
-import csv
-import math
-from datetime import datetime, timedelta
-from pathlib import Path
-from contextlib import contextmanager
-from cryptography.fernet import Fernet
-from dotenv import load_dotenv
-from functools import lru_cache, wraps
-from typing import Dict, List, Tuple, Optional, Any
-from collections import defaultdict
-import warnings
-
-# ==========================================
-# المكتبات العلمية والتحليلية
-# ==========================================
-
-from scipy.optimize import linprog
-from sklearn.preprocessing import StandardScaler
-
-# ==========================================
-# مكتبات التصور والرسوم البيانية
-# ==========================================
-
-import plotly.express as px
-import plotly.graph_objects as go
-from plotly.subplots import make_subplots
-
-# ==========================================
-# مكتبات معالجة النص العربي
-# ==========================================
+import sqlite3 # تم الدمج لربط قاعدة البيانات
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 
 import arabic_reshaper
+import numpy as np
+import pandas as pd
+import streamlit as st
 from bidi.algorithm import get_display
-
-# ==========================================
-# مكتبات توليد PDF المتقدمة
-# ==========================================
-
-from reportlab.pdfgen import canvas
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.units import inch, mm
-from reportlab.lib.colors import HexColor, black, white, grey
-from reportlab.platypus import Table, TableStyle, Paragraph, Spacer, Image, SimpleDocTemplate, Frame, PageTemplate
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT
-from reportlab.platypus.flowables import HRFlowable
+# استيراد مكتبات توليد الـ PDF المتقدمة ومعالجة اللغة العربية الصحيحة
+from reportlab.pdfgen import canvas
+from scipy.optimize import linprog
 
 # ==========================================
-# مكتبات الباركود والصور
+# 0. تأسيس وإدارة قاعدة البيانات (الخطوة 2)
 # ==========================================
+DB_NAME = "tower_scientific.db"
 
-import qrcode
-from PIL import Image as PILImage
+def init_database():
+    """إنشاء الجداول وضخ البيانات الأساسية إذا لم تكن موجودة مسبقاً"""
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    cursor.execute("PRAGMA foreign_keys = ON;")
+    
+    # جدول المكونات الأساسي
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS Ingredients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        category TEXT NOT NULL,
+        price_per_ton REAL NOT NULL,
+        max_limit REAL DEFAULT 100.0,
+        min_limit REAL DEFAULT 0.0
+    )
+    ''')
+    
+    # جدول العناصر الغذائية ومعاملات الهضم (محدث لعام 2026)
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS Nutrient_Matrix (
+        ingredient_id INTEGER,
+        crude_protein REAL DEFAULT 0.0,
+        lysine REAL DEFAULT 0.0,
+        methionine REAL DEFAULT 0.0,
+        digestibility_coeff REAL DEFAULT 1.0,
+        starch_equivalent REAL DEFAULT 0.0,
+        FOREIGN KEY (ingredient_id) REFERENCES Ingredients(id) ON DELETE CASCADE
+    )
+    ''')
+    conn.commit()
+    
+    # فحص ما إذا كانت قاعدة البيانات فارغة لضخ المكتبة الموسعة تلقائياً
+    cursor.execute("SELECT COUNT(*) FROM Ingredients")
+    if cursor.fetchone()[0] == 0:
+        raw_library = {
+            "🌾 الحبوب ومصادر الطاقة الكبرى": {
+                "ذرة صفراء": {"CP": 8.5, "lys": 0.24, "met": 0.17, "DC": 0.85, "SE": 80.0, "price": 230.0},
+                "ذرة بيضاء": {"CP": 8.8, "lys": 0.23, "met": 0.16, "DC": 0.83, "SE": 78.0, "price": 225.0},
+                "شعير مطحون": {"CP": 11.5, "lys": 0.36, "met": 0.19, "DC": 0.80, "SE": 71.0, "price": 210.0},
+                "سورجم (فتريتة)": {"CP": 10.0, "lys": 0.22, "met": 0.15, "DC": 0.78, "SE": 70.0, "price": 195.0},
+                "قمح محلي مصنّع": {"CP": 12.0, "lys": 0.32, "met": 0.21, "DC": 0.85, "SE": 75.0, "price": 240.0},
+                "جريش أرز رزاز": {"CP": 7.8, "lys": 0.28, "met": 0.20, "DC": 0.82, "SE": 82.0, "price": 230.0},
+                "دخن محلي غزير": {"CP": 11.0, "lys": 0.30, "met": 0.22, "DC": 0.75, "SE": 68.0, "price": 230.0},
+                "شوفان علفي": {"CP": 11.0, "lys": 0.40, "met": 0.18, "DC": 0.76, "SE": 62.0, "price": 230.0},
+            },
+            "🌱 الأكساب وأمبازات مصادر البروتين العالي": {
+                "أمباز الفول السوداني (كسب)": {"CP": 46.0, "lys": 1.60, "met": 0.52, "DC": 0.88, "SE": 73.0, "price": 460.0},
+                "كسب فول صويا 44%": {"CP": 44.0, "lys": 2.70, "met": 0.62, "DC": 0.90, "SE": 74.0, "price": 440.0},
+                "كسب فول صويا 48%": {"CP": 48.0, "lys": 2.90, "met": 0.67, "DC": 0.91, "SE": 76.0, "price": 480.0},
+                "كسب عباد الشمس 36%": {"CP": 36.0, "lys": 1.20, "met": 0.75, "DC": 0.76, "SE": 42.0, "price": 310.0},
+                "كسب بذور القطن (مقشور)": {"CP": 41.0, "lys": 1.75, "met": 0.64, "DC": 0.78, "SE": 55.0, "price": 290.0},
+                "كسب بذور الكتان": {"CP": 32.0, "lys": 1.15, "met": 0.60, "DC": 0.82, "SE": 65.0, "price": 350.0},
+                "كسب السمسم المحسن": {"CP": 42.0, "lys": 1.25, "met": 1.10, "DC": 0.84, "SE": 70.0, "price": 350.0},
+                "كسب جلوتين الذرة 60%": {"CP": 60.0, "lys": 1.02, "met": 1.45, "DC": 0.92, "SE": 85.0, "price": 350.0},
+                "كسب نواة النخيل": {"CP": 16.0, "lys": 0.62, "met": 0.31, "DC": 0.65, "SE": 52.0, "price": 350.0},
+            },
+            "🚜 المخلفات الزراعية والصناعية والمواد المالئة": {
+                "نخالة قمح (ردة)": {"CP": 15.0, "lys": 0.58, "met": 0.23, "DC": 0.72, "SE": 45.0, "price": 150.0},
+                "البرسيم الجاف (الدريس)": {"CP": 16.5, "lys": 0.75, "met": 0.28, "DC": 0.60, "SE": 35.0, "price": 170.0},
+                "مولاس قصب السكر": {"CP": 4.0, "lys": 0.05, "met": 0.02, "DC": 0.95, "SE": 50.0, "price": 120.0},
+                "تبن قمح ناعم": {"CP": 3.2, "lys": 0.08, "met": 0.04, "DC": 0.35, "SE": 18.0, "price": 230.0},
+                "قشر فول سوداني مطحون": {"CP": 5.0, "lys": 0.12, "met": 0.05, "DC": 0.30, "SE": 15.0, "price": 230.0},
+                "سرسة الأرز المطحونة": {"CP": 2.5, "lys": 0.06, "met": 0.03, "DC": 0.25, "SE": 12.0, "price": 230.0},
+                "بقايا تفل البنجر المجفف": {"CP": 8.0, "lys": 0.42, "met": 0.12, "DC": 0.75, "SE": 58.0, "price": 230.0},
+                "مخلفات مصانع البسكويت": {"CP": 9.5, "lys": 0.28, "met": 0.15, "DC": 0.88, "SE": 76.0, "price": 230.0},
+                "سيلاج ذرة كامل متكامل": {"CP": 8.0, "lys": 0.22, "met": 0.14, "DC": 0.68, "SE": 50.0, "price": 230.0},
+            },
+            "🧬 مصادر البروتين الحيواني والمركزات دقيقة الخلط": {
+                "مسحوق أسماك (Fishmeal 60%)": {"CP": 60.0, "lys": 4.50, "met": 1.65, "DC": 0.85, "SE": 65.0, "price": 850.0},
+                "مسحوق أسماك فاخر (72%)": {"CP": 72.0, "lys": 5.40, "met": 2.10, "DC": 0.90, "SE": 72.0, "price": 850.0},
+                "مسحوق اللحم والعظم": {"CP": 50.0, "lys": 2.60, "met": 0.70, "DC": 0.75, "SE": 50.0, "price": 850.0},
+                "مركزات دواجن وسمان": {"CP": 40.0, "lys": 2.50, "met": 1.20, "DC": 0.85, "SE": 60.0, "price": 650.0},
+                "مركزات خيول ومجترات": {"CP": 36.0, "lys": 1.80, "met": 0.65, "DC": 0.80, "SE": 55.0, "price": 600.0},
+            },
+            "🧪 الأحماض الأمينية البلورية النقية": {
+                "ليسين نقي (L-Lysine)": {"CP": 94.0, "lys": 78.0, "met": 0.0, "DC": 1.00, "SE": 0.0, "price": 230.0},
+                "ميثيونين نقي (DL-Methionine)": {"CP": 58.0, "lys": 0.0, "met": 99.0, "DC": 1.00, "SE": 0.0, "price": 230.0},
+                "ثريونين نقي (L-Threonine)": {"CP": 72.0, "lys": 0.0, "met": 0.0, "DC": 1.00, "SE": 0.0, "price": 230.0},
+                "تريبتوفان نقي (L-Tryptophan)": {"CP": 85.0, "lys": 0.0, "met": 0.0, "DC": 1.00, "SE": 0.0, "price": 230.0},
+                "فالين نقي (L-Valine)": {"CP": 90.0, "lys": 0.0, "met": 0.0, "DC": 1.00, "SE": 0.0, "price": 230.0},
+            },
+            "🔬 الإنزيمات والبريمكسات والإضافات التخصصية": {
+                "بريمكس تسمين دواجن (Premix)": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 230.0},
+                "بريمكس بياض وبشاير": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 230.0},
+                "بريمكس أبقار حلابة ومجترات": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 230.0},
+                "بريمكس خيول وفروسية": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 230.0},
+                "إنزيم الفايتيز الزامي (Phytase Super-D)": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 230.0},
+                "إنزيم الـ NSP (زيلاناز + بيتا جلوكاناز)": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 230.0},
+                "كبريتات الحديدوز (معادل الجوسيبول)": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 230.0},
+                "مستخلص الخمائر والجدر الخلوية (MOS)": {"CP": 12.0, "lys": 0.30, "met": 0.10, "DC": 0.50, "SE": 10.0, "price": 230.0},
+            },
+            "🪨 الأملاح والمعادن ومنظمات الهضم": {
+                "الحجر الجيري (بودرة بلاط)": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 40.0},
+                "فوسفات ثنائي الكالسيوم (DCP)": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 280.0},
+                "ملح الطعام": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 30.0},
+                "مضاد سموم فطرية": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 950.0},
+                "بيكربونات الصوديوم (الصودا)": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 340.0},
+                "أكسيد المغنيسيوم العلفي": {"CP": 0.0, "lys": 0.0, "met": 0.0, "DC": 0.0, "SE": 0.0, "price": 230.0},
+                "يوريا علفية محصنة (المجترات فقط)": {"CP": 287.0, "lys": 0.0, "met": 0.0, "DC": 0.95, "SE": 0.0, "price": 230.0},
+            }
+        }
+        for cat, items in raw_library.items():
+            for name, nut in items.items():
+                cursor.execute("INSERT OR IGNORE INTO Ingredients (name, category, price_per_ton) VALUES (?, ?, ?)", (name, cat, nut["price"]))
+                ing_id = cursor.lastrowid if cursor.lastrowid else cursor.execute("SELECT id FROM Ingredients WHERE name=?", (name,)).fetchone()[0]
+                cursor.execute("INSERT INTO Nutrient_Matrix VALUES (?, ?, ?, ?, ?, ?)", (ing_id, nut["CP"], nut["lys"], nut["met"], nut["DC"], nut["SE"]))
+        conn.commit()
+    conn.close()
 
-try:
-    from pyzbar.pyzbar import decode as pyzbar_decode
-    BARCODE_AVAILABLE = True
-except ImportError:
-    BARCODE_AVAILABLE = False
-    pyzbar_decode = None
+init_database()
+
+def load_feeds_from_db():
+    """تحميل البيانات من DB لبناء القاموس التفاعلي للنظام"""
+    conn = sqlite3.connect(DB_NAME)
+    query = """
+    SELECT i.name, i.category, i.price_per_ton, i.max_limit, i.min_limit,
+           n.crude_protein, n.lysine, n.methionine, n.digestibility_coeff, n.starch_equivalent
+    FROM Ingredients i JOIN Nutrient_Matrix n ON i.id = n.ingredient_id
+    """
+    df = pd.read_sql_query(query, conn)
+    conn.close()
+    
+    structured_library = {}
+    for cat in df['category'].unique():
+        structured_library[cat] = {}
+        sub_df = df[df['category'] == cat]
+        for _, row in sub_df.iterrows():
+            structured_library[cat][row['name']] = {
+                "CP": row['crude_protein'], "lys": row['lysine'], "met": row['methionine'],
+                "DC": row['digestibility_coeff'], "SE": row['starch_equivalent'], 
+                "price": row['price_per_ton'], "max": row['max_limit'], "min": row['min_limit']
+            }
+    return structured_library
 
 # ==========================================
-# إعدادات التحذيرات
+# 1. إعدادات المنصة الرسمية والمظهر الفخم
 # ==========================================
-
-warnings.filterwarnings('ignore')
-load_dotenv()
-
-# ==========================================
-# إنشاء المجلدات اللازمة
-# ==========================================
-
-folders = ["logs", "backups", "data", "temp", "visitors", "code_backups", "reports", "exports", "charts", "models", "cache"]
-for folder in folders:
-    Path(folder).mkdir(exist_ok=True)
-
-# ==========================================
-# إعدادات Streamlit
-# ==========================================
-
 st.set_page_config(
     page_title="منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف",
     page_icon="🌾",
     layout="wide",
-    initial_sidebar_state="expanded",
-    menu_items={
-        'Get Help': 'https://wa.me/249123533489',
-        'Report a bug': "mailto:abukram128@gmail.com",
-        'About': "منصة تاور العلمية - نظام متكامل لتركيب الأعلاف وإدارة المزارع"
+)
+
+# الأكواد المعتمدة لنظام الصلاحيات الثلاثي
+CODES_DB = {
+    "202687": "owner",  # المالك تاور - صلاحية واسعة
+    "2020": "specialist",  # المختص والزملاء
+    "2026": "breeder",  # المربي - الحدود العملية فقط
+}
+
+PHOTO_OPTIONS = ["14686.jpg", "1000069464.jpg", "14686.JPG", "1000069464.JPG"]
+
+# 🔒 إعدادات خادم البريد الإلكتروني الحصرية للمالك
+SMTP_SERVER = "smtp.gmail.com"
+SMTP_PORT = 587
+SENDER_EMAIL = "abukram128@gmail.com"
+SENDER_PASSWORD = "oynz rdli tsdy ekdq"
+OWNER_EMAIL = "abukram128@gmail.com"
+WHATSAPP_NUMBER = "+249123533489"
+GOOGLE_FORM_URL = "https://forms.google.com/YOUR_FORM_URL"
+
+
+def get_image_base64(paths):
+    for path in paths:
+        if os.path.exists(path):
+            try:
+                with open(path, "rb") as image_file:
+                    return base64.b64encode(image_file.read()).decode()
+            except Exception:
+                pass
+    return None
+
+
+img_base64 = get_image_base64(PHOTO_OPTIONS)
+
+
+def send_code_to_mail(receiver_email):
+    if SENDER_EMAIL == "YOUR_EMAIL@gmail.com" or not SENDER_PASSWORD:
+        st.error(
+            "⚠️ خطأ إعدادات: يرجى تحديث بيانات الـ SMTP داخل السورس كود أولاً."
+        )
+        return False
+
+    msg = MIMEMultipart()
+    msg["From"] = SENDER_EMAIL
+    msg["To"] = receiver_email
+    msg["Subject"] = "🌾 السورس كود الكامل والمطور - منصة تاور العلمية"
+
+    body = "السلام عليكم م. عبد القادر،\n\nمرفق مع هذه الرسالة النسخة البرمجية الكاملة والمستقرة لمنصتكم الذكية (منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف) بعد تحديث الدليل والواجهات بالكامل وتضمين معايير البروتين المهضوم ومعادل النشاء والأحماض الأمينية.\n\nتحياتي الهندسية."
+    msg.attach(MIMEText(body, "plain", "utf-8"))
+
+    try:
+        try:
+            current_file = __file__
+            with open(current_file, "r", encoding="utf-8") as f:
+                code_content = f.read()
+        except NameError:
+            code_content = "# كود المنصة مأرشف داخلياً\n"
+
+        attachment = MIMEText(code_content, "plain", "utf-8")
+        attachment.add_header(
+            "Content-Disposition",
+            "attachment",
+            filename="tower_scientific_platform.py",
+        )
+        msg.attach(attachment)
+
+        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
+        server.starttls()
+        server.login(SENDER_EMAIL, SENDER_PASSWORD)
+        server.sendmail(SENDER_EMAIL, receiver_email, msg.as_string())
+        server.quit()
+        return True
+    except Exception as e:
+        st.error(f"❌ فشل الإرسال بسبب: {e}")
+        return False
+
+
+# دالة لتشكيل النصوص العربية وإصلاح اتجاهها للـ PDF
+def fix_arabic_text(text):
+    reshaped_text = arabic_reshaper.reshape(text)
+    bidi_text = get_display(reshaped_text)
+    return bidi_text
+
+
+# دالة توليد تقارير PDF الفنية الاحترافية للمنظومة العلفية باسم المنصة الجديد
+def generate_pdf_report(
+    formula,
+    target_protein,
+    breed,
+    cost,
+    city,
+    local_cost,
+    local_sym,
+    computed_se,
+    mode_label,
+):
+    buffer = io.BytesIO()
+    p = canvas.Canvas(buffer)
+
+    font_name = "Helvetica"
+    if os.path.exists("Amiri-Regular.ttf"):
+        try:
+            pdfmetrics.registerFont(TTFont("Amiri", "Amiri-Regular.ttf"))
+            font_name = "Amiri"
+        except Exception:
+            pass
+
+    p.setFont(font_name, 16)
+    p.drawString(
+        100,
+        800,
+        fix_arabic_text(
+            "تقرير: منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف"
+        ),
+    )
+    p.setFont(font_name, 12)
+    p.drawString(
+        100,
+        760,
+        fix_arabic_text(f"المشرف العام: الاختصاصي م. عبد القادر إسماعيل تاور"),
+    )
+    p.drawString(
+        100, 740, fix_arabic_text(f"الموقع / السوق الجغرافي المستهدف: {city}")
+    )
+    p.drawString(
+        100, 720, fix_arabic_text(f"الفصيل / السلالة الحيوانية: {breed}")
+    )
+    p.drawString(
+        100,
+        700,
+        fix_arabic_text(f"معيار حساب البروتين المستهدف: {mode_label}"),
+    )
+    p.drawString(
+        100, 740, fix_arabic_text(f"نسبة البروتين المستهدفة المحققة: {target_protein}%")
+    )
+    p.drawString(
+        100,
+        660,
+        fix_arabic_text(f"إجمالي معادل النشاء المحقق (SE): {computed_se:.2f} وحدة طاقة"),
+    )
+    p.drawString(
+        100,
+        640,
+        fix_arabic_text(
+            f"التكلفة المحسوبة للطن: ${cost:.2f} ({local_cost:,.2f} {local_sym})"
+        ),
+    )
+
+    p.setFont(font_name, 14)
+    p.drawString(
+        100,
+        600,
+        fix_arabic_text("المقادير الدقيقة المعتمدة لتركيب خلطة الطن الواحدة:"),
+    )
+    p.setFont(font_name, 12)
+
+    y_position = 570
+    for k, v in formula.items():
+        line_text = f"- {k}: {v:.2f}% -> ({v*10:.1f} كجم / طن)"
+        p.drawString(100, y_position, fix_arabic_text(line_text))
+        y_position -= 20
+        if y_position < 50:
+            p.showPage()
+            y_position = 800
+
+    p.setFont(font_name, 10)
+    p.drawString(
+        100,
+        50,
+        fix_arabic_text(
+            "تم التوليد تلقائياً بواسطة منصة تاور العلمية © 2026 تحت إشراف م. عبد القادر إسماعيل تاور"
+        ),
+    )
+    p.save()
+    buffer.seek(0)
+    return buffer.getvalue()
+
+
+# --- تحسين الـ CSS لضمان التباين وقابلية القراءة الفخمة الحداثية ---
+st.markdown(
+    """
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght=400;600;700&display=swap');
+    html, body, [data-testid="stAppViewContainer"] {
+        font-family: 'Cairo', sans-serif;
+        background-image: url("https://images.unsplash.com/photo-1500382017468-9049fed747ef?q=80&w=1600&auto=format&fit=crop");
+        background-size: cover;
+        background-position: center;
+        background-attachment: fixed;
     }
+    .stApp { background: transparent; }
+    .main-box {
+        background-color: rgba(255, 255, 255, 0.98);
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0px 10px 30px rgba(0, 0, 0, 0.18);
+        margin-bottom: 50px;
+    }
+    h1, h2, h3, h4, h5, p, span, li { font-family: 'Cairo', sans-serif; }
+    
+    .formula-item {
+        background-color: rgba(255, 255, 255, 0.9);
+        padding: 10px 15px;
+        border-radius: 8px;
+        margin-bottom: 6px;
+        font-weight: bold;
+        color: #1b5e20 !important;
+        border-right: 5px solid #2e7d32;
+        box-shadow: 0px 2px 5px rgba(0,0,0,0.05);
+        text-align: right;
+    }
+    
+    .section-title {
+        color: #1b5e20;
+        border-right: 6px solid #2e7d32;
+        padding-right: 12px;
+        text-align: right;
+        font-size: 1.4rem;
+        font-weight: bold;
+        margin-top: 25px;
+        margin-bottom: 15px;
+    }
+    .sack-tag {
+        border: 3px dashed #1b5e20;
+        padding: 25px;
+        border-radius: 12px;
+        background-color: #f1f8e9;
+        direction: rtl;
+        text-align: right;
+    }
+    .profile-img-style {
+        width: 150px;
+        height: 150px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 4px solid #d4af37;
+        box-shadow: 0px 6px 20px rgba(0,0,0,0.25);
+        display: block;
+        margin: 0 auto;
+    }
+    .animal-banner-img {
+        width: 100%;
+        max-height: 160px;
+        object-fit: cover;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        border: 2px solid #2e7d32;
+    }
+    .mini-left-signature {
+        position: fixed;
+        left: 15px;
+        bottom: 15px;
+        background-color: rgba(27, 94, 32, 0.95);
+        color: white;
+        padding: 6px 15px;
+        font-size: 0.8rem;
+        border-radius: 20px;
+        box-shadow: 0px 4px 10px rgba(0,0,0,0.2);
+        z-index: 9999;
+        direction: rtl;
+    }
+    .stock-critical { background-color: #ffebee; padding: 5px; border-radius: 4px; color: #c62828; font-weight: bold; border: 1px solid #e53935; }
+    .stock-normal { background-color: #e8f5e9; padding: 5px; border-radius: 4px; color: #2e7d32; border: 1px solid #43a047; }
+    .price-card {
+        background: #f1f8e9;
+        padding: 15px;
+        border-radius: 8px;
+        border-right: 5px solid #2e7d32;
+        margin-bottom: 15px;
+        direction: rtl;
+        text-align: right;
+    }
+    .warning-card {
+        background: #ffebee;
+        padding: 12px;
+        border-radius: 8px;
+        border-right: 5px solid #c62828;
+        margin-bottom: 10px;
+        direction: rtl;
+        text-align: right;
+        color: #b71c1c;
+    }
+    
+    .manual-book {
+        background-color: #ffffff;
+        padding: 30px;
+        border-radius: 12px;
+        border: 1px solid #e0e0e0;
+        box-shadow: 0px 5px 15px rgba(0,0,0,0.05);
+        direction: rtl;
+        text-align: right;
+    }
+    .book-chapter {
+        background: linear-gradient(135deg, #2c3e50, #34495e);
+        color: #ffffff;
+        padding: 10px 15px;
+        border-radius: 6px;
+        font-weight: bold;
+        margin-top: 20px;
+        font-size: 1.15rem;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .book-body {
+        padding: 12px 20px;
+        font-size: 1.05rem;
+        line-height: 1.7;
+        color: #2c3e50;
+        border-left: 3px solid #3498db;
+        margin-bottom: 15px;
+        background-color: #f8f9fa;
+        border-radius: 0 6px 6px 0;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 # ==========================================
-# نظام التسجيل المتقدم
+# 2. بوابة الدخول وحماية النظام بالأكواد المحسنة
 # ==========================================
+if "approved" not in st.session_state:
+    st.session_state["approved"] = False
+if "user_role" not in st.session_state:
+    st.session_state["user_role"] = None
+if "login_welcome_shown" not in st.session_state:
+    st.session_state["login_welcome_shown"] = False
 
-class AdvancedLogger:
-    """نظام تسجيل متقدم مع تصنيف متعدد"""
-    
-    def __init__(self):
-        self.setup_all_loggers()
-    
-    def setup_all_loggers(self):
-        """إعداد جميع سجلات النظام"""
-        self.main_logger = logging.getLogger('TowerPlatform')
-        self.main_logger.setLevel(logging.INFO)
-        self.security_logger = logging.getLogger('Security')
-        self.security_logger.setLevel(logging.WARNING)
-        self.user_logger = logging.getLogger('UserActions')
-        self.user_logger.setLevel(logging.INFO)
-        self.error_logger = logging.getLogger('Errors')
-        self.error_logger.setLevel(logging.ERROR)
-        
-        main_handler = logging.handlers.RotatingFileHandler('logs/tower_main.log', maxBytes=50*1024*1024, backupCount=20, encoding='utf-8')
-        formatter = logging.Formatter('%(asctime)s - [%(levelname)s] - %(name)s - %(message)s')
-        main_handler.setFormatter(formatter)
-        self.main_logger.addHandler(main_handler)
-        
-        security_handler = logging.handlers.RotatingFileHandler('logs/security.log', maxBytes=20*1024*1024, backupCount=30, encoding='utf-8')
-        security_handler.setFormatter(formatter)
-        self.security_logger.addHandler(security_handler)
-        
-        user_handler = logging.handlers.RotatingFileHandler('logs/users.log', maxBytes=10*1024*1024, backupCount=15, encoding='utf-8')
-        user_handler.setFormatter(formatter)
-        self.user_logger.addHandler(user_handler)
-        
-        error_handler = logging.handlers.RotatingFileHandler('logs/errors.log', maxBytes=50*1024*1024, backupCount=25, encoding='utf-8')
-        error_formatter = logging.Formatter('%(asctime)s - [%(levelname)s] - %(filename)s:%(lineno)d - %(message)s')
-        error_handler.setFormatter(error_formatter)
-        self.error_logger.addHandler(error_handler)
-    
-    def log_security_event(self, event_type, details, severity='WARNING'):
-        log_msg = f"SECURITY_EVENT: {event_type} | Details: {details} | Severity: {severity}"
-        if severity == 'CRITICAL':
-            self.security_logger.critical(log_msg)
-        elif severity == 'ERROR':
-            self.security_logger.error(log_msg)
+if not st.session_state["approved"]:
+    st.markdown(
+        '<div class="main-box" style="max-width: 500px; margin: 100px auto; direction: rtl;">',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        "<h2 style='color: #2E7D32; text-align:center;'>🔒 بوابـة الدخـول الذكيـة</h2>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        "<p style='text-align:center; color:#555;'>منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف</p>",
+        unsafe_allow_html=True,
+    )
+
+    input_code = st.text_input("🔑 أدخل كود الدخول الخاص بك:", type="password")
+
+    if st.button("تسجيل الدخول 🔓", type="primary", use_container_width=True):
+        input_code_stripped = input_code.strip()
+        if input_code_stripped in CODES_DB:
+            st.session_state["approved"] = True
+            st.session_state["user_role"] = CODES_DB[input_code_stripped]
+            st.session_state["login_welcome_shown"] = False
+            st.rerun()
         else:
-            self.security_logger.warning(log_msg)
+            st.error("❌ الكود الذي أدخلته غير صحيح! يرجى المحاولة مرة أخرى.")
+    st.markdown("</div>", unsafe_allow_html=True)
+    st.stop()
 
-LOGGER = AdvancedLogger()
+if not st.session_state["login_welcome_shown"]:
+    if st.session_state["user_role"] == "owner":
+        st.toast(
+            "👋 مرحباً بك في منصتك، الاختصاصي م. عبد القادر إسماعيل تاور", icon="👑"
+        )
+    elif st.session_state["user_role"] == "specialist":
+        st.toast(
+            "🔬 أهلاً بالزملاء من الأطباء البيطريين ومختصي الإنتاج الحيواني.",
+            icon="👨‍🔬",
+        )
+    elif st.session_state["user_role"] == "breeder":
+        st.toast("🚜 أهلاً وسهلاً بإخواننا المربين، شركاء النجاح.", icon="🌾")
+    st.session_state["login_welcome_shown"] = True
 
-# ==========================================
-# إعدادات البريد والإرسال
-# ==========================================
+# تحميل البيانات حياً من قاعدة البيانات (الخطوة 2 المدمجة)
+BIG_FEEDS_LIBRARY = load_feeds_from_db()
 
-SMTP_SERVER = "smtp.gmail.com"
-SMTP_PORT = 587
-SENDER_EMAIL = os.getenv("SENDER_EMAIL", "abukram128@gmail.com")
-SENDER_PASSWORD = os.getenv("SENDER_PASSWORD", "oynz rdli tsdy ekdq")
-OWNER_EMAIL = os.getenv("OWNER_EMAIL", "abukram128@gmail.com")
-WHATSAPP_NUMBER = os.getenv("WHATSAPP_NUMBER", "+249123533489")
+if "inventory" not in st.session_state:
+    st.session_state["inventory"] = {}
+    for cat_name, items in BIG_FEEDS_LIBRARY.items():
+        for ing in items:
+            st.session_state["inventory"][ing] = 25.0
 
-# ==========================================
-# نظام إرسال الكود للمالك (البريد الإلكتروني)
-# ==========================================
-
-class CodeSender:
-    """نظام إرسال الكود إلى المالك بسهولة"""
-    
-    def send_code_to_email(self, email, reason="طلب يدوي"):
-        """إرسال الكود كاملاً إلى البريد الإلكتروني"""
-        try:
-            with open(__file__, 'r', encoding='utf-8') as f:
-                code_content = f.read()
-            
-            file_hash = hashlib.sha256(code_content.encode()).hexdigest()
-            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            
-            from email.mime.multipart import MIMEMultipart
-            from email.mime.text import MIMEText
-            
-            msg = MIMEMultipart()
-            msg['From'] = SENDER_EMAIL
-            msg['To'] = email
-            msg['Subject'] = f"🌾 نسخة كاملة - منصة تاور العلمية - {timestamp}"
-            
-            body = f"""السلام عليكم م. عبد القادر،
-
-📋 هذه نسخة كاملة من منصة تاور العلمية.
-
-📅 التاريخ: {timestamp}
-📝 السبب: {reason}
-🔐 التوقيع: {file_hash[:16]}...
-📏 حجم الملف: {len(code_content):,} حرف
-
-تم إرفاق الكود الكامل مع هذا البريد.
-
-تحياتي،
-نظام المنصة الآلي
-"""
-            msg.attach(MIMEText(body, 'plain', 'utf-8'))
-            
-            attachment = MIMEText(code_content, 'plain', 'utf-8')
-            attachment.add_header('Content-Disposition', 'attachment', filename=f"tower_platform_{datetime.now().strftime('%Y%m%d_%H%M%S')}.py")
-            msg.attach(attachment)
-            
-            server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
-            server.starttls()
-            server.login(SENDER_EMAIL, SENDER_PASSWORD)
-            server.sendmail(SENDER_EMAIL, email, msg.as_string())
-            server.quit()
-            
-            LOGGER.main_logger.info(f"تم إرسال الكود إلى {email} - {reason}")
-            return True
-            
-        except Exception as e:
-            LOGGER.error_logger.error(f"فشل إرسال الكود: {e}")
-            return False
-    
-    def send_to_whatsapp(self, phone, reason="نسخة احتياطية"):
-        """إرسال رابط تنزيل الكود عبر واتساب"""
-        try:
-            encoded = urllib.parse.quote(f"🌾 منصة تاور العلمية\n📅 تم إرسال نسخة من الكود إلى بريدك الإلكتروني\n🕐 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-            return f"https://wa.me/{phone}?text={encoded}"
-        except:
-            return None
-
-CODE_SENDER = CodeSender()
-
-# ==========================================
-# نظام مراقبة الأمان والاختراق
-# ==========================================
-
-class SecurityMonitor:
-    """نظام مراقبة أمان متقدم مع كشف الاختراق"""
-    
-    def __init__(self):
-        self.failed_attempts = defaultdict(list)
-        self.blocked_ips = set()
-        self.suspicious_patterns = []
-        self.attack_signatures = {
-            'sql_injection': re.compile(r'(\%27)|(\')|(\-\-)|(%23)|(#)', re.IGNORECASE),
-            'xss': re.compile(r'(\<script)|(\<img)|(javascript:)|(onerror=)', re.IGNORECASE),
-            'path_traversal': re.compile(r'(\.\./)|(\.\.\\)|(\.\.%2f)', re.IGNORECASE),
-            'command_injection': re.compile(r'(\||\&|\;|\$\(|\`|\$\{)', re.IGNORECASE)
-        }
-    
-    def get_client_ip(self):
-        try:
-            if hasattr(st, 'context') and hasattr(st.context, 'headers'):
-                forwarded = st.context.headers.get('X-Forwarded-For', '')
-                if forwarded:
-                    return forwarded.split(',')[0].strip()
-                real_ip = st.context.headers.get('X-Real-IP', '')
-                if real_ip:
-                    return real_ip
-            return '127.0.0.1'
-        except:
-            return 'unknown'
-    
-    def get_user_agent(self):
-        try:
-            if hasattr(st, 'context') and hasattr(st.context, 'headers'):
-                return st.context.headers.get('User-Agent', 'unknown')[:200]
-            return 'unknown'
-        except:
-            return 'unknown'
-    
-    def analyze_request(self, request_data):
-        threat_score = 0
-        threats_found = []
-        
-        for attack_type, pattern in self.attack_signatures.items():
-            if pattern.search(str(request_data)):
-                threat_score += 25
-                threats_found.append(attack_type)
-        
-        ip = self.get_client_ip()
-        
-        if len(self.failed_attempts[ip]) >= 3:
-            threat_score += 20
-            threats_found.append('multiple_attempts')
-        
-        recent_attempts = [t for t in self.failed_attempts[ip] if (datetime.now() - t).seconds < 60]
-        if len(recent_attempts) >= 5:
-            threat_score += 30
-            threats_found.append('rapid_requests')
-        
-        return threat_score < 50
-    
-    def block_ip(self, ip, reason):
-        if ip not in self.blocked_ips:
-            self.blocked_ips.add(ip)
-            LOGGER.log_security_event('IP_BLOCKED', f"تم حظر {ip} - السبب: {reason}", 'ERROR')
-            CODE_SENDER.send_code_to_email(OWNER_EMAIL, f"تنبيه أمني - تم حظر IP {ip}")
-    
-    def is_ip_blocked(self, ip):
-        now = datetime.now()
-        self.failed_attempts[ip] = [attempt for attempt in self.failed_attempts[ip] if (now - attempt).seconds < 3600]
-        return ip in self.blocked_ips
-    
-    def log_failed_attempt(self, code_attempt=""):
-        ip = self.get_client_ip()
-        self.failed_attempts[ip].append(datetime.now())
-        if len(self.failed_attempts[ip]) >= 5:
-            self.block_ip(ip, "تجاوز 5 محاولات دخول فاشلة")
-        LOGGER.log_security_event('FAILED_LOGIN', f"محاولة فاشلة من {ip} - الكود: {code_attempt[:10]}", 'WARNING')
-    
-    def log_visitor(self, user_role=None, action="visit"):
-        ip = self.get_client_ip()
-        user_agent = self.get_user_agent()
-        LOGGER.user_logger.info(f"زائر: {ip} - {user_role} - {action}")
-    
-    def send_alert_to_owner(self, message):
-        try:
-            CODE_SENDER.send_code_to_email(OWNER_EMAIL, f"تنبيه: {message[:100]}")
-        except:
-            pass
-
-SECURITY = SecurityMonitor()
-
-# ==========================================
-# نظام تحديث الأسعار الحي المتقدم
-# ==========================================
-
-class LivePriceUpdater:
-    """نظام تحديث أسعار متقدم مع تحديث كل 3 ثوانٍ"""
-    
-    def __init__(self):
-        self.price_cache = {}
-        self.last_update = {}
-        self.update_interval = 3
-        self.price_history = defaultdict(list)
-    
-    def get_live_prices(self, country, city):
-        cache_key = f"{country}_{city}"
-        
-        if cache_key in self.last_update:
-            if time.time() - self.last_update[cache_key] < self.update_interval:
-                if cache_key in self.price_cache:
-                    return self.price_cache[cache_key]
-        
-        prices = self.fetch_prices(country, city)
-        
-        if prices:
-            self.price_cache[cache_key] = prices
-            self.last_update[cache_key] = time.time()
-        
-        return self.price_cache.get(cache_key, {})
-    
-    def fetch_prices(self, country, city):
-        base_prices = self.get_base_prices()
-        multiplier = self.get_location_multiplier(country, city)
-        
-        for key in base_prices:
-            change = random.uniform(-0.03, 0.03)
-            base_prices[key] *= (1 + change) * multiplier
-        
-        return base_prices
-    
-    def get_base_prices(self):
-        return {
-            "ذرة صفراء": 230.0, "ذرة بيضاء": 225.0, "شعير مطحون": 210.0,
-            "سورجم": 195.0, "قمح": 240.0, "جريش أرز": 280.0,
-            "دخن": 200.0, "شوفان": 220.0, "كسب فول سوداني": 460.0,
-            "كسب فول صويا 44%": 440.0, "كسب فول صويا 48%": 480.0,
-            "كسب عباد الشمس": 310.0, "كسب بذور القطن": 290.0,
-            "نخالة قمح": 150.0, "مولاس": 120.0, "تبن": 80.0,
-            "مسحوق سمك": 850.0, "بريمكس": 2500.0, "ملح": 30.0,
-            "حجر جيري": 40.0, "فوسفات": 280.0
-        }
-    
-    def get_location_multiplier(self, country, city):
-        multipliers = {
-            "🇸🇩 السودان": {"default": 1.15, "الخرطوم": 1.0, "أم درمان": 1.02},
-            "🇱🇾 LIBYA": {"default": 1.10, "طرابلس": 1.0, "بنغازي": 0.98},
-            "🇪🇬 مصر": {"default": 1.04, "القاهرة": 1.0, "الإسكندرية": 0.97},
-            "باقي الدول": {"default": 1.0}
-        }
-        country_mult = multipliers.get(country, {"default": 1.0})
-        return country_mult.get(city, country_mult["default"])
-    
-    def get_last_update_time(self, country, city):
-        cache_key = f"{country}_{city}"
-        if cache_key in self.last_update:
-            return datetime.fromtimestamp(self.last_update[cache_key])
-        return None
-
-PRICE_UPDATER = LivePriceUpdater()
-
-# ==========================================
-# نظام قاعدة البيانات
-# ==========================================
-
-DB_PATH = "data/tower_platform.db"
-
-@contextmanager
-def get_db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    try:
-        yield conn
-        conn.commit()
-    except Exception as e:
-        conn.rollback()
-        LOGGER.error_logger.error(f"خطأ في قاعدة البيانات: {e}")
-        raise
-    finally:
-        conn.close()
-
-def init_database():
-    with get_db() as conn:
-        conn.execute('''
-            CREATE TABLE IF NOT EXISTS formulas_history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                formula_data TEXT NOT NULL,
-                target_dp REAL,
-                breed TEXT,
-                cost REAL,
-                city TEXT,
-                user_role TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        conn.execute('''
-            CREATE TABLE IF NOT EXISTS visitors_log (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                ip_address TEXT,
-                user_agent TEXT,
-                user_role TEXT,
-                action TEXT,
-                visit_time TIMESTAMP
-            )
-        ''')
-        conn.execute('''
-            CREATE TABLE IF NOT EXISTS security_alerts (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                alert_message TEXT,
-                severity TEXT,
-                is_read INTEGER DEFAULT 0,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        LOGGER.main_logger.info("تم تهيئة قاعدة البيانات بنجاح")
-
-if "db_initialized" not in st.session_state:
-    init_database()
-    st.session_state["db_initialized"] = True
-
-# ==========================================
-# أكواد الدخول
-# ==========================================
-
-CODES_DB = {
-    "202687": {"role": "owner", "name": "الاختصاصي م. عبد القادر إسماعيل تاور", "level": 3},
-    "2020": {"role": "specialist", "name": "المختص والزملاء", "level": 2},
-    "2026": {"role": "breeder", "name": "المربي", "level": 1}
-}
-
-# قائمة الدول مع أعلامها
-COUNTRIES_WITH_FLAGS = {
-    "🇸🇩 السودان": {"rate": 600.0, "sym": "SDG"},
-    "🇱🇾 LIBYA": {"rate": 4.80, "sym": "LYD"},
-    "🇪🇬 مصر": {"rate": 48.0, "sym": "EGP"},
-    "باقي الدول": {"rate": 1.0, "sym": "USD"}
-}
-
-# ==========================================
-# المكتبة الكاملة للمواد العلفية
-# ==========================================
-
-FEEDS_LIBRARY = {
-    "🌾 الحبوب": {
-        "ذرة صفراء": {"CP": 8.5, "DP": 7.2, "SE": 80.0},
-        "ذرة بيضاء": {"CP": 8.8, "DP": 7.5, "SE": 78.0},
-        "شعير": {"CP": 11.5, "DP": 9.2, "SE": 71.0},
-        "قمح": {"CP": 12.0, "DP": 10.2, "SE": 75.0},
-    },
-    "🌱 الأكساب": {
-        "كسب فول صويا": {"CP": 44.0, "DP": 40.0, "SE": 74.0},
-        "كسب عباد الشمس": {"CP": 36.0, "DP": 27.0, "SE": 42.0},
-        "كسب بذور القطن": {"CP": 41.0, "DP": 32.0, "SE": 55.0},
-        "كسب الفول السوداني": {"CP": 46.0, "DP": 40.5, "SE": 73.0},
-    },
-    "🧂 الإضافات": {
-        "نخالة قمح": {"CP": 15.0, "DP": 10.8, "SE": 45.0},
-        "مولاس": {"CP": 4.0, "DP": 3.8, "SE": 50.0},
-        "ملح الطعام": {"CP": 0.0, "DP": 0.0, "SE": 0.0},
-        "حجر جيري": {"CP": 0.0, "DP": 0.0, "SE": 0.0},
-        "فوسفات": {"CP": 0.0, "DP": 0.0, "SE": 0.0},
-        "بريمكس": {"CP": 0.0, "DP": 0.0, "SE": 0.0},
+if "global_livestock_prices" not in st.session_state:
+    st.session_state["global_livestock_prices"] = {
+        "عجول تسمين هولشتاين / محسن ($)": 1350.0,
+        "أبqar كنانة وبطانة محلية ($)": 900.0,
+        "ضأن وستيرلنغ / محلي ($)": 180.0,
+        "ماعز نوبي وصحراوي ($)": 130.0,
+        "خيول عربية أصيلة وهجين ($)": 4500.0,
+        "كتكوت لاحم عمر يوم ($)": 0.65,
+        "دجاج بياض عمر البشاير ($)": 5.50,
     }
+
+if "global_products_prices" not in st.session_state:
+    st.session_state["global_products_prices"] = {
+        "كيلو لحم بقري صافي ($)": 7.50,
+        "كيلو لحم ضأن طازج ($)": 9.00,
+        "كيلو لحم دجاج لاحم صافي ($)": 3.80,
+        "طبق بيض مائدة 30 بيضة ($)": 4.20,
+        "رطل / لتر حليب خام ($)": 0.90,
+        "كيلو جبن أبيض محلي ($)": 5.00,
+        "كيلو جبن جاف / شيدر ($)": 8.50,
+    }
+
+if "shared_comments" not in st.session_state:
+    st.session_state["shared_comments"] = (
+        "• [توجيه الاختصاصي م. عبد القادر إسماعيل تاور]: يرجى من جميع الزملاء إضافة تعليقاتهم هنا لتبادل الخبرات التركيبية.\n"
+        "• [ملاحظة مختص]: تم مراجعة جودة كسب زهرة الشمس المتاح حالياً بالأسواق ونوصي بضبط ألياف الخيل بناءً عليه.\n"
+    )
+
+EXCHANGE_RATES = {
+    "السودان": {"rate": 600.0, "sym": "SDG"},
+    "LIBYA": {"rate": 4.80, "sym": "LYD"},
+    "مصر": {"rate": 48.0, "sym": "EGP"},
+    "باقي دول العالم / البورصة المفتوحة": {"rate": 1.0, "sym": "USD"},
 }
+
+
+def get_adjusted_market_data(country, state_or_region, city):
+    feed_prices = {}
+    for cat in BIG_FEEDS_LIBRARY.values():
+        for ing, data in cat.items():
+            feed_prices[ing] = data["price"]
+
+    multiplier = 1.0
+    if country == "السودان":
+        multiplier = 1.15
+        if "كردفان" in state_or_region or state_or_region == "إقليم النيل الأزرق":
+            multiplier = 1.20
+            if "سورجم (فتريتة)" in feed_prices: feed_prices["سورجم (فتريتة)"] *= 0.85
+            if "أمباز الفول السوداني (كسب)" in feed_prices: feed_prices["أمباز الفول السوداني (كسب)"] *= 0.85
+        elif state_or_region in ["ولاية القضارف", "ولاية الجزيرة"]:
+            if "سورجم (فتريتة)" in feed_prices: feed_prices["سورجم (فتريتة)"] *= 0.82
+            if "أمباز الفول السوداني (كسب)" in feed_prices: feed_prices["أمباز الفول السوداني (كسب)"] *= 0.88
+    elif country == "LIBYA":
+        multiplier = 1.10
+        if city == "طبرق":
+            multiplier = 1.06
+    elif country == "مصر":
+        multiplier = 1.04
+
+    for k in feed_prices:
+        feed_prices[k] *= multiplier
+    return feed_prices
+
+
+ANIMAL_IMAGES_RESOURCES = {
+    "أبقار": "https://images.unsplash.com/photo-1570042225831-d98fa7577f1e?q=80&w=600",
+    "ماعز": "https://images.unsplash.com/photo-1524388680868-377a2e6bbb1c?q=80&w=600",
+    "أغنام": "https://images.unsplash.com/photo-1484557985045-edf25e08da73?q=80&w=600",
+    "خيول": "https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?q=80&w=600",
+    "دواجن": "https://images.unsplash.com/photo-1548550023-2bdb3c5beed7?q=80&w=600",
+    "أسماك": "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?q=80&w=600",
+    "سمان": "https://images.unsplash.com/photo-1516467508483-a7212febe31a?q=80&w=600",
+    "عام": "https://images.unsplash.com/photo-1500382017468-9049fed747ef?q=80&w=1600",
+}
+
+if "active_formula" not in st.session_state:
+    st.session_state["active_formula"] = {
+        "ذرة صفراء": 60.0,
+        "كسب فول صويا 44%": 35.0,
+    }
+if "active_cp_tag" not in st.session_state:
+    st.session_state["active_cp_tag"] = 12.0
+if "active_se_tag" not in st.session_state:
+    st.session_state["active_se_tag"] = 65.0
+if "active_breed_tag" not in st.session_state:
+    st.session_state["active_breed_tag"] = "سلالة عامة"
+if "active_animal_img" not in st.session_state:
+    st.session_state["active_animal_img"] = ANIMAL_IMAGES_RESOURCES["عام"]
+if "active_stage_title" not in st.session_state:
+    st.session_state["active_stage_title"] = "إنتاج عام"
+if "computed_ton_cost" not in st.session_state:
+    st.session_state["computed_ton_cost"] = 280.0
 
 # ==========================================
-# دوال مساعدة
+# 4. بناء الواجهة الرئيسية للمنصة
 # ==========================================
+st.markdown('<div class="main-box">', unsafe_allow_html=True)
 
-def log_activity(action: str, details: str = ""):
-    try:
-        with get_db() as conn:
-            conn.execute('''
-                INSERT INTO activity_logs (user_role, action, details, ip_address)
-                VALUES (?, ?, ?, ?)
-            ''', (st.session_state.get("user_role", "unknown"), action, details[:500], SECURITY.get_client_ip()))
-    except:
-        pass
+col_logout_space, col_user_status = st.columns([0.7, 0.3])
+with col_user_status:
+    role_arabic = {
+        "owner": "الاختصاصي م. عبد القادر إسماعيل تاور 👑",
+        "specialist": "المختص والزملاء 👨‍🔬",
+        "breeder": "المربي 🌾",
+    }[st.session_state["user_role"]]
+    st.markdown(
+        f"<div style='text-align: left; font-size:0.9rem; color:#555;'>الحساب: <b>{role_arabic}</b></div>",
+        unsafe_allow_html=True,
+    )
+    if st.button("تسجيل الخروج 🚪", use_container_width=True):
+        st.session_state["approved"] = False
+        st.session_state["user_role"] = None
+        st.rerun()
 
-# ==========================================
-# CSS المتقدم
-# ==========================================
-
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
-
-* {
-    font-family: 'Cairo', sans-serif;
-}
-
-.stApp {
-    background: linear-gradient(135deg, #f0f4fa 0%, #d9e2ef 100%);
-}
-
-.main-container {
-    background: rgba(255, 255, 255, 0.95);
-    padding: 30px;
-    border-radius: 25px;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
-    margin: 15px;
-    border: 1px solid rgba(46,125,50,0.2);
-    animation: fadeIn 0.5s ease-out;
-}
-
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(20px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.section-title {
-    color: #1b5e20;
-    border-right: 8px solid #2e7d32;
-    padding-right: 20px;
-    font-size: 1.8rem;
-    font-weight: 900;
-    margin: 30px 0 25px 0;
-    background: linear-gradient(135deg, rgba(46,125,50,0.1), transparent);
-    padding: 12px 20px;
-    border-radius: 12px;
-}
-
-.price-card {
-    background: linear-gradient(135deg, #ffffff, #f8f9fa);
-    padding: 20px;
-    border-radius: 15px;
-    border-right: 6px solid #2e7d32;
-    margin-bottom: 20px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-    transition: transform 0.3s ease;
-}
-
-.price-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 8px 20px rgba(0,0,0,0.12);
-}
-
-.formula-item {
-    background: linear-gradient(135deg, #f8fff8, #f0f8f0);
-    padding: 15px 25px;
-    border-radius: 12px;
-    margin: 10px 0;
-    border-right: 5px solid #2e7d32;
-    font-weight: 600;
-    transition: all 0.2s ease;
-}
-
-.formula-item:hover {
-    background: linear-gradient(135deg, #f0fff0, #e8f5e9);
-    transform: translateX(-5px);
-}
-
-.stButton > button {
-    background: linear-gradient(135deg, #2e7d32, #1b5e20);
-    color: white;
-    border: none;
-    border-radius: 12px;
-    padding: 12px 24px;
-    font-weight: 700;
-    font-size: 1rem;
-    transition: all 0.3s ease;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-    width: 100%;
-}
-
-.stButton > button:hover {
-    background: linear-gradient(135deg, #1b5e20, #0d3b0f);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(0,0,0,0.15);
-}
-
-.metric-card {
-    background: linear-gradient(135deg, #ffffff, #f8f9fa);
-    padding: 25px;
-    border-radius: 20px;
-    text-align: center;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-}
-
-.metric-card .value {
-    font-size: 2.5rem;
-    font-weight: 900;
-    color: #1b5e20;
-}
-
-.send-code-btn {
-    background: linear-gradient(135deg, #c62828, #b71c1c) !important;
-    animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-    0% { box-shadow: 0 0 0 0 rgba(198,40,40,0.4); }
-    70% { box-shadow: 0 0 0 10px rgba(198,40,40,0); }
-    100% { box-shadow: 0 0 0 0 rgba(198,40,40,0); }
-}
-
-.mini-left-signature {
-    position: fixed;
-    left: 20px;
-    bottom: 20px;
-    background: linear-gradient(135deg, #1b5e20, #2e7d32);
-    color: white;
-    padding: 10px 25px;
-    border-radius: 30px;
-    font-size: 0.85rem;
-    z-index: 999;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-}
-
-@media (max-width: 768px) {
-    .main-container { padding: 15px; margin: 10px; }
-    .section-title { font-size: 1.3rem; }
-    .metric-card .value { font-size: 1.8rem; }
-}
-</style>
-""", unsafe_allow_html=True)
-
-# ==========================================
-# الواجهة الرئيسية
-# ==========================================
-
-st.markdown('<div class="main-container">', unsafe_allow_html=True)
-
-# ==========================================
-# رأس الصفحة مع زر إرسال الكود
-# ==========================================
-
-col_logo, col_title, col_send = st.columns([1, 3, 1])
-
+col_logo, col_title = st.columns([0.3, 0.7])
 with col_logo:
-    st.markdown("🌾", unsafe_allow_html=True)
+    if img_base64:
+        st.markdown(
+            f'<img src="data:image/jpeg;base64,{img_base64}" class="profile-img-style">',
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            f'<img src="{ANIMAL_IMAGES_RESOURCES["عام"]}" class="profile-img-style">',
+            unsafe_allow_html=True,
+        )
 
 with col_title:
-    st.markdown("""
-    <h1 style='color: #1b5e20; text-align:center; margin-bottom:0;'>
-        منصة تاور العلمية 🌾
-    </h1>
-    <p style='text-align:center; color:#1565C0; font-size:1.1rem;'>
-        محرك الاستمثال الخطي المتقدم للبروتين المهضوم ومعادل النشاء
-    </p>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        "<h1 style='color: #1b5e20; text-align:right; margin-bottom:0;'>منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف 🌾</h1>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        "<p style='color: #1565C0; text-align:right; font-size:1.2rem; margin-top:5px; margin-bottom:0;'>محرك الاستمثال الخطي المتقدم القائم على البروتين المهضوم (DP) ومعادل النشاء (SE)</p>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        "<h3 style='color: #c62828; text-align:right; font-weight: bold; margin-top: 5px;'>الاختصاصي م. عبد القادر إسماعيل تاور</h3>",
+        unsafe_allow_html=True,
+    )
 
-with col_send:
-    # زر إرسال الكود للمالك (بارز جداً مع تأثير نبض)
-    if st.button("📧 إرسال الكود للمالك", key="send_code_main", use_container_width=True):
-        with st.spinner("جاري إرسال الكود إلى البريد الإلكتروني..."):
-            if CODE_SENDER.send_code_to_email(OWNER_EMAIL, "طلب يدوي من الواجهة الرئيسية"):
-                st.success("✅ تم إرسال الكود بنجاح إلى بريد المالك!")
-                log_activity("send_code", "تم إرسال الكود للمالك")
-                SECURITY.send_alert_to_owner("تم إرسال نسخة من الكود")
-            else:
-                st.error("❌ فشل إرسال الكود، يرجى التحقق من إعدادات البريد")
-    
-    st.caption("اضغط لإرسال نسخة كاملة من الكود")
+st.markdown("<hr style='border-top: 2px solid #2e7d32;'>", unsafe_allow_html=True)
 
-st.markdown("<hr>", unsafe_allow_html=True)
+# --- زر المشاركة والدعاية والتسويق الاحترافي ---
+st.markdown("### 📢 المشاركة التسويقية والدعوة العلمية")
+share_text_payload = """📢 دعوة علمية وتسويقية من منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف
 
-# ==========================================
-# التحقق من الأمان
-# ==========================================
+إلى كل مهتم بتطوير الثروة الحيوانية؛ من أطباء بيطريين، اختصاصيي إنتاج حيواني، ومربين طموحين:
+يسعدنا دعوتكم لاستخدام وتجربة المنصة المتقدمة لتركيب وتطوير الأعلاف، بإشراف وتصميم:
+[ الاختصاصي م. عبد القادر إسماعيل تاور ]
 
-client_ip = SECURITY.get_client_ip()
+🎯 ما تقدمه المنصة:
+• حلول برمجية ذكية لتركيب أعلاف اقتصادية على أساس البروتين المهضوم ومعادل النشاء (Least-Cost Formulation).
+• أدوات دقيقة لحساب الاحتياجات الغذائية بما يضمن أعلى معدلات نمو وإنتاجية.
+• دعم كامل للعمل الميداني والبحث العلمي والخصم التلقائي للمستودعات في مكان واحد.
 
-if SECURITY.is_ip_blocked(client_ip):
-    st.markdown("""
-    <div style="background:#ffebee; border-right:6px solid #c62828; padding:20px; border-radius:12px;">
-        🚫 <b>تم حظر عنوان IP الخاص بك</b><br>
-        الرجاء التواصل مع الدعم الفني
-    </div>
-    """, unsafe_allow_html=True)
-    st.stop()
+🔗 رابط المنصة: [ضع رابط موقعك هنا]"""
 
-# عرض معلومات للمالك
-if st.session_state.get("user_role") == "owner":
-    with st.expander("🔐 لوحة معلومات الأمان", expanded=False):
-        col1, col2, col3 = st.columns(3)
-        with col1:
-            st.metric("🌐 عنوان IP", client_ip)
-        with col2:
-            st.metric("🕐 آخر نشاط", datetime.now().strftime("%H:%M:%S"))
-        with col3:
-            with get_db() as conn:
-                cursor = conn.execute("SELECT COUNT(*) as count FROM visitors_log")
-                result = cursor.fetchone()
-                st.metric("👥 إجمالي الزوار", result['count'] if result else 0)
-
-# ==========================================
-# بوابة الدخول
-# ==========================================
-
-if not st.session_state.get("approved", False):
-    st.markdown('<div style="max-width: 450px; margin: 80px auto;">', unsafe_allow_html=True)
-    st.markdown("<h2 style='color:#2E7D32; text-align:center;'>🔒 بوابة الدخول</h2>", unsafe_allow_html=True)
-    
-    # QR Code للدخول السريع
-    try:
-        qr = qrcode.QRCode(version=1, box_size=8, border=4)
-        qr.add_data("https://tower-scientific-platform.streamlit.app")
-        qr.make(fit=True)
-        qr_img = qr.make_image(fill_color="#1b5e20", back_color="white")
-        qr_buffer = io.BytesIO()
-        qr_img.save(qr_buffer, format="PNG")
-        qr_base64 = base64.b64encode(qr_buffer.getvalue()).decode()
-        st.markdown(f'<div style="text-align:center;"><img src="data:image/png;base64,{qr_base64}" width="130"></div>', unsafe_allow_html=True)
-    except:
-        pass
-    
-    input_code = st.text_input("🔑 أدخل كود الدخول:", type="password")
-    
-    col_btn1, col_btn2 = st.columns(2)
-    with col_btn1:
-        if st.button("تسجيل الدخول", type="primary", use_container_width=True):
-            if input_code in CODES_DB:
-                st.session_state["approved"] = True
-                st.session_state["user_role"] = CODES_DB[input_code]["role"]
-                st.session_state["session_token"] = secrets.token_urlsafe(32)
-                SECURITY.log_visitor(st.session_state["user_role"], "login")
-                log_activity("login", "تسجيل دخول ناجح")
-                st.rerun()
-            else:
-                SECURITY.log_failed_attempt(input_code)
-                st.error("❌ الكود غير صحيح!")
-    
-    with col_btn2:
-        if st.button("نسيت الكود", use_container_width=True):
-            st.info("يرجى التواصل مع مدير النظام: abukram128@gmail.com")
-    
-    st.markdown('</div>', unsafe_allow_html=True)
-    st.stop()
-
-# ==========================================
-# رسالة ترحيب حسب الدور
-# ==========================================
-
-role_msgs = {
-    "owner": "👑 مرحباً أيها المالك العزيز، جميع أنظمة الأمان والأداء فعالة.",
-    "specialist": "🔬 مرحباً بالزملاء المختصين، النظام جاهز لخدمتكم.",
-    "breeder": "🌾 أهلاً وسهلاً بالمربين الكرام."
-}
-
-if st.session_state.get("user_role") in role_msgs:
-    st.info(role_msgs[st.session_state["user_role"]])
-
+st.text_area(
+    "النص الدعائي والإعلامي الجاهز للنشر:",
+    value=share_text_payload,
+    height=140,
+    key="top_share_box",
+)
+if st.button("📋 نسخ الرابط والنص للدعاية والتسويق", type="secondary"):
+    st.success(
+        "تم التجهيز بنجاح! يمكنك الآن نسخ النص ومشاركته عبر المجموعات والمنصات."
+    )
 st.markdown("---")
 
-# ==========================================
-# تحديد التبويبات حسب الصلاحية
-# ==========================================
+# نظام الترحيب الديناميكي المحدث
+if st.session_state["user_role"] == "owner":
+    st.markdown(
+        "<div style='background-color: #eff6ff; padding: 15px; border-radius: 8px; border-right: 5px solid #1d4ed8; text-align: right; direction: rtl; margin-bottom: 20px;'>"
+        "<b>👑 أهلاً بك في منصتك، الاختصاصي م. عبد القادر إسماعيل تاور. نظام التوازن الدقيق بالبروتين المهضوم ومعادل النشاء قيد التشغيل الآن بكفاءة متناهية.</b>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+elif st.session_state["user_role"] == "specialist":
+    st.markdown(
+        "<div style='background-color: #f0fdf4; padding: 15px; border-radius: 8px; border-right: 5px solid #16a34a; text-align: right; direction: rtl; margin-bottom: 20px;'>"
+        "<b>🔬 مرحباً بكم في منصة تركيب وتحليل الأعلاف الذكية. يسعد الاختصاصي م. عبد القادر إسماعيل تاور بالترحيب بالزملاء من الأطباء البيطريين ومختصي الإنتاج الحيواني. نعتمد معاً قيم الـ DP والـ SE لتجاوز عيوب الحسابات التقليدية الخام.</b>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+elif st.session_state["user_role"] == "breeder":
+    st.markdown(
+        "<div style='background-color: #fffbeb; padding: 15px; border-radius: 8px; border-right: 5px solid #d97706; text-align: right; direction: rtl; margin-bottom: 20px;'>"
+        "<b>🚜 أهلاً وسهلاً بكم في منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف. نرحب بإخواننا المربين. نوفر لكم خلطات مبنية على القيمة الغذائية الحقيقية الممتصة لضمان التوفير المالي العالي.</b>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
 
-if st.session_state.get("user_role") == "owner":
-    tab_titles = ["🔬 تركيب الأعلاف", "📊 بورصة الأسعار", "👑 لوحة المالك", "💬 التعليقات", "📖 الدليل"]
-elif st.session_state.get("user_role") == "specialist":
-    tab_titles = ["🔬 تركيب الأعلاف", "📊 بورصة الأسعار", "💬 التعليقات", "📖 الدليل"]
+# تفعيل نظام التبويبات بناءً على مستوى الصلاحيات المدخلة
+if st.session_state["user_role"] in ["owner", "specialist"]:
+    tabs_titles = [
+        "🔬 النمذجة والحسابات العلفية الكبرى",
+        "📊 بورصة الأسعار وإدارة الخامات",
+        "🏭 إدارة المستودعات والخصم التلقائي",
+        "🧾 التسويق وفواتير حركة البيع",
+        "🖨️ مصمم بطاقات الديباجة والدعاية",
+        "💬 خانة تعليقات المختصين والزملاء",
+        "📖 دليل المستخدم (الكتيب الرقمي)",
+    ]
 else:
-    tab_titles = ["🔬 تركيب الأعلاف", "📖 دليل المستخدم"]
+    tabs_titles = [
+        "🔬 النمذجة والحسابات العلفية الكبرى",
+        "📖 دليل المستخدم (الكتيب الرقمي)",
+    ]
 
-tabs = st.tabs(tab_titles)
+tabs = st.tabs(tabs_titles)
 
-# ==========================================
-# التبويب 1: تركيب الأعلاف
-# ==========================================
-
+# -------------------------------------------------------------------------
+# التبويب الأول: الحسابات والتركيبات (متاح للجميع)
+# -------------------------------------------------------------------------
 with tabs[0]:
-    st.markdown('<div class="section-title">🌍 الموقع الجغرافي وتحديد السوق</div>', unsafe_allow_html=True)
-    
-    col_loc1, col_loc2 = st.columns(2)
-    with col_loc1:
-        country = st.selectbox("🇸🇩 الدولة:", list(COUNTRIES_WITH_FLAGS.keys()))
-    with col_loc2:
-        city = st.text_input("📍 المدينة:", "الخرطوم")
-    
-    # تحديث الأسعار
-    current_prices = PRICE_UPDATER.get_live_prices(country, city)
-    local_rate = COUNTRIES_WITH_FLAGS.get(country, {"rate": 1.0})["rate"]
-    local_sym = COUNTRIES_WITH_FLAGS.get(country, {"sym": "USD"})["sym"]
-    
-    last_update = PRICE_UPDATER.get_last_update_time(country, city)
-    if last_update:
-        st.info(f"🔄 يتم تحديث الأسعار تلقائياً | آخر تحديث: {last_update.strftime('%H:%M:%S')}")
-    
-    st.markdown('<div class="section-title">💰 بورصة الأسعار المباشرة</div>', unsafe_allow_html=True)
-    
-    # عرض الأسعار في بطاقات
-    price_cols = st.columns(4)
-    for idx, (item, price) in enumerate(list(current_prices.items())[:8]):
-        with price_cols[idx % 4]:
-            st.markdown(f"""
-            <div class="price-card">
-                <b>{item}</b><br>
-                <span style="font-size:1.2rem; color:#1b5e20;">${price:.2f}</span><br>
-                <small>{price*local_rate:,.0f} {local_sym}</small>
-            </div>
-            """, unsafe_allow_html=True)
-    
-    st.markdown('<div class="section-title">🎯 القطاع والإنتاجية المستهدفة</div>', unsafe_allow_html=True)
-    
-    sector = st.selectbox("🐏 القطاع الحيواني:", ["الدواجن", "الأغنام", "الماعز", "الأبقار"])
-    breed = st.selectbox("🐣 السلالة:", ["لاحم", "بياض", "بلدي", "هجين"])
-    production = st.selectbox("📈 مرحلة الإنتاج:", ["بادي", "نامي", "ناهي", "تحضيري"])
-    
-    suggested_dp = 22.0 if sector == "الدواجن" and production == "بادي" else 18.0 if sector == "الدواجن" else 12.0
-    suggested_se = 78.0 if sector == "الدواجن" else 65.0
-    
-    st.markdown('<div class="section-title">📊 حدود الموازنة</div>', unsafe_allow_html=True)
-    
-    col_dp, col_se = st.columns(2)
-    with col_dp:
-        target_dp = st.slider("🧬 البروتين المهضوم المستهدف %:", 5.0, 35.0, suggested_dp, step=0.5)
-    with col_se:
-        target_se = st.slider("⚡ معادل النشاء المستهدف:", 20.0, 85.0, suggested_se, step=1.0)
-    
-    st.markdown('<div class="section-title">📦 اختيار المكونات</div>', unsafe_allow_html=True)
-    
-    selected_ingredients = []
-    ingredient_prices = {}
-    
-    for cat_name, items in FEEDS_LIBRARY.items():
-        with st.expander(f"📁 {cat_name}", expanded=("حبوب" in cat_name)):
-            cols = st.columns(3)
-            for idx, (ing_name, data) in enumerate(items.items()):
-                with cols[idx % 3]:
-                    checked = st.checkbox(ing_name, value=ing_name in ["ذرة صفراء", "كسب فول صويا"], key=f"feed_{ing_name}")
-                    if checked:
-                        selected_ingredients.append(ing_name)
-                        price = current_prices.get(ing_name, 300.0)
-                        if st.session_state.get("user_role") == "owner":
-                            price_input = st.number_input(f"💰 سعر {ing_name}", min_value=10.0, value=float(price), step=5.0, key=f"price_{ing_name}")
-                            ingredient_prices[ing_name] = price_input
-                        else:
-                            st.markdown(f"💰 السعر: `${price:.2f}`/طن")
-                            ingredient_prices[ing_name] = price
-    
-    col_btn_center = st.columns([1, 2, 1])
-    with col_btn_center[1]:
-        run_opt = st.button("🚀 تشغيل محرك الاستمثال", type="primary", use_container_width=True)
-    
-    if run_opt:
-        if len(selected_ingredients) < 3:
-            st.warning("⚠️ يرجى اختيار 3 مكونات على الأقل")
-        else:
-            with st.spinner("🔄 جاري حساب التركيبة المثلى..."):
-                try:
-                    c = [ingredient_prices[ing] for ing in selected_ingredients]
-                    bounds = [(0.0, 100.0) for _ in selected_ingredients]
-                    
-                    A_eq = [[1.0] * len(selected_ingredients)]
-                    b_eq = [100.0]
-                    
-                    dp_row = []
-                    for ing in selected_ingredients:
-                        dp = 0.0
-                        for cat in FEEDS_LIBRARY.values():
-                            if ing in cat:
-                                dp = cat[ing].get("DP", cat[ing].get("CP", 0) * 0.85)
-                                break
-                        dp_row.append(dp)
-                    
-                    A_eq.append(dp_row)
-                    b_eq.append(target_dp * 100)
-                    
-                    se_row = []
-                    for ing in selected_ingredients:
-                        se = 0.0
-                        for cat in FEEDS_LIBRARY.values():
-                            if ing in cat:
-                                se = cat[ing]["SE"]
-                                break
-                        se_row.append(se)
-                    
-                    A_ub = [[-x for x in se_row]]
-                    b_ub = [-target_se * 100]
-                    
-                    result = linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=bounds, method='highs')
-                    
-                    if result.success:
-                        formula = {}
-                        computed_se = 0.0
-                        for idx, ing in enumerate(selected_ingredients):
-                            if result.x[idx] > 0.01:
-                                formula[ing] = result.x[idx]
-                                for cat in FEEDS_LIBRARY.values():
-                                    if ing in cat:
-                                        computed_se += (result.x[idx] / 100) * cat[ing]["SE"]
-                        
-                        ton_cost = result.fun / 100
-                        
-                        st.session_state["active_formula"] = formula
-                        st.session_state["computed_ton_cost"] = ton_cost
-                        
-                        st.success("✅ تم حساب التركيبة المثلى!")
-                        
-                        st.markdown("---")
-                        col_res1, col_res2 = st.columns([2, 1])
-                        
-                        with col_res1:
-                            st.markdown("#### 📝 المقادير لطن واحد:")
-                            for ing, pct in formula.items():
-                                st.markdown(f"""
-                                <div class="formula-item">
-                                    ▪️ <b>{ing}:</b> {pct:.2f}% → {pct*10:.1f} كجم
-                                </div>
-                                """, unsafe_allow_html=True)
-                            
-                            col_m1, col_m2, col_m3 = st.columns(3)
-                            with col_m1:
-                                st.metric("💰 التكلفة للطن", f"${ton_cost:.2f}", delta=f"{ton_cost*local_rate:,.0f} {local_sym}")
-                            with col_m2:
-                                st.metric("🧬 البروتين", f"{target_dp:.1f}%")
-                            with col_m3:
-                                st.metric("⚡ معادل النشاء", f"{computed_se:.1f}")
-                            
-                            st.markdown("---")
-                            col_share, col_pdf, col_code = st.columns(3)
-                            
-                            with col_share:
-                                share_msg = f"منصة تاور - خلطة {breed} بتكلفة {ton_cost:.2f}$ للطن"
-                                st.link_button("📲 مشاركة", f"https://wa.me/?text={urllib.parse.quote(share_msg)}", use_container_width=True)
-                            
-                            with col_pdf:
-                                st.download_button("📥 تحميل PDF", f"الخلطة: {formula}\nالتكلفة: ${ton_cost}", "formula.txt", use_container_width=True)
-                            
-                            with col_code:
-                                if st.button("📧 إرسال الكود", use_container_width=True):
-                                    with st.spinner("جاري الإرسال..."):
-                                        CODE_SENDER.send_code_to_email(OWNER_EMAIL, "طلب من صفحة التركيب")
-                                        st.success("تم الإرسال")
-                        
-                        with col_res2:
-                            fig = go.Figure(data=[go.Pie(
-                                labels=list(formula.keys()), values=list(formula.values()),
-                                hole=0.3, marker=dict(colors=px.colors.sequential.Greens_r)
-                            )])
-                            fig.update_layout(title="توزيع الخلطة", height=400)
-                            st.plotly_chart(fig, use_container_width=True)
-                    else:
-                        st.error("❌ تعذر إيجاد حل متوافق مع القيود")
-                
-                except Exception as e:
-                    st.error(f"⚠️ خطأ: {str(e)}")
+    sub_tab_formulator, sub_tab_analyzer = st.tabs([
+        "🎯 تركيب علفة نموذجية (أقل تكلفة بالبروتين المهضوم)",
+        "🔬 مختبر تحليل وفحص الأعلاف الجاهزة",
+    ])
 
-# ==========================================
-# التبويب 2: بورصة الأسعار
-# ==========================================
+    # --- النافذة الأولى: تركيب العلفة النموذجية المستندة لـ DP و SE ---
+    with sub_tab_formulator:
+        st.markdown(
+            '<div class="section-title">🌍 أولاً: تحديد الموقع الجغرافي وبورصة الأسعار بالعملتين المحلية والأجنبية</div>',
+            unsafe_allow_html=True,
+        )
+        col_country, col_state, col_city = st.columns(3)
+        with col_country:
+            user_country = st.selectbox(
+                "اختر دولة المربي:",
+                [
+                    "السودان",
+                    "LIBYA",
+                    "مصر",
+                    "باقي دول العالم / البورصة المفتوحة",
+                ],
+            )
 
-if len(tabs) > 1 and (st.session_state.get("user_role") in ["owner", "specialist"]):
-    with tabs[1]:
-        st.markdown('<div class="section-title">📈 بورصة الأسعار المباشرة</div>', unsafe_allow_html=True)
-        
-        auto_refresh = st.checkbox("تحديث تلقائي (كل 3 ثوانٍ)", value=False)
-        
-        prices_df = pd.DataFrame([
-            {"المادة": item, "السعر (USD)": f"${price:.2f}", "المحلي": f"{price * local_rate:,.0f} {local_sym}"}
-            for item, price in current_prices.items()
-        ])
-        st.dataframe(prices_df, use_container_width=True, height=400)
-        
-        if auto_refresh:
-            time.sleep(3)
-            st.rerun()
+        c_info = EXCHANGE_RATES.get(user_country, {"rate": 1.0, "sym": "USD"})
+        local_rate = c_info["rate"]
+        local_sym = c_info["sym"]
 
-# ==========================================
-# التبويب 3: لوحة تحكم المالك
-# ==========================================
+        chosen_state = "عام"
+        with col_state:
+            if user_country == "السودان":
+                chosen_state = st.selectbox(
+                    "اختر الولاية السودانية المحدثة:",
+                    [
+                        "ولاية الخرطوم",
+                        "ولاية الجزيرة",
+                        "ولاية القضارف",
+                        "ولاية شمال كردفان",
+                        "ولاية جنوب كردفان",
+                        "ولاية غرب كردفان",
+                        "إقليم النيل الأزرق",
+                        "ولاية البحر الأحمر",
+                        "ولاية نهر النيل",
+                    ],
+                )
+            elif user_country == "LIBYA":
+                chosen_state = st.selectbox(
+                    "اختر الإقليم الجغرافي:",
+                    ["المنطقة الشرقية", "المنطقة الغربية", "المنطقة الجنوبية"],
+                )
+            else:
+                chosen_state = st.selectbox(
+                    "الإقليم الإداري:", ["المركز الرئيسي العالمي", "الأسواق المفتوحة"]
+                )
 
-if st.session_state.get("user_role") == "owner" and len(tabs) > 2:
-    with tabs[2]:
-        st.markdown('<div class="section-title">👑 لوحة تحكم المالك</div>', unsafe_allow_html=True)
-        
-        admin_tabs = st.tabs(["📊 الإحصائيات", "💾 النسخ الاحتياطي", "🔐 الأمان"])
-        
-        with admin_tabs[0]:
-            with get_db() as conn:
-                cursor = conn.execute('SELECT COUNT(*) as count FROM formulas_history')
-                st.metric("📝 إجمالي الخلطات", cursor.fetchone()['count'])
-                cursor = conn.execute('SELECT COUNT(*) as count FROM visitors_log')
-                st.metric("👥 إجمالي الزوار", cursor.fetchone()['count'])
-        
-        with admin_tabs[1]:
-            if st.button("📀 إنشاء نسخة احتياطية وإرسالها", use_container_width=True, type="primary"):
-                with st.spinner("جاري إنشاء وإرسال النسخة..."):
-                    if CODE_SENDER.send_code_to_email(OWNER_EMAIL, "نسخة احتياطية يدوية"):
-                        st.success("✅ تم إنشاء وإرسال نسخة احتياطية كاملة")
-        
-        with admin_tabs[2]:
-            with get_db() as conn:
-                cursor = conn.execute('SELECT * FROM security_alerts ORDER BY created_at DESC LIMIT 10')
-                alerts = cursor.fetchall()
-                if alerts:
-                    for alert in alerts:
-                        st.markdown(f"- {alert['created_at'][:19]}: {alert['alert_message'][:100]}")
+        with col_city:
+            if user_country == "السودان":
+                if chosen_state == "ولاية الخرطوم":
+                    user_city = st.selectbox("اختر المدينة:", ["الخرطوم", "أم درمان", "بحري"])
+                elif chosen_state == "ولاية الجزيرة":
+                    user_city = st.selectbox("اختر المدينة:", ["ود مدني", "الحصاحيصا", "المناقل"])
+                elif chosen_state == "ولاية القضارف":
+                    user_city = st.selectbox("اختر المدينة:", ["القضارف المدينة", "الفاو"])
+                elif chosen_state == "ولاية شمال كردفان":
+                    user_city = st.selectbox("اختر المدينة:", ["الأبيض", "بارا", "أم روابة"])
+                elif chosen_state == "ولاية جنوب كردفان":
+                    user_city = st.selectbox("اختر المدينة:", ["كادوقلي", "الدلنج"])
+                elif chosen_state == "ولاية غرب كردفان":
+                    user_city = st.selectbox("اختر المدينة:", ["الفوله", "النهود", "بابنوسة"])
+                elif chosen_state == "إقليم النيل الأزرق":
+                    user_city = st.selectbox("اختر المدينة:", ["الدمازين", "الروصيرص"])
+                elif chosen_state == "ولاية البحر الأحمر":
+                    user_city = st.selectbox("اختر المدينة:", ["بورتسودان", "سواكن"])
                 else:
-                    st.info("لا توجد تنبيهات أمنية")
+                    user_city = st.selectbox("اختر المدينة:", ["شندي", "عطبرة"])
+            elif user_country == "LIBYA":
+                if chosen_state == "المنطقة الشرقية":
+                    user_city = st.selectbox("اختر المدينة الليبية:", ["طبرق", "بنغازي", "البيضاء", "درنة"])
+                elif chosen_state == "المنطقة الغربية":
+                    user_city = st.selectbox("اختر المدينة الليبية:", ["طرابلس", "مصراتة", "الزاوية"])
+                else:
+                    user_city = st.selectbox("اختر المدينة الليبية:", ["سبها", "مرزق", "غات"])
+            else:
+                user_city = st.text_input("اكتب اسم المدينة العالمية يدوياً:", "طبرق")
 
-# ==========================================
-# التبويب 4: التعليقات
-# ==========================================
+        live_prices = get_adjusted_market_data(user_country, chosen_state, user_city)
 
-comments_tab_index = {
-    "owner": 3,
-    "specialist": 2,
-    "breeder": 1
-}.get(st.session_state.get("user_role"), 1)
+        col_view1, col_view2 = st.columns(2)
+        with col_view1:
+            st.markdown(
+                f'<div class="price-card"><b>📈 بورصة الماشية والداجن الحية في ({user_city}) المزدوجة:</b><br>'
+                + "<br>".join([
+                    f"▪️ {k}: <b>${v:.2f}</b> (يعادل: <span style='color:#e65100; font-weight:bold;'>{v*local_rate:,.2f} {local_sym}</span>)"
+                    for k, v in st.session_state["global_livestock_prices"].items()
+                ])
+                + "</div>",
+                unsafe_allow_html=True,
+            )
+        with col_view2:
+            st.markdown(
+                f'<div class="price-card"><b>🥩 بورصة المنتجات الحيوانية والألبان والبيض في ({user_city}):</b><br>'
+                + "<br>".join([
+                    f"▪️ {k}: <b>${v:.2f}</b> (يعادل: <span style='color:#1b5e20; font-weight:bold;'>{v*local_rate:,.2f} {local_sym}</span>)"
+                    for k, v in st.session_state["global_products_prices"].items()
+                ])
+                + "</div>",
+                unsafe_allow_html=True,
+            )
 
-if comments_tab_index < len(tabs):
-    with tabs[comments_tab_index]:
-        st.markdown('<div class="section-title">💬 تعليقات المختصين</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="section-title">⚖️ ثانياً: اختيار القطاع والنوع والإنتاجية المستهدفة</div>',
+            unsafe_allow_html=True,
+        )
+        col_sec, col_sub, col_prod = st.columns(3)
+        with col_sec:
+            main_sector = st.selectbox(
+                "اختر القطاع الإنتاجي الرئيسي:",
+                [
+                    "الأغنام وسلالاتها 🐏",
+                    "الماعز وسلالاتها",
+                    "الأبقار وسلالاتها",
+                    "الخيول والفروسية",
+                    "الطيور والسمان",
+                    "الأسماك والأحياء المائية",
+                ],
+            )
+
+        (
+            show_measurements,
+            weight_factor,
+            feed_factor,
+            default_dp,
+            default_se,
+            dynamic_img_key,
+            chosen_concentrate,
+        ) = False, 10000, 0.02, 11.0, 60.0, "عام", None
+        default_lys, default_met = 1.10, 0.45  # الاحتياجات الافتراضية المضافة للأحماض الأمينية
+
+        gender_option = "إناث"
+        if main_sector in ["الأغنام وسلالاتها 🐏", "الماعز وسلالاتها"]:
+            with col_sec:
+                gender_option = st.radio(
+                    "حدد الجنس (يفصل برمجياً خطوط إنتاج الحليب والأمهات عن التسمين):",
+                    ["ذكور (تسمين)", "إناث (حليب / أمهات)"],
+                    horizontal=True,
+                )
+
+        with col_sub:
+            if main_sector == "الأغنام وسلالاتها 🐏":
+                sub_type = st.selectbox(
+                    "السلالة المستهدفة:",
+                    [
+                        "الضأن الصحراوي السوداني",
+                        "البربري",
+                        "النعيمي",
+                        "سلالات محلية / هجين",
+                    ],
+                )
+                dynamic_img_key = "أغنام"
+                show_measurements = True
+                weight_factor = 15500
+                feed_factor = 0.035
+                chosen_concentrate = "مركزات خيول ومجترات"
+            elif main_sector == "الماعز وسلالاتها":
+                sub_type = st.selectbox(
+                    "السلالة المستهدفة:",
+                    ["الماعز النوبي السوداني", "الماعز الصحراوي", "بور / محسن"],
+                )
+                dynamic_img_key = "ماعز"
+                show_measurements = True
+                weight_factor = 15000
+                feed_factor = 0.032
+                chosen_concentrate = "مركزات خيول ومجترات"
+            elif main_sector == "الأبقار وسلالاتها":
+                sub_type = st.selectbox(
+                    "السلالة المستهدفة:",
+                    ["كنانة (سوداني)", "بطانة (مدر)", "هولشتاين / محسن"],
+                )
+                dynamic_img_key = "أبقار"
+                show_measurements = True
+                weight_factor = 10838
+                feed_factor = 0.025
+                chosen_concentrate = "مركزات خيول ومجترات"
+            elif main_sector == "الخيول والفروسية":
+                sub_type = st.selectbox(
+                    "السلالة المستهدفة:",
+                    ["خيل عربي أصيل", "ثوروبريد", "خيول محلية هجين"],
+                )
+                dynamic_img_key = "خيول"
+                show_measurements = True
+                weight_factor = 11877
+                feed_factor = 0.022
+                chosen_concentrate = "مركزات خيول ومجترات"
+            elif main_sector == "الطيور والسمان":
+                sub_type = st.selectbox(
+                    "نوع الطيور:",
+                    ["طائر السمان (Quail)", "دواجن لاحم (Broiler)", "دواجن بياض (Layer)"],
+                )
+                dynamic_img_key = "سمان" if "السمان" in sub_type else "دواجن"
+                chosen_concentrate = "مركزات دواجن وسمان"
+            else:
+                sub_type = st.selectbox(
+                    "نوع الأسماك:", ["البلطي النيلي (Tilapia)", "القرموط"]
+                )
+                dynamic_img_key = "أسماك"
+                chosen_concentrate = "مسحوق أسماك (Fishmeal 60%)"
+
+        with col_prod:
+            if main_sector == "الأغنام وسلالاتها 🐏":
+                if gender_option == "ذكور (تسمين)":
+                    prod_stage = st.selectbox(
+                        "خط إنتاج الذكور الحصري:",
+                        [
+                            "تسمين حملان مكثف (نمو سريع)",
+                            "حملان تيد / كباش جاهزة للأسواق",
+                        ],
+                    )
+                    default_dp = 12.0 if "مكثف" in prod_stage else 9.5
+                    default_se = 64.0 if "مكثف" in prod_stage else 58.0
+                else:
+                    prod_stage = st.selectbox(
+                        "خط إنتاج الإناث والأمهات الحصري:",
+                        [
+                            "نعاج مرضعات (إدرار عالي)",
+                            "نعاج حامل (الفترة الأخيرة)",
+                            "نعاج جافة / صيانة",
+                        ],
+                    )
+                    default_dp = (
+                        12.8
+                        if "مرضعات" in prod_stage
+                        else (10.5 if "حامل" in prod_stage else 8.0)
+                    )
+                    default_se = (
+                        66.0
+                        if "مرضعات" in prod_stage
+                        else (60.0 if "حامل" in prod_stage else 50.0)
+                    )
+
+            elif main_sector == "الماعز وسلالاتها":
+                if gender_option == "ذكور (تسمين)":
+                    prod_stage = st.selectbox(
+                        "خط إنتاج الذكور الحصري:",
+                        ["تسمين جديان نمو سريع", "تيوس علفية جاهزة للتسويق"],
+                    )
+                    default_dp = 11.5 if "جديان" in prod_stage else 9.0
+                    default_se = 62.0 if "جديان" in prod_stage else 55.0
+                else:
+                    prod_stage = st.selectbox(
+                        "خط إنتاج الإناث والأمهات الحصري:",
+                        [
+                            "عنزات حلابة وغزارة لبن",
+                            "عنزات حامل (دفع غذائي)",
+                            "صيانة دورية للأمهات",
+                        ],
+                    )
+                    default_dp = (
+                        12.8
+                        if "حلابة" in prod_stage
+                        else (10.0 if "حامل" in prod_stage else 7.8)
+                    )
+                    default_se = (
+                        65.0
+                        if "حلابة" in prod_stage
+                        else (58.0 if "حامل" in prod_stage else 48.0)
+                    )
+
+            elif main_sector == "الأبقار وسلالاتها":
+                prod_stage = st.selectbox(
+                    "نوع الإنتاج:", ["إنتاج حليب وغزارة إدرار", "تسمين عجول مكثف"]
+                )
+                default_dp = 12.5 if "حليب" in prod_stage else 10.0
+                default_se = 68.0 if "حليب" in prod_stage else 65.0
+            elif main_sector == "الخيول والفروسية":
+                prod_stage = st.selectbox(
+                    "نوع الإنتاج:",
+                    ["خيول رياضة ونشاط مكثف", "أمهار نامية صغيرة", "فرسات مرضعات"],
+                )
+                default_dp = (
+                    12.5 if "أمهار" in prod_stage or "مرضعات" in prod_stage else 9.5
+                )
+                default_se = 65.0 if "رياضة" in prod_stage else 60.0
+            elif main_sector == "الطيور والسمان":
+                if "السمان" in sub_type:
+                    prod_stage = st.selectbox(
+                        "نوع الإنتاج:", ["سمان بادي / نامي", "سمان بياض إنتاجي"]
+                    )
+                    default_dp = 20.0 if "بادي" in prod_stage else 16.5
+                    default_se = 72.0 if "بادي" in prod_stage else 68.0
+                    default_lys = 1.30 if "بادي" in prod_stage else 1.00
+                    default_met = 0.50 if "بادي" in prod_stage else 0.45
+                else:
+                    prod_stage = st.selectbox(
+                        "نوع الإنتاج:",
+                        ["بادي دواجن 23%", "نامي دواجن 21%", "ناهي دواجن 19%", "بياض إنتاجي"],
+                    )
+                    default_dp = (
+                        23.0
+                        if "بادي" in prod_stage
+                        else (
+                            21.0
+                            if "نامي" in prod_stage
+                            else (19.0 if "ناهي" in prod_stage else 16.0)
+                        )
+                    )
+                    default_se = (
+                        76.0
+                        if "بادي" in prod_stage
+                        else (
+                            74.0
+                            if "نامي" in prod_stage
+                            else (75.0 if "ناهي" in prod_stage else 70.0)
+                        )
+                    )
+                    default_lys = (
+                        1.20
+                        if "بادي" in prod_stage
+                        else (
+                            1.10
+                            if "نامي" in prod_stage
+                            else (1.00 if "ناهي" in prod_stage else 0.85)
+                        )
+                    )
+                    default_met = (
+                        0.50
+                        if "بادي" in prod_stage
+                        else (
+                            0.45
+                            if "نامي" in prod_stage
+                            else (0.40 if "ناهي" in prod_stage else 0.38)
+                        )
+                    )
+            else:
+                prod_stage = st.selectbox(
+                    "نوع الإنتاج:", ["بادئ زريعة أسماك عالي", "نمو وتسمين أسماك نيلية"]
+                )
+                default_dp = 29.5 if "زريعة" in prod_stage else 25.0
+                default_se = 70.0
+
+        if show_measurements:
+            st.markdown(
+                '<div class="section-title">📐 Critical Measurements Area | شريط القياس الجسدي وتقدير الأوزان والاحتياجات حَقلياً</div>',
+                unsafe_allow_html=True,
+            )
+            col_h, col_l, col_ag = st.columns(3)
+            with col_h:
+                h_girth = st.number_input(
+                    "📏 محيط الصدر خلف الكوع مباشرة (سم):",
+                    value=150.0 if "الأبقار" in main_sector or "الخيول" in main_sector else 75.0,
+                )
+            with col_l:
+                b_length = st.number_input(
+                    "📏 طول الجسم الجسدي (سم):",
+                    value=130.0 if "الأبقار" in main_sector or "الخيول" in main_sector else 65.0,
+                )
+            with col_ag:
+                a_months = st.number_input("⏳ عمر الحيوان التقديري (أشهر):", value=12)
+            calc_weight = (h_girth**2 * b_length) / weight_factor
+            req_feed_kg = calc_weight * feed_factor
+            st.success(
+                f"📊 الوزن الحيوي المتوقع للحيوان: **{calc_weight:.1f} كجم** | الاحتياج اليومي المقدر للمادة الجافة: **{req_feed_kg:.2f} كجم**"
+            )
+        else:
+            st.markdown(
+                '<div class="section-title">✨ ثالثاً: قطاع الطيور والأسماك</div>',
+                unsafe_allow_html=True,
+            )
+            st.info(
+                f"💡 نظام المعالجة التلقائي: تم تحييد شريط القياس الجسدي لعدم ملاءمته حَقلياً للطيور والأسماك."
+            )
+
+        # 🔄 =========================================================================
+        # إضافة خيار التبديل الفني بين البروتين الخام والبروتين المهضوم للمختصين
+        # =========================================================================
+        st.markdown(
+            '<div class="section-title">⚙️ نظام الحساب والتحسين النشط بالمنصة</div>',
+            unsafe_allow_html=True,
+        )
+        calc_mode = st.radio(
+            "اختر أساس صياغة واستمثال العلف الفني:",
+            [
+                "صياغة بناءً على البروتين والأحماض الخام (كيميائياً مجرداً)",
+                "صياغة بناءً على البروتين والأحماض المهضومة فعلياً (حيوياً ممتصاً)",
+            ],
+            index=1,
+            horizontal=True,
+        )
+        is_digestible_mode = (
+            True if "المهضومة" in calc_mode else False
+        )
+        mode_key = "digestible" if is_digestible_mode else "crude"
+
+        # موائمة القيود الاسترشادية حسب اختيار النظام التلقائي
+        if is_digestible_mode and main_sector == "الطيور والسمان":
+            # خفض استرشادي طبيعي للقيم المستهدفة في كتالوجات الهضم للتسمين
+            default_dp = default_dp * 0.87
+            default_lys = default_lys * 0.85
+            default_met = default_met * 0.88
+
+        st.markdown(
+            '<div class="section-title">📋 رابعاً: حدود الموازنة الذكية للتركيبة العلفية</div>',
+            unsafe_allow_html=True,
+        )
+        col_p1, col_p2, col_p3, col_p4 = st.columns(4)
+        with col_p1:
+            st.metric(
+                "🧬 بروتين مستهدف مقترح:",
+                f"{default_dp:.2f} %",
+                help="يمثل البروتين المهضوم أو الخام حسب الوضع النشط أعلاه",
+            )
+            override_dp = st.checkbox("⚙️ تعديل فني للبروتين")
+            final_target_dp = (
+                st.slider(
+                    "حدّد نسبة البروتين المستهدفة:",
+                    5.0,
+                    40.0,
+                    value=float(default_dp),
+                )
+                if override_dp
+                else default_dp
+            )
+
+        with col_p2:
+            st.metric("🌽 معادل النشاء (SE) مقترح:", f"{default_se} وحدة")
+            override_se = st.checkbox("⚙️ تعديل فني لمعادل النشاء")
+            final_target_se = (
+                st.slider(
+                    "حدّد حد الـ SE المستهدف:",
+                    10.0,
+                    90.0,
+                    value=float(default_se),
+                )
+                if override_se
+                else default_se
+            )
+
+        with col_p3:
+            st.metric("🧬 ليسين (Lysine) مستهدف:", f"{default_lys:.2f} %")
+            override_lys = st.checkbox("⚙️ تعديل فني لليسين")
+            final_target_lys = (
+                st.slider(
+                    "حدّد حد الليسين المستهدف:",
+                    0.1,
+                    5.0,
+                    value=float(default_lys),
+                )
+                if override_lys
+                else default_lys
+            )
+
+        with col_p4:
+            st.metric("🧬 ميثيونين (Methionine) مستهدف:", f"{default_met:.2f} %")
+            override_met = st.checkbox("⚙️ تعديل فني للميثيونين")
+            final_target_met = (
+                st.slider(
+                    "حدّد حد الميثيونين المستهدف:",
+                    0.05,
+                    3.0,
+                    value=float(default_met),
+                )
+                if override_met
+                else default_met
+            )
+
+        selected_ingredients = []
+        ingredient_prices = {}
+
+        for cat_name, items in BIG_FEEDS_LIBRARY.items():
+            with st.expander(
+                f"📁 {cat_name}",
+                expanded=True if "الحبوب" in cat_name or "الأكساب" in cat_name else False,
+            ):
+                sub_cols = st.columns(3)
+                for idx, (ing_name, ing_data) in enumerate(items.items()):
+                    with sub_cols[idx % 3]:
+                        is_def = (
+                            True
+                            if ing_name == chosen_concentrate
+                            or ing_name
+                            in [
+                                "ذرة صفراء",
+                                "سورجم (فتريتة)",
+                                "أمباز الفول السوداني (كسب)",
+                                "كسب فول صويا 44%",
+                                "نخالة قمح (ردة)",
+                                "ملح الطعام",
+                                "الحجر الجيري (بودرة بلاط)",
+                                "فوسفات ثنائي الكالسيوم (DCP)",
+                                "بيكربونات الصوديوم (الصودا)",
+                                "مضاد سموم فطرية",
+                            ]
+                            else False
+                        )
+                        checked = st.checkbox(ing_name, value=is_def, key=f"feed_{ing_name}")
+                        current_live_price = live_prices.get(ing_name, ing_data["price"])
+
+                        if st.session_state["user_role"] == "owner":
+                            price_input = st.number_input(
+                                f"السعر للطن ({ing_name}) $:",
+                                min_value=5.0,
+                                value=float(current_live_price),
+                                key=f"price_{ing_name}",
+                            )
+                        else:
+                            st.markdown(f"💰 السعر الحالي بموقعك: **`${current_live_price:.2f}`** / طن")
+                            price_input = current_live_price
+
+                        if checked:
+                            selected_ingredients.append(ing_name)
+                            ingredient_prices[ing_name] = price_input
+
+        fixed_additives = {
+            "ملح الطعام": 0.5,
+            "مضاد سموم فطرية": 0.2,
+            "الحجر الجيري (بودرة بلاط)": 2.5 if "بياض" in prod_stage else 1.5,
+            "فوسفات ثنائي الكالسيوم (DCP)": 1.0,
+        }
+
+        auto_added_enzymes = {}
+        mandatory_warnings = []
+
+        if main_sector in ["الأبقار وسلالاتها", "الماعز وسلالاتها", "الأغنام وسلالاتها 🐏"]:
+            auto_added_enzymes["بيكربونات الصوديوم (الصودا)"] = 0.75
+            mandatory_warnings.append(
+                "🚨 <b>إضافة إلزامية - بيكربونات الصوديوم:</b> تم فرض بيكربونات الصوديوم أوتوماتيكياً بنسبة 0.75% كمنظم حموضة (Buffer) لحماية الكرش من <b>التحمض Ruminal Acidosis</b>."
+            )
+        elif main_sector == "الطيور والسمان":
+            auto_added_enzymes["بيكربونات الصوديوم (الصودا)"] = 0.20
+
+        if main_sector in ["الطيور والسمان", "الأسماك والأحياء المائية"]:
+            auto_added_enzymes["إنزيم الفايتيز الزامي (Phytase Super-D)"] = 0.05
+            mandatory_warnings.append(
+                "🚨 <b>إضافة إلزامية - إنزيم الفايتيز (Phytase):</b> مضاف تلقائياً بنسبة 0.05% لتحرير <b>الفسفور النباتي المرتبط</b> وتحسين الهضم."
+            )
+
+        if "كسب بذور القطن (مقشور)" in selected_ingredients and main_sector == "الطيور والسمان":
+            auto_added_enzymes["كبريتات الحديدوز (معادل الجوسيبول)"] = 0.15
+            mandatory_warnings.append(
+                "⚠️ <b>معالجة الجوسيبول:</b> تم دمج كبريتات الحديدوز بنسبة 0.15% فورياً لربط <b>الجوسيبول الحر السام Toxic Gossypol</b> وإبطال مفعوله."
+            )
+
+        if main_sector == "الطيور والسمان" and (
+            ("شعير مطحون" in selected_ingredients) or ("قمح محلي مصنّع" in selected_ingredients)
+        ):
+            auto_added_enzymes["إنزيم الـ NSP (زيلاناز + بيتا جلوكاناز)"] = 0.08
+            mandatory_warnings.append(
+                "⚠️ <b>إضافة إنزيمات الـ NSP:</b> تم دمج إنزيمات كسر الروابط المتعددة لمنع عارض البراز الرطب (Wet Litter)."
+            )
+
+        all_fixed_additives = {**fixed_additives, **auto_added_enzymes}
+        for item in all_fixed_additives:
+            if item not in selected_ingredients:
+                if item in live_prices: # تأمين الفحص لمنع الـ KeyError
+                    selected_ingredients.append(item)
+                    ingredient_prices[item] = live_prices.get(item, 40.0)
+
+        st.markdown("---")
+
+        nz_placeholder = st.empty()
+
+        if st.button(
+            "🚀 تشغيل محرك الاستمثال الخطي للأعلاف (بالبروتين والأحماض المحددة)",
+            type="primary",
+            use_container_width=True,
+        ):
+
+            with nz_placeholder.container():
+                st.warning(
+                    "⚠️ **إشعار هام بشأن الإنزيمات ومضافات الأعلاف:** يرجى التأكد التام والحرص الشديد على موازنة درجات حرارة كبس العلف أثناء التصنيع لضمان عدم تثبيط الإنزيمات والفيتامينات الدقيقة المضافة حيوياً. (سيختفي هذا الإشعار تلقائياً بعد 40 ثانية)"
+                )
+
+            c_vector = [ingredient_prices[ing] for ing in selected_ingredients]
+            bounds = []
+            for ing in selected_ingredients:
+                if ing in all_fixed_additives:
+                    val = all_fixed_additives[ing]
+                    bounds.append((val, val))
+                else:
+                    # سحب الحدود القصوى والدنيا من قاعدة البيانات مباشرة
+                    for cat in BIG_FEEDS_LIBRARY.values():
+                        if ing in cat:
+                            bounds.append((cat[ing]["min"], cat[ing]["max"]))
+                            break
+
+            A_eq = [[1.0 for _ in selected_ingredients]]
+            b_eq = [100.0]
+
+            protein_row = []
+            lys_row = []
+            met_row = []
+            se_row = []
+
+            for ing in selected_ingredients:
+                cp_val = 0.0
+                lys_val = 0.0
+                met_val = 0.0
+                se_val = 0.0
+                dc_val = 1.0
+
+                for cat in BIG_FEEDS_LIBRARY.values():
+                    if ing in cat:
+                        cp_val = cat[ing].get("CP", 0.0)
+                        lys_val = cat[ing].get("lys", 0.0)
+                        met_val = cat[ing].get("met", 0.0)
+                        se_val = cat[ing].get("SE", 0.0)
+                        dc_val = cat[ing].get("DC", 1.0)
+
+                if mode_key == "digestible":
+                    protein_row.append(cp_val * dc_val)
+                    lys_row.append(lys_val * dc_val)
+                    met_row.append(met_val * dc_val)
+                else:
+                    protein_row.append(cp_val)
+                    lys_row.append(lys_val)
+                    met_row.append(met_val)
+
+                se_row.append(se_val)
+
+            A_eq.append(protein_row)
+            b_eq.append(final_target_dp * 100.0)
+
+            A_ub = []
+            b_ub = []
+
+            A_ub.append([-1.0 * x for x in lys_row])
+            b_ub.append(-1.0 * final_target_lys * 100.0)
+
+            A_ub.append([-1.0 * x for x in met_row])
+            b_ub.append(-1.0 * final_target_met * 100.0)
+
+            A_ub.append([-1.0 * x for x in se_row])
+            b_ub.append(-1.0 * final_target_se * 100.0)
+
+            grain_indicators = [
+                1.0 if ing in BIG_FEEDS_LIBRARY["🌾 الحبوب ومصادر الطاقة الكبرى"] else 0.0
+                for ing in selected_ingredients
+            ]
+            if sum(grain_indicators) > 0:
+                A_ub.append([-1.0 * x for x in grain_indicators])
+                b_ub.append(-45.0) # تخفيف القيد المرن لضمان وجود حل مستقر
+
+            if "نخالة قمح (ردة)" in selected_ingredients:
+                fiber_indicators = [
+                    1.0 if ing == "نخالة قمح (ردة)" else 0.0 for ing in selected_ingredients
+                ]
+                A_ub.append(fiber_indicators)
+                b_ub.append(18.0)
+
+            res = linprog(
+                c_vector,
+                A_ub=A_ub if A_ub else None,
+                b_ub=b_ub if b_ub else None,
+                A_eq=A_eq,
+                b_eq=b_eq,
+                bounds=bounds,
+                method="highs",
+            )
+
+            if not res.success:
+                A_ub_flex = []
+                b_ub_flex = []
+
+                A_ub_flex.append([-1.0 * x for x in lys_row])
+                b_ub_flex.append(-1.0 * (final_target_lys - 0.05) * 100.0)
+
+                A_ub_flex.append([-1.0 * x for x in met_row])
+                b_ub_flex.append(-1.0 * (final_target_met - 0.02) * 100.0)
+
+                A_ub_flex.append([-1.0 * x for x in se_row])
+                b_ub_flex.append(-1.0 * (final_target_se - 3.0) * 100.0)
+
+                if sum(grain_indicators) > 0:
+                    A_ub_flex.append([-1.0 * x for x in grain_indicators])
+                    b_ub_flex.append(-40.0)
+                if "نخالة قمح (ردة)" in selected_ingredients:
+                    fiber_indicators = [
+                        1.0 if ing == "نخالة قمح (ردة)" else 0.0 for ing in selected_ingredients
+                    ]
+                    A_ub_flex.append(fiber_indicators)
+                    b_ub_flex.append(25.0)
+
+                res = linprog(
+                    c_vector,
+                    A_ub=A_ub_flex if A_ub_flex else None,
+                    b_ub=b_ub_flex if b_ub_flex else None,
+                    A_eq=A_eq,
+                    b_eq=b_eq,
+                    bounds=bounds,
+                    method="highs",
+                )
+
+            if res.success:
+                formula_results = {}
+                computed_se_total = 0.0
+                computed_lys_total = 0.0
+                computed_met_total = 0.0
+
+                for idx, ing in enumerate(selected_ingredients):
+                    if res.x[idx] > 0.0001:
+                        formula_results[ing] = res.x[idx]
+                        for cat in BIG_FEEDS_LIBRARY.values():
+                            if ing in cat:
+                                computed_se_total += (res.x[idx] / 100.0) * cat[ing].get("SE", 0.0)
+                                base_dc = cat[ing].get("DC", 1.0) if mode_key == "digestible" else 1.0
+                                computed_lys_total += (res.x[idx] / 100.0) * cat[ing].get("lys", 0.0) * base_dc
+                                computed_met_total += (res.x[idx] / 100.0) * cat[ing].get("met", 0.0) * base_dc
+
+                st.session_state["active_formula"] = formula_results
+                st.session_state["active_cp_tag"] = final_target_dp
+                st.session_state["active_se_tag"] = computed_se_total
+                st.session_state["active_breed_tag"] = sub_type
+                st.session_state["active_animal_img"] = ANIMAL_IMAGES_RESOURCES.get(
+                    dynamic_img_key, ANIMAL_IMAGES_RESOURCES["عام"]
+                )
+                st.session_state["active_stage_title"] = (
+                    f"{main_sector} ({gender_option}) - {prod_stage}"
+                )
+
+                st.success(f"🎯 تم تشغيل محرك الاستمثال الخطي بنجاح في سوق: {user_city}")
+
+                if final_target_dp > 0:
+                    nutritive_ratio = computed_se_total / final_target_dp
+                    st.info(f"📊 النسبة الغذائية الحالية للخلطة (Nutritive Ratio = SE / Protein): **{nutritive_ratio:.2f}**")
+                    
+                    # مؤشر الكفاءة الاقتصادية للعلائق (Feeds Economic Efficiency Index)
+                    ton_cost_est = res.fun / 100.0 if hasattr(res, "fun") else 280.0
+                    fee_index = (computed_se_total + final_target_dp) / (ton_cost_est if ton_cost_est > 0 else 1)
+                    st.markdown(f"<div style='background-color:#fff3e0; padding:8px; border-radius:5px; text-align:right; color:#e65100; font-weight:bold;'>📈 مؤشر الكفاءة الاقتصادية للخلطة الحالية (FEEI): {fee_index:.4f} وحدة مغذية لكل دولار</div>", unsafe_allow_html=True)
+
+                if mandatory_warnings:
+                    st.markdown("### 🔬 تقرير فحص العلل والتدخل البرمجي بالإنزيمات والمنظمات الأيونية:")
+                    for warn in mandatory_warnings:
+                        st.markdown(f'<div class="warning-card">{warn}</div>', unsafe_allow_html=True)
+
+                res_col1, res_col2 = st.columns([0.6, 0.4])
+                with res_col1:
+                    st.write("#### 📝 المقادير الدقيقة المعتمدة لتركيب طن واحد (كجم):")
+                    for k, v in formula_results.items():
+                        st.markdown(
+                            f'<div class="formula-item">▪️ <b>{k}:</b> {v:.2f} % ➡️ ({v*10:.1f} كجم / طن)</div>',
+                            unsafe_allow_html=True,
+                        )
+
+                    ton_cost = res.fun / 100.0 if hasattr(res, "fun") else 280.0
+                    st.session_state["computed_ton_cost"] = ton_cost
+                    st.metric(
+                        f"💰 التكلفة الفعلية لإنتاج الطن في {user_city}: ",
+                        f"${ton_cost:.2f} (أو {ton_cost*local_rate:,.1f} {local_sym})",
+                    )
+
+                    st.markdown(
+                        f"<div style='background-color:#f8f9fa; padding:10px; border-radius:6px; margin-top:10px; text-align:right; direction:rtl;'>"
+                        f"ℹ️ <b>التحليل الفعلي المغذّي للخلطة:</b> ليسين: {computed_lys_total:.2f}% | ميثيونين: {computed_met_total:.2f}%"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+
+                    st.markdown("<br>", unsafe_allow_html=True)
+                    col_share, col_pdf = st.columns(2)
+                    with col_share:
+                        share_message = f"منصة تاور العلمية - الخلطة المعتمدة: {sub_type} ({gender_option})، بتكلفة إنتاج {ton_cost:.2f}$ للطن. المشرف: الاختصاصي م. عبد القادر إسماعيل تاور."
+                        encoded_share_msg = urllib.parse.quote(share_message)
+                        st.link_button("📲 مشاركة الفاتورة عبر واتساب", f"https://wa.me/?text={encoded_share_msg}")
+                    with col_pdf:
+                        try:
+                            mode_txt = "مهضوم ممتص" if is_digestible_mode else "خام كيميائي"
+                            pdf_data = generate_pdf_report(
+                                formula_results,
+                                final_target_dp,
+                                f"{sub_type} ({gender_option})",
+                                ton_cost,
+                                user_city,
+                                ton_cost * local_rate,
+                                local_sym,
+                                computed_se_total,
+                                mode_txt,
+                            )
+                            st.download_button(
+                                "📥 تحميل التقرير الفني PDF",
+                                pdf_data,
+                                file_name=f"Tower_Scientific_Platform_{user_city}.pdf",
+                                mime="application/pdf",
+                                use_container_width=True,
+                            )
+                        except Exception as pdf_err:
+                            st.error(f"⚠️ لم يتم بناء ملف الـ PDF: {pdf_err}")
+
+                with res_col2:
+                    st.bar_chart(formula_results)
+            else:
+                st.error(
+                    "❌ تعذر إيجاد حل رياضي متزن تماماً ضمن المحددات الحالية للمركبات الضيقة. يرجى إتاحة وتفعيل خامات إضافية ككسب فول صويا أو أمباز الفول لتوسيع مساحة الحل للمعالج الخطي المستند للقيم المحددة."
+                )
+
+            time.sleep(40)
+            nz_placeholder.empty()
+
+    # --- النافذة الثانية: مختبر فحص وتحليل الأعلاف الجاهزة يدوياً بناء على معامل الهضم ومعادل النشاء ---
+    with sub_tab_analyzer:
+        st.markdown(
+            '<div class="section-title">🔬 مختبر فحص وتحليل الخلطات الجاهزة يدوياً بالقيم المهضومة وطاقة النشاء</div>',
+            unsafe_allow_html=True,
+        )
+        st.write(
+            "اكتب مقادير خلطتك الحالية بالكيلوجرام، وسيقوم المختبر بتحليلها برمجياً لتقدير نسبة البروتين المهضوم الحقيقية ومعادل النشاء الإجمالي الكلي."
+        )
+
+        st.subheader("🎯 حدد الحيوان والغرض المستهدف لمقارنة النتيجة:")
+        col_lab_sec, col_lab_cp = st.columns(2)
+        with col_lab_sec:
+            target_animal = st.selectbox(
+                "اختر فئة الحيوان المستهدف بالفحص:",
+                [
+                    "الأغنام وسلالاتها 🐏",
+                    "الطيور والسمان",
+                    "الأبقار وسلالاتها",
+                    "الماعز وسلالاته",
+                    "الخيول والفروسية",
+                    "الأسماك والأحياء المائية",
+                ],
+                key="lab_target_animal",
+            )
+        with col_lab_cp:
+            suggested_dp_target = 10.0
+            if target_animal == "الطيور والسمان":
+                suggested_dp_target = 18.0
+            elif target_animal == "الأسماك والأحياء المائية":
+                suggested_dp_target = 25.0
+            elif target_animal == "الأبقار وسلالاتها":
+                suggested_dp_target = 11.5
+            elif target_animal == "الأغنام وسلالاتها 🐏":
+                suggested_dp_target = 10.0
+            st.markdown(f"🧬 البروتين المهضوم (DP) القياسي المطلوب لهذه الفئة: **{suggested_dp_target}%**")
+
+        st.markdown("---")
+        st.subheader("📥 أدخل أوزان المكونات بالكيلوجرام (حرية الإدخال بالكامل):")
+
+        lab_user_inputs = {}
+        all_library_ingredients = []
+        for cat_name, items in BIG_FEEDS_LIBRARY.items():
+            for ing_name in items.keys():
+                all_library_ingredients.append(ing_name)
+
+        col_input1, col_input2, col_input3 = st.columns(3)
+        total_ing_count = len(all_library_ingredients)
+        segment = total_ing_count // 3 + 1
+
+        with col_input1:
+            for ing_name in all_library_ingredients[:segment]:
+                lab_user_inputs[ing_name] = st.number_input(
+                    f"وزن {ing_name} (كجم):",
+                    min_value=0.0,
+                    value=0.0,
+                    step=5.0,
+                    key=f"lab_in_{ing_name}",
+                )
+        with col_input2:
+            for ing_name in all_library_ingredients[segment : segment * 2]:
+                lab_user_inputs[ing_name] = st.number_input(
+                    f"وزن {ing_name} (كجم):",
+                    min_value=0.0,
+                    value=0.0,
+                    step=5.0,
+                    key=f"lab_in_{ing_name}",
+                )
+        with col_input3:
+            for ing_name in all_library_ingredients[segment * 2 :]:
+                lab_user_inputs[ing_name] = st.number_input(
+                    f"وزن {ing_name} (كجم):",
+                    min_value=0.0,
+                    value=0.0,
+                    step=5.0,
+                    key=f"lab_in_{ing_name}",
+                )
+
+        st.markdown("---")
+
+        if st.button("🧪 تشغيل التحليل المخبري للخلطة يدوياً", type="primary", use_container_width=True):
+            lab_total_weight = sum(lab_user_inputs.values())
+
+            if lab_total_weight <= 0:
+                st.warning("⚠️ الرجاء إدخال أوزان أكبر من الصفر للمواد لتتمكن المنظومة من تحليلها.")
+            else:
+                calculated_total_dp = 0.0
+                calculated_total_se = 0.0
+                entered_components_summary = []
+
+                for ing_name, weight in lab_user_inputs.items():
+                    if weight > 0:
+                        pct = weight / lab_total_weight
+                        ing_cp = 0.0
+                        ing_dc = 0.0
+                        ing_se = 0.0
+                        for cat, items in BIG_FEEDS_LIBRARY.items():
+                            if ing_name in items:
+                                ing_cp = items[ing_name].get("CP", 0.0)
+                                ing_dc = items[ing_name].get("DC", 0.0)
+                                ing_se = items[ing_name].get("SE", 0.0)
+
+                        calculated_total_dp += pct * (ing_cp * ing_dc)
+                        calculated_total_se += pct * ing_se
+                        entered_components_summary.append({
+                            "المادة العلفية": ing_name,
+                            "الوزن المدخل": f"{weight:.1f} كجم",
+                            "النسبة المئوية من الإجمالي": f"{pct * 100:.2f}%",
+                        })
+
+                st.success("🔬 تم فحص عينة العلف وتحليل المحتوى النيتروجيني الاستقلابي بنجاح!")
+                st.markdown(f"### ⚖️ إجمالي وزن الخلطة الجاهزة المختبرة: **{lab_total_weight:.1f} كجم**")
+                st.write("#### 📊 نسب توزيع المكونات في العينة المدخلة:")
+                st.table(pd.DataFrame(entered_components_summary))
+
+                st.markdown("---")
+                st.write("#### 🔬 تقرير الفحص المخبري النهائي ومقارنة الجودة الحقيقية:")
+
+                status_label = "✅ مطابق وممتاز" if calculated_total_dp >= suggested_dp_target else "⚠️ ناقص البروتين المهضوم"
+
+                lab_report_data = [
+                    {
+                        "العنصر الغذائي الفني": "البروتين المهضوم المحقق (Digestible Protein DP)",
+                        "القيمة المحسوبة برمجياً": f"{calculated_total_dp:.2f}%",
+                        "الاحتياج الاسترشادي القياسي": f"{suggested_dp_target:.1f}%",
+                        "التقييم المخبري": status_label,
+                    },
+                    {
+                        "العنصر الغذائي الفني": "إجمالي طاقة معادل النشاء (Starch Equivalent SE)",
+                        "القيمة المحسوبة برمجياً": f"{calculated_total_se:.2f} وحدة",
+                        "الاحتياج الاسترشادي القياسي": "مرن حسب الفصيل",
+                        "التقييم المخبري": "تحليل طاقة كلي",
+                    },
+                ]
+                st.table(pd.DataFrame(lab_report_data))
+
+                st.write("📊 التمثيل البياني لتوزيع أوزان المواد المدخلة:")
+                graph_data = {k: v for k, v in lab_user_inputs.items() if v > 0}
+                st.bar_chart(graph_data)
+
+# ====================================================================
+# التبويبات الإدارية المتقدمة (تظهر للمالك والمسؤول والمختص)
+# ====================================================================
+if st.session_state["user_role"] in ["owner", "specialist"]:
+
+    # تبويب البورصة المركزية وإدارة قاعدة البيانات (الخطوة 2 المدمجة بالكامل)
+    with tabs[1]:
+        st.markdown(
+            '<div class="section-title">📊 لوحة التحكم وقاعدة بيانات الأعلاف والماشية المركزية</div>',
+            unsafe_allow_html=True,
+        )
         
-        if "shared_comments" not in st.session_state:
-            st.session_state["shared_comments"] = "• مرحباً بكم في منصة تاور العلمية\n"
+        # إضافة جزء إدارة قاعدة البيانات المباشر للمالك
+        if st.session_state["user_role"] == "owner":
+            with st.expander("🛠️ لوحة الإشراف المتطور: إضافة وتعديل خامات الأعلاف في قاعدة البيانات (SQLite)"):
+                st.write("يمكنك هنا تعديل التحليل الكيماوي لـ **كُسب عباد الشمس** أو أي خامة، أو إضافة خامة جديدة:")
+                col_db_add1, col_db_add2, col_db_add3 = st.columns(3)
+                with col_db_add1:
+                    new_ing_name = st.text_input("اسم الخامة العلفية الجديدة/الحالية للضبط:")
+                    new_ing_cat = st.selectbox("تصنيف الخامة:", list(BIG_FEEDS_LIBRARY.keys()))
+                with col_db_add2:
+                    new_ing_price = st.number_input("السعر الافتراضي للطن ($):", min_value=0.0, value=250.0)
+                    new_ing_cp = st.number_input("البروتين الخام % (CP):", min_value=0.0, max_value=100.0, value=15.0)
+                with col_db_add3:
+                    new_ing_dc = st.number_input("معامل الهضم (DC 0-1):", min_value=0.0, max_value=1.0, value=0.80)
+                    new_ing_se = st.number_input("معادل النشاء % (SE):", min_value=0.0, max_value=100.0, value=50.0)
+                
+                col_db_lim1, col_db_lim2, col_db_btn = st.columns([1,1,1])
+                with col_db_lim1:
+                    new_ing_max = st.number_input("الحد الأقصى للاستخدام %:", min_value=0.0, max_value=100.0, value=100.0)
+                with col_db_lim2:
+                    new_ing_min = st.number_input("الحد الأدنى للاستخدام %:", min_value=0.0, max_value=100.0, value=0.0)
+                with col_db_btn:
+                    st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
+                    if st.button("💾 حفظ وتحديث المكون في قاعدة البيانات", type="primary", use_container_width=True):
+                        conn = sqlite3.connect(DB_NAME)
+                        cursor = conn.cursor()
+                        cursor.execute("""
+                            INSERT OR REPLACE INTO Ingredients (name, category, price_per_ton, max_limit, min_limit)
+                            VALUES (?, ?, ?, ?, ?)
+                        """, (new_ing_name, new_ing_cat, new_ing_price, new_ing_max, new_ing_min))
+                        
+                        cursor.execute("SELECT id FROM Ingredients WHERE name=?", (new_ing_name,))
+                        ing_id = cursor.fetchone()[0]
+                        
+                        cursor.execute("DELETE FROM Nutrient_Matrix WHERE ingredient_id=?", (ing_id,))
+                        cursor.execute("""
+                            INSERT INTO Nutrient_Matrix VALUES (?, ?, 0.0, 0.0, ?, ?)
+                        """, (ing_id, new_ing_cp, new_ing_dc, new_ing_se))
+                        conn.commit()
+                        conn.close()
+                        st.success(f"تم تحديث [{new_ing_name}] في قاعدة البيانات الحية بنجاح! يرجى إعادة تحميل الصفحة لرؤية التأثير.")
+                        time.sleep(1)
+                        st.rerun()
+
+        if st.session_state["user_role"] == "specialist":
+            st.warning(
+                "⚠️ حساب زميل/مختص: متاح لك استعراض أسعار البورصة فقط، تعديل وحفظ السجلات الأساسية محجوز لإدارة المنصة."
+            )
+
+        col_edit1, col_edit2 = st.columns(2)
+        with col_edit1:
+            st.subheader("🐓 بورصة الماشية والداجن")
+            for animal, price in st.session_state["global_livestock_prices"].items():
+                if st.session_state["user_role"] == "owner":
+                    st.session_state["global_livestock_prices"][animal] = st.number_input(
+                        f"تحديث سعر: {animal}",
+                        min_value=0.0,
+                        value=float(price),
+                        step=0.1,
+                        key=f"livestock_{animal}",
+                    )
+                else:
+                    st.markdown(f"▪️ {animal}: **${price:.2f}**")
+        with col_edit2:
+            st.subheader("🥛 بورصة الألبان واللحوم والأطباق")
+            for product, price in st.session_state["global_products_prices"].items():
+                if st.session_state["user_role"] == "owner":
+                    st.session_state["global_products_prices"][product] = st.number_input(
+                        f"تحديث سعر: {product}",
+                        min_value=0.0,
+                        value=float(price),
+                        step=0.05,
+                        key=f"prod_edit_{product}",
+                    )
+                else:
+                    st.markdown(f"▪️ {product}: **${price:.2f}**")
+
+    # تبويب إدارة المخازن والمستودعات
+    with tabs[2]:
+        st.markdown(
+            '<div class="section-title">🏭 لوحة التحكم الذكية بالمخازن والمستودعات المركزية</div>',
+            unsafe_allow_html=True,
+        )
         
-        st.text_area("التعليقات الحالية:", st.session_state["shared_comments"], height=200)
-        new_comment = st.text_area("✍️ أضف تعليقاً جديداً:")
+        # ربط مالي فوري لحساب الأرصدة بالمستودع
+        total_inv_value = 0.0
+        for k, q in st.session_state["inventory"].items():
+            for cat in BIG_FEEDS_LIBRARY.values():
+                if k in cat:
+                    total_inv_value += q * cat[k]["price"]
+        st.markdown(f"<div style='background-color:#eceff1; padding:10px; border-radius:6px; font-weight:bold; color:#37474f; direction:rtl; text-align:right;'>💰 إجمالي القيمة النقدية للمخزون المتوفر حالياً: ${total_inv_value:,.2f} دولار أمريكي</div><br>", unsafe_allow_html=True)
         
-        if st.button("📌 نشر التعليق", use_container_width=True):
+        if st.session_state["user_role"] == "specialist":
+            st.warning(
+                "⚠️ حساب زميل/مختص: يمكنك مراجعة ومعاينة الأرصدة المتوفرة بالمخزن دون تعديل يدوي عليها."
+            )
+
+        inv_cols = st.columns(3)
+        for idx, (ing_name, qty) in enumerate(list(st.session_state["inventory"].items())):
+            with inv_cols[idx % 3]:
+                status_badge = (
+                    f'<span class="stock-critical">⚠️ حرج: {qty:.2f} طن</span>'
+                    if qty < 5.0
+                    else f'<span class="stock-normal">آمن: {qty:.2f} طن</span>'
+                )
+                st.markdown(f"**{ing_name}** | {status_badge}", unsafe_allow_html=True)
+                if st.session_state["user_role"] == "owner":
+                    st.session_state["inventory"][ing_name] = st.number_input(
+                        f"تحديث رصيد ({ing_name}) طن:",
+                        min_value=0.0,
+                        value=float(qty),
+                        key=f"inv_input_{ing_name}",
+                    )
+
+    # تبويب المبيعات والخصم التلقائي
+    with tabs[3]:
+        st.markdown(
+            '<div class="section-title">💰 نظام تسويق المنتجات وإصدار الفواتير مع الخصم التلقائي</div>',
+            unsafe_allow_html=True,
+        )
+        col_c1, col_c2, col_c3 = st.columns(3)
+        with col_c1:
+            client_name = st.text_input("اسم العميل / المزرعة المستلمة:", "مزارع الإنتاج المتكاملة")
+        with col_c2:
+            required_tons = st.number_input("الكمية المطلوبة (بالطن):", min_value=0.1, value=2.0, step=0.5)
+        with col_c3:
+            added_profit = st.number_input(
+                "هامش الربح الصافي المضاف لكل طن ($):",
+                min_value=0.0,
+                value=50.0,
+            )
+        selling_price = st.session_state["computed_ton_cost"] + added_profit
+        total_bill = selling_price * required_tons
+        st.markdown("### 🧾 فاتورة بيع وتوريد أعلاف رسمية")
+        st.markdown(
+            f"### 💰 إجمالي القيمة المستحقة للفاتورة: `${total_bill:.2f}` (أو تعادل `{total_bill*local_rate:,.1f}` {local_sym})"
+        )
+
+        if st.session_state["user_role"] == "owner":
+            if st.button("✅ تأكيد عملية البيع وخصم المكونات من المستودع"):
+                can_deduct = True
+                for name, pct in st.session_state["active_formula"].items():
+                    if st.session_state["inventory"].get(name, 0.0) < (
+                        (pct / 100) * required_tons
+                    ):
+                        can_deduct = False
+                        st.error(f"❌ رصيد غير كافي في المخزن للمكون: {name}!")
+                        break
+                if can_deduct:
+                    for name, pct in st.session_state["active_formula"].items():
+                        st.session_state["inventory"][name] -= (pct / 100) * required_tons
+                    st.success("🔥 تم الخصم التلقائي وتحديث المخازن بنجاح!")
+                    time.sleep(1)
+                    st.rerun()
+        else:
+            st.info(
+                "ℹ️ تأكيد الفواتير وحركات الخصم المالي والترحيل متاحة حصرياً لإدارة المالك المنفرد للمنصة."
+            )
+
+    # تبويب مصمم ديباجات الطباعة
+    with tabs[4]:
+        st.markdown(
+            '<div class="section-title">👑 مُصمم ديباجات الطباعة الفنية على جوالات الأعلاف</div>',
+            unsafe_allow_html=True,
+        )
+        trade_brand = st.text_input(
+            "اسم البراند التجاري لإصدار الفاتورة:",
+            "منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف",
+        )
+        st.markdown(
+            f"""
+        <div class="sack-tag">
+            <img src="{st.session_state['active_animal_img']}" class="animal-banner-img">
+            <h2 style="text-align: center; margin-top:0;">🌟 {trade_brand} 🌟</h2>
+            <h3 style="text-align: center; color: #c62828; margin-top:0; font-weight: bold;">الاختصاصي م. عبد القادر إسماعيل تاور</h3>
+            <p style="text-align: center; font-weight: bold; background-color:#e8f5e9; padding:6px; color:#1b5e20;">🎯 اختصاصي الإنتاج الحيواني | علف مخصص لـ: {st.session_state['active_stage_title']} | نسبة البروتين المستهدفة: {st.session_state['active_cp_tag']:.1f}% | طاقة النشاء (SE): {st.session_state['active_se_tag']:.1f} وحدة</p>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+    # خانة تعليقات المختصين والزملاء
+    with tabs[5]:
+        st.markdown(
+            '<div class="section-title">💬 قناة التواصل والتعليقات الخاصة بالزملاء والمختصين</div>',
+            unsafe_allow_html=True,
+        )
+        st.markdown("### 📝 دفتر الملاحظات الفنية المشتركة لتركيب العلائق:")
+
+        st.text_area(
+            "التعليقات الحالية:",
+            value=st.session_state["shared_comments"],
+            height=200,
+            disabled=True,
+        )
+
+        new_comment = st.text_input("✍️ أكتب تعليقك الفني أو ملاحظتك التركيبية هنا لجهازك:")
+        if st.button("📌 حفظ ونشر التعليق للزملاء"):
             if new_comment.strip():
-                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-                role_name = st.session_state.get("user_role", "زائر")
-                st.session_state["shared_comments"] += f"\n• [{role_name} - {timestamp}]: {new_comment.strip()}"
-                st.success("تم نشر التعليق")
+                prefix = (
+                    "• [توجيه الاختصاصي م. عبد القادر إسماعيل تاور]"
+                    if st.session_state["user_role"] == "owner"
+                    else "• [ملاحظة مختص]"
+                )
+                st.session_state["shared_comments"] += f"{prefix}: {new_comment.strip()}\n"
+                st.success("تمت إضافة الملاحظة لدفتر التعليقات الفني بنجاح!")
+                time.sleep(0.5)
                 st.rerun()
 
-# ==========================================
-# التبويب الأخير: الدليل
-# ==========================================
+# ====================================================================
+# 🗂️ التبويب المطور: دليل المستخدم في شكل كتيب رقمي جميل ومنسق
+# ====================================================================
+support_tab_index = (
+    6 if st.session_state["user_role"] in ["owner", "specialist"] else 1
+)
+with tabs[support_tab_index]:
+    st.markdown(
+        '<div class="section-title">📖 كتيب دليل المستخدم والتقانة الفنية للمنصة</div>',
+        unsafe_allow_html=True,
+    )
 
-with tabs[-1]:
-    st.markdown('<div class="section-title">📖 دليل المستخدم</div>', unsafe_allow_html=True)
-    
-    st.markdown("""
-    <div style="background:#f5f5f5; padding:25px; border-radius:15px;">
-    <h3>📌 دليل استخدام منصة تاور العلمية</h3>
-    
-    <h4>🔑 أكواد الدخول:</h4>
-    <p>- 👑 المالك: <b>202687</b><br>- 🔬 المختصون: <b>2020</b><br>- 🌾 المربون: <b>2026</b></p>
-    
-    <h4>📧 إرسال الكود للمالك:</h4>
-    <p>يوجد زر في أعلى الصفحة وأسفلها لإرسال نسخة كاملة من الكود إلى بريد المالك الإلكتروني.</p>
-    
-    <h4>⚙️ طريقة استخدام المحرك:</h4>
-    <p>1. حدد الدولة والمدينة (يتم تحديث الأسعار تلقائياً)<br>
-    2. اختر القطاع الحيواني والإنتاجية<br>
-    3. حدد نسب البروتين ومعادل النشاء<br>
-    4. اختر المكونات العلفية<br>
-    5. اضغط "تشغيل المحرك" للحصول على التركيبة المثلى</p>
-    
-    <h4>📞 الدعم الفني:</h4>
-    <p>واتساب: +249123533489<br>بريد: abukram128@gmail.com</p>
-    
-    <hr>
-    <p style="text-align:center;">© 2026 منصة تاور العلمية | الإصدار 5.0</p>
+    col_guide, col_actions = st.columns([0.65, 0.35])
+
+    with col_guide:
+        st.markdown(
+            """
+        <div class="manual-book">
+            <div style="text-align: center; border-bottom: 2px double #2c3e50; padding-bottom: 15px; margin-bottom: 20px;">
+                <h2 style="color: #2e7d32; margin: 0;">📖 الكتيب الرقمي الذكي لإدارة وتشغيل المنصة</h2>
+                <p style="color: #7f8c8d; font-style: italic; margin: 5px 0 0 0;">إصدار هندسي محدث بأحدث تقنيات العرض لعام 2026</p>
+                <p style="color: #2c3e50; font-weight: bold; margin: 5px 0 0 0;">المشرف العام: الاختصاصي م. عبد القادر إسماعيل تاور</p>
+            </div>
+            
+            <div class="book-chapter">📌 التبويب الأول: الرؤية التقنية والهندسية للمنصة ومحددات الـ DP والـ SE</div>
+            <div class="book-body">
+                تعتمد <b>منصة تاور العلمية</b> في إصدارها الحالي المطور على معايير التغذية الدقيقة المعتمدة عالمياً. 
+                يتم صياغة قيود الاستمثال الخطي عبر مكتبة <code>SciPy</code> بالاعتماد على خيارين متقدمين: <b>البروتين الخام الكيميائي</b>، أو <b>البروتين المهضوم الحقيقي (Digestible Protein)</b> كحاصل ضرب نسبة البروتين الخام في معامل الهضم العضوي لكل خامة، بالتكامل مع قيود <b>معادل النشاء (Starch Equivalent)</b> والأحماض الأمينية المهضومة لتقييم كفاءة طاقة العلف لتلافي عيوب الحسابات العشوائية التقليدية.
+            </div>
+            
+            <div class="book-chapter">📌 التبويب الثاني: خارطة الطريق الشاملة للمكونات (Ingredients Matrix)</div>
+            <div class="book-body">
+                تم تصنيف المواد العلفية داخل المنصة بمرونة تامة لتشمل:<br>
+                1. <b>الحبوب ومصادر الطاقة:</b> كالذرة البيضاء وسورجم الفتريتة المحسن لرفع مستويات طاقة النشاء والتمثيل الغذائي.<br>
+                2. <b>الأكساب والبروتينات البديلة:</b> كسب زهرة الشمس (Sunflower Seed Cake) مدمج ومعاير برمجياً بمحددات هضم صارمة لضمان حماية الحيوان وتخفيض التكلفة علمياً.<br>
+                3. <b>الإضافات والأملاح الدقيقة:</b> بريمكسات متخصصة، وأحماض أمينية نقية لتأمين التوازن البيولوجي.
+            </div>
+            
+            <div class="book-chapter">📌 التبويب الثالث: الوحدات الإنتاجية المتخصصة (Sectors Hub)</div>
+            <div class="book-body">
+                تم تبويب المنصة إلى واجهات برمجية منفصلة لسهولة الحركة والملاحة الفيلقية:<br>
+                • <b>قطاع الأغنام والماعز المطور:</b> يدعم تماماً الفصل البرمجي الذكي بين الذكور (خط التسمين وحسابات النمو السريع) والإناث (خطوط إنتاج اللبن وغزارة الألبان، خطوط الحمل والدفع الغذائي للنعاج والعنزات).<br>
+                • <b>قطاع الدواجن والطيور:</b> يدعم دواجن التسمين، البياض، وطائر السمان حسب فترات النمو (بادي، نامي، ناهي).<br>
+                • <b>قطاع المجترات والأبقار:</b> مخصص لتسمين اللحوم الحمراء أو غزارة إدرار الألبان والتحكم بالكرش.<br>
+                • <b>قطاع الخيول والفروسية:</b> مخصص لأعلاف طاقة الجري أو أمهار نامية صغيرة.
+            </div>
+            
+            <div class="book-chapter">📌 التبويب الرابع: خطوات تشغيل المنصة (من المدخلات إلى النتائج)</div>
+            <div class="book-body">
+                تتبع المنصة تقنية "الخطوات الذكية المرنة" لمنع الأخطاء الحقلية البيدرية:<br>
+                <b>الخطوة 1:</b> حدد القطاع والنوع الإنتاجي من لوحة التحكم ليقوم المحرك بشحن الاحتياجات القياسية للبروتين تلقائياً.<br>
+                <b>الخطوة 2:</b> اختر الخامات المتوفرة بالمستودع لديك وقم بوضع الأسعار الحالية للسوق المحلي.<br>
+                <b>الخطوة 3:</b> اضغط على زر <i>تشغيل محرك الاستمثال الخطي</i> لتقوم المنصة بمعالجة الاحتمالات خلال أجزاء من الثانية والوصول للخلطة الأقل تكلفة.<br>
+                <b>الخطوة 4:</b> استعرض تقرير فحص العلل، ثم قم بطباعة ديباجة الجوال أو تصدير التقرير الفني المباشر.
+            </div>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+
+    with col_actions:
+        st.markdown("### 💬 قنوات التفاعل والاستشارات الفنية:")
+        st.markdown(
+            "يمكنك إرسال استشارتك العلفية أو التعليق على البرنامج والتحسينات المطلوبة عبر القنوات التالية:"
+        )
+
+        st.link_button(
+            "📝 إرسال تعليق أو طلب استشارة (نموذج جوجل)",
+            GOOGLE_FORM_URL,
+            use_container_width=True,
+        )
+
+        welcome_msg = "السلام عليكم م. عبد القادر، أود الحصول على استشارة فنية بخصوص تركيب الأعلاف وحساب العلائق عبر منصة تاور العلمية..."
+        encoded_msg = urllib.parse.quote(welcome_msg)
+        whatsapp_link = f"https://wa.me/{WHATSAPP_NUMBER}?text={encoded_msg}"
+        st.link_button(
+            "💬 تواصل واستشارة مباشرة عبر الواتساب",
+            whatsapp_link,
+            use_container_width=True,
+        )
+
+        st.markdown(
+            "<br><b>📢 انشر البرنامج وشارك المعرفة مع زملائك المربين والمهندسين:</b>",
+            unsafe_allow_html=True,
+        )
+
+        share_text_base = "أستخدم الآن منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف لحساب العلائق بأقل تكلفة ودقة علمية عالية، تحت إشراف م. عبد القادر إسماعيل تاور."
+        encoded_share_text = urllib.parse.quote(share_text_base)
+
+        col_wa, col_fb = st.columns(2)
+        with col_wa:
+            st.link_button(
+                "🟢 مشاركة عبر الواتساب",
+                f"https://wa.me/?text={encoded_share_text}",
+                use_container_width=True,
+            )
+        with col_fb:
+            st.link_button(
+                "🔵 مشاركة عبر فيسبوك",
+                f"https://www.facebook.com/sharer/sharer.php?u=https://yourplatform.com&quote={encoded_share_text}",
+                use_container_width=True,
+            )
+
+# ====================================================================
+# 1. نظام حفظ وأرشفة السورس كود - مؤمن بالكامل لبريد المالك فقط
+# ====================================================================
+if st.session_state["user_role"] == "owner":
+    st.markdown(
+        "<br><hr style='border-top: 1px dashed #2e7d32;'>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        "<h3 style='color: #1565C0; text-align:right;'>📨 أرشفة شفرة المصدر البرمجية للمنصة</h3>",
+        unsafe_allow_html=True,
+    )
+
+    col_mail_info, col_btn = st.columns([0.7, 0.3])
+    with col_mail_info:
+        st.info(
+            f"🔒 حماية الخصوصية نشطة: سيتم إرسال ملف الكود مباشرة إلى البريد الشخصي المثبت للمالك فقط: ({OWNER_EMAIL})"
+        )
+
+    with col_btn:
+        st.markdown("<div style='padding-top: 5px;'></div>", unsafe_allow_html=True)
+        if st.button(
+            "إرسال نسخة الكود للمالك 🚀",
+            use_container_width=True,
+            type="secondary",
+        ):
+            with st.spinner("جاري تأمين الاتصال السحابي بالخادم وإرسال السورس كود..."):
+                if send_code_to_mail(OWNER_EMAIL):
+                    st.success(
+                        f"📥 تم إرسال السورس كود المحدث بأمان كملف (.py) إلى بريدك الهندسي المعتمد."
+                    )
+
+st.markdown("</div>", unsafe_allow_html=True)
+
+# التوقيع المصغر الثابت بأسفل الشاشة بالمسمى الجديد
+st.markdown(
+    """
+    <div class="mini-left-signature">
+        👨‍🔬 الاختصاصي م. عبد القادر إسماعيل تاور © 2026 | منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف
     </div>
-    """, unsafe_allow_html=True)
-
-# ==========================================
-# تذييل الصفحة مع أزرار إضافية
-# ==========================================
-
-st.markdown("<hr>", unsafe_allow_html=True)
-
-col_f1, col_f2, col_f3 = st.columns(3)
-
-with col_f1:
-    if st.button("💾 نسخ احتياطي", use_container_width=True):
-        with st.spinner("جاري الإنشاء..."):
-            CODE_SENDER.send_code_to_email(OWNER_EMAIL, "نسخة من التذييل")
-            st.success("✅ تم إرسال النسخة")
-
-with col_f2:
-    share_text = "منصة تاور العلمية للانتاج الحيواني وتركيب الاعلاف"
-    st.link_button("📢 مشاركة", f"https://wa.me/?text={urllib.parse.quote(share_text)}", use_container_width=True)
-
-with col_f3:
-    st.markdown(f"<p style='text-align:left;'>© 2026 منصة تاور | الإصدار 5.0</p>", unsafe_allow_html=True)
-
-st.markdown('</div>', unsafe_allow_html=True)
-
-# ==========================================
-# تسجيل الخروج
-# ==========================================
-
-if st.sidebar.button("🚪 تسجيل الخروج", use_container_width=True):
-    log_activity("logout", "تسجيل خروج")
-    for key in list(st.session_state.keys()):
-        del st.session_state[key]
-    st.rerun()
-
-st.sidebar.markdown("---")
-st.sidebar.markdown("### ℹ️ معلومات الجلسة")
-st.sidebar.markdown(f"- **الدور:** {st.session_state.get('user_role', 'زائر')}")
-st.sidebar.markdown(f"- **IP:** {client_ip}")
-st.sidebar.markdown(f"- **التوقيت:** {datetime.now().strftime('%H:%M:%S')}")
-
-# ==========================================
-# نهاية الكود
-# ==========================================
+    """,
+    unsafe_allow_html=True,
+)
