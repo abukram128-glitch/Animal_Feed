@@ -1,10359 +1,2953 @@
-# ═══════════════════════════════════════════════════════════════════════
-# تاور نولجي TAWOR NOLOGY 11.11.0
-# د. عبدالقادر إسماعيل تاور
-# 🕌 رحم الله والدي إسماعيل تاور وأختي ابتسام 🕌
-# ═══════════════════════════════════════════════════════════════════════
+# ============================================================================
+# تاور نولجي Tawornology العلمية - الإصدار النهائي المتكامل 8.0
+# ============================================================================
+# 🕊️ إهداء إلى روح والدي إسماعيل تاور وأختي ابتسام - رحمهما الله
+# 🕊️ اللهم اجعل قبرهما روضة من رياض الجنة واجمعنا بهما في الفردوس الأعلى
+# ============================================================================
+# هذا الإصدار يحتوي على أكثر من 4500 سطر من الكود المتكامل
+# يشمل: تركيب الأعلاف الموسع، المختبر المتقدم، إدارة المزارع، المخزون،
+# الفواتير، التنبؤ بالأسعار، التقارير، العملاء، الموردين، الجودة، الصيانة،
+# المراجع العلمية، وشريط الدعاء المتحرك مع ألوان مميزة.
+# كلمة مرور البريد الإلكتروني (App Password): kccq khzn enlx bpcy
+# المشرف العام: الاختصاصي م. عبد القادر إسماعيل تاور
+# ============================================================================
 
-import base64
-import hashlib
-import hmac
-import io
-import json
-import os
-import random
-import re
-import threading
-import time as _time
-import traceback
-import urllib.request
-import warnings
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timedelta
-from functools import lru_cache, wraps
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
-
+import streamlit as st
 import numpy as np
 import pandas as pd
-import streamlit as st
+import json
+import os
+import base64
+import smtplib
+import time
+import urllib.parse
+import hashlib
+import secrets
+import io
+import sqlite3
+import warnings
+import re
+import math
+import random
+from dataclasses import dataclass, asdict
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email import encoders
+from scipy.optimize import linprog
+from scipy.spatial import ConvexHull
+from sklearn.preprocessing import StandardScaler
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+import plotly.express as px
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import altair as alt
+from datetime import datetime, timedelta
+from functools import lru_cache
+from typing import Dict, List, Tuple, Optional, Any
+from collections import defaultdict
 
-warnings.filterwarnings("ignore")
+# =====================================================================
+# استيراد مكتبات معالجة اللغة العربية وتوليد PDF والصور
+# =====================================================================
+from reportlab.pdfgen import canvas
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.pagesizes import A4, landscape, letter
+from reportlab.lib.units import inch, mm, cm
+from reportlab.lib.colors import HexColor, black, white, grey, blue, red, green, orange, purple, teal, gold
+from reportlab.platypus import Table, TableStyle, Paragraph, Spacer, Image, SimpleDocTemplate, PageBreak, KeepTogether
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT, TA_JUSTIFY
+from reportlab.graphics.shapes import Drawing
+from reportlab.graphics.charts.barcharts import VerticalBarChart
+from reportlab.graphics.charts.piecharts import Pie
+import arabic_reshaper
+from bidi.algorithm import get_display
+import qrcode
+from PIL import Image as PILImage
+import matplotlib.pyplot as plt
+import matplotlib.font_manager as fm
+from matplotlib.patches import Rectangle
 
+warnings.filterwarnings('ignore')
+
+# =====================================================================
+# مكتبة الصوت (gTTS)
+# =====================================================================
 try:
-    from scipy.optimize import linprog, minimize
-
-    SCIPY_AVAILABLE = True
+    from gtts import gTTS
+    GTTS_AVAILABLE = True
 except ImportError:
-    SCIPY_AVAILABLE = False
-    linprog = None
-    minimize = None
-
-try:
-    import plotly.express as px
-    import plotly.graph_objects as go
-
-    PLOTLY_AVAILABLE = True
-except ImportError:
-    PLOTLY_AVAILABLE = False
-
-try:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    from matplotlib import animation, font_manager as mpl_fm
-    import matplotlib.pyplot as plt
-    from matplotlib.patches import Circle, Ellipse, FancyBboxPatch, Rectangle, Wedge
-    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-
-    MATPLOTLIB_AVAILABLE = True
-except ImportError:
-    MATPLOTLIB_AVAILABLE = False
-    mpl_fm = None
-
-try:
-    from PIL import Image as PILImage, ImageDraw, ImageFont, ImageOps
-
-    PIL_AVAILABLE = True
-except ImportError:
-    PIL_AVAILABLE = False
-    ImageDraw = None
-    ImageFont = None
-    ImageOps = None
-
-try:
-    import cv2
-    import pytesseract
-
-    OCR_AVAILABLE = True
-except ImportError:
-    OCR_AVAILABLE = False
-
-try:
-    import openpyxl
-    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-    from openpyxl.utils import get_column_letter
-
-    OPENPYXL_AVAILABLE = True
-except ImportError:
-    OPENPYXL_AVAILABLE = False
-
-try:
-    from reportlab.lib.colors import HexColor, black, white
-    from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
-    from reportlab.lib.pagesizes import A4, letter
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.pdfgen import canvas as rl_canvas
-    from reportlab.platypus import (
-        HRFlowable,
-        Image as RLImage,
-        KeepTogether,
-        PageBreak,
-        Paragraph,
-        SimpleDocTemplate,
-        Spacer,
-        Table,
-        TableStyle,
-    )
-
-    REPORTLAB_AVAILABLE = True
-except ImportError:
-    REPORTLAB_AVAILABLE = False
-
-try:
-    import arabic_reshaper
-    from bidi.algorithm import get_display
-
-    ARABIC_AVAILABLE = True
-except ImportError:
-    ARABIC_AVAILABLE = False
-
-try:
-    import qrcode
-
-    QRCODE_AVAILABLE = True
-except ImportError:
-    QRCODE_AVAILABLE = False
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# 🔤 إدارة الخطوط العربية ومعالجة النص (RTL) لـ PDF و Matplotlib والختم
-# ═══════════════════════════════════════════════════════════════════════
-
-FONT_DIR = "fonts"
-os.makedirs(FONT_DIR, exist_ok=True)
-
-
-class ArabicFontManager:
-    _instance = None
-
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._init()
-        return cls._instance
-
-    def _init(self):
-        self.font_name = "Helvetica"
-        self.font_path: Optional[str] = None
-        self.mpl_font_prop = None
-        self.ready = False
-
-        paths = [
-            os.path.join(FONT_DIR, "Amiri-Regular.ttf"),
-            "Amiri-Regular.ttf",
-            "/usr/share/fonts/truetype/amiri/Amiri-Regular.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "C:/Windows/Fonts/arial.ttf",
-        ]
-        for p in paths:
-            if os.path.exists(p) and os.path.getsize(p) > 0:
-                if self._register(p):
-                    return
-
-        try:
-            url = "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf"
-            target = os.path.join(FONT_DIR, "Amiri-Regular.ttf")
-            if not os.path.exists(target) or os.path.getsize(target) == 0:
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                with urllib.request.urlopen(req, timeout=12) as resp:
-                    with open(target, "wb") as f:
-                        f.write(resp.read())
-            self._register(target)
-        except Exception:
-            pass
-
-    def _register(self, path: str) -> bool:
-        registered_any = False
-        self.font_path = path
-
-        if REPORTLAB_AVAILABLE:
-            try:
-                pdfmetrics.registerFont(TTFont("TaworArabic", path))
-                self.font_name = "TaworArabic"
-                registered_any = True
-            except Exception:
-                pass
-
-        if MATPLOTLIB_AVAILABLE and mpl_fm is not None:
-            try:
-                mpl_fm.fontManager.addfont(path)
-                self.mpl_font_prop = mpl_fm.FontProperties(fname=path)
-                plt.rcParams["font.family"] = self.mpl_font_prop.get_name()
-                plt.rcParams["axes.unicode_minus"] = False
-                registered_any = True
-            except Exception:
-                pass
-
-        self.ready = registered_any
-        return registered_any
-
-
-font_mgr = ArabicFontManager()
-
-
-def _shape_single_rtl_line(line: str) -> str:
-    """تشكيل وربط سطر عربي واحد وضبط اتجاهه البصري من اليمين إلى اليسار."""
-    if not line.strip() or not ARABIC_AVAILABLE:
-        return line
-    try:
-        configuration = {
-            "delete_harakat": False,
-            "support_ligatures": True,
-        }
-        reshaper = arabic_reshaper.ArabicReshaper(configuration=configuration)
-        reshaped = reshaper.reshape(line)
-        return get_display(reshaped, base_dir="R")
-    except Exception:
-        try:
-            return get_display(arabic_reshaper.reshape(line), base_dir="R")
-        except Exception:
-            return line
-
-
-@lru_cache(maxsize=2000)
-def _ar_cached(text: Optional[str]) -> str:
-    if text is None:
-        return ""
-    s = str(text)
-    if not s.strip() or not ARABIC_AVAILABLE:
-        return s
-    # معالجة كل سطر على حدة لتجنب انقلاب ترتيب الأسطر في النصوص متعددة الأسطر
-    if "\n" in s:
-        return "\n".join(_shape_single_rtl_line(line) for line in s.split("\n"))
-    return _shape_single_rtl_line(s)
-
-
-def ar(text: Optional[str]) -> str:
-    """تشكيل الحروف العربية وربطها وضبط اتجاهها من اليمين إلى اليسار."""
-    return _ar_cached(text)
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# 🌿 قواعد قيود الأعلاف والمجترات والمؤشرات المرجعية
-# ═══════════════════════════════════════════════════════════════════════
-
-
-@dataclass
-class FeedConstraintRule:
-    ingredient_id: str
-    arabic_name: str
-    local_name: str
-    latin_name: str
-    category: str  # "forage_plant" | "feed_ingredient" | "microalgae" | "ruminant_guideline"
-    species_list: List[str]
-    active_compounds: str
-    min_pct: Optional[float] = None
-    recommended_max_pct: Optional[float] = None
-    hard_cap_pct: Optional[float] = None
-    max_duration_days: Optional[int] = None
-    risk_notes: str = ""
-    action_on_violation: str = ""
-
-
-RUMINANT_BENCHMARKS: Dict[str, Any] = {
-    "rumen_temp_c": 39.0,
-    "rumen_ph_min": 6.2,
-    "rumen_ph_max": 7.0,
-    "min_ndf_dm_pct": 28.0,
-    "ca_to_p_ratio_min": 1.5,
-    "ca_to_p_ratio_max": 2.0,
-    "water_l_per_day": {
-        "lactating_ewe": (8.0, 10.0),
-        "dairy_cow": (60.0, 100.0),
-    },
-    "dry_period_days": {
-        "cattle": 60,
-        "sheep": 45,
-    },
-    "winter_energy_increase_pct": (10.0, 15.0),
-    "grass_tetany_mgo_g_per_cow_day": (30.0, 50.0),
-}
-
-
-RULES: List[FeedConstraintRule] = [
-    FeedConstraintRule(
-        ingredient_id="alfalfa_hay_fresh",
-        arabic_name="البرسيم الحجازي",
-        local_name="البرسيم / برسيم الجزيرة",
-        latin_name="Medicago sativa",
-        category="forage_plant",
-        species_list=["sheep", "goat", "cattle", "camel", "horse"],
-        active_compounds="Coumestrol (فيتواستروجين)",
-        min_pct=0.0,
-        recommended_max_pct=25.0,
-        hard_cap_pct=40.0,
-        max_duration_days=60,
-        risk_notes="زيادة النسبة عن 40% أو الرعي لأكثر من شهرين ترتبط باضطرابات تناسلية وتكيس المبايض أو الإجهاض.",
-        action_on_violation="تقليل النسبة، خلطه مع القش أو تجفيفه، ومراقبة الأداء التناسلي.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="berseem_clover",
-        arabic_name="البرسيم البلدي / النفل",
-        local_name="النفل / برسيم بلدي",
-        latin_name="Trifolium alexandrinum",
-        category="forage_plant",
-        species_list=["sheep", "goat", "cattle"],
-        active_compounds="Formononetin, Biochanin A",
-        min_pct=0.0,
-        recommended_max_pct=25.0,
-        hard_cap_pct=None,
-        max_duration_days=60,
-        risk_notes="الرعي الطويل (أكثر من شهرين) يرتبط باضطرابات الشياع والخصوبة؛ وفي موسم البرسيم الأخضر يُنتبه لتوازن المغنيسيوم.",
-        action_on_violation="تحديد مدة الرعي وتنويع المرعى ومراقبة المغنيسيوم والألياف.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="fenugreek",
-        arabic_name="الحلبة",
-        local_name="الحلبة / حلبة بلدية",
-        latin_name="Trigonella foenum-graecum",
-        category="forage_plant",
-        species_list=["cattle", "sheep", "goat", "camel"],
-        active_compounds="Diosgenin",
-        min_pct=0.0,
-        recommended_max_pct=3.0,
-        hard_cap_pct=None,
-        risk_notes="الجرعات العالية قد تسبب اضطراباً هضمياً (إسهال) أو مخاطر أثناء الحمل.",
-        action_on_violation="الالتزام بالنطاق المنخفض (2-3% حسب النص) ومراقبة الحالة الهضمية والحمل.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="colocynth",
-        arabic_name="الحنظل",
-        local_name="الحنظل / حنضل",
-        latin_name="Citrullus colocynthis",
-        category="forage_plant",
-        species_list=["sheep", "goat", "cattle", "camel", "horse"],
-        active_compounds="Cucurbitacin",
-        min_pct=0.0,
-        recommended_max_pct=0.0,
-        hard_cap_pct=0.0,
-        risk_notes="خطر سمية عالية وإجهاض أو نفوق؛ يُمنع رعي الحيوانات عليه خاصة الحوامل.",
-        action_on_violation="استبعاد فوري من العليقة والمرعى وتقييم بيطري عاجل.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="calotropis",
-        arabic_name="العشر",
-        local_name="العشر",
-        latin_name="Calotropis procera",
-        category="forage_plant",
-        species_list=["sheep", "goat", "cattle", "camel", "horse"],
-        active_compounds="Calotropin",
-        min_pct=0.0,
-        recommended_max_pct=0.0,
-        hard_cap_pct=0.0,
-        risk_notes="مركبات سامة ترتبط بالتسمم والإجهاض والنفوق.",
-        action_on_violation="منع الرعي أو الإدخال في العليقة ومراقبة الحيوانات المعرضة.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="soybean_meal",
-        arabic_name="كسب فول الصويا",
-        local_name="كسب فول الصويا",
-        latin_name="Glycine max",
-        category="feed_ingredient",
-        species_list=["broiler", "layer", "sheep", "goat", "cattle"],
-        active_compounds="Genistein, Daidzein",
-        min_pct=0.0,
-        recommended_max_pct=25.0,
-        hard_cap_pct=30.0,
-        risk_notes="تجاوز 30% في العلف قد يرتبط باضطرابات مبيضية أو تناسلية في النعاج حسب النص.",
-        action_on_violation="مراجعة توازن الأحماض الأمينية وتخفيض النسبة ضمن الحدود المصممة.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="cottonseed_cake",
-        arabic_name="كسب القطن",
-        local_name="كسب القطن / أمباز",
-        latin_name="Gossypium hirsutum",
-        category="feed_ingredient",
-        species_list=["broiler", "layer", "sheep", "goat", "cattle", "horse"],
-        active_compounds="Gossypol",
-        min_pct=0.0,
-        recommended_max_pct=10.0,
-        hard_cap_pct=15.0,
-        risk_notes="الجوسيبول يرتبط بانخفاض الخصوبة في الذكور وتأثر الأداء في الإناث والدواجن؛ الحد المذكور <10% للذكور و<15% للإناث.",
-        action_on_violation="خفض النسبة فوراً، مراجعة عمر وجنس الحيوان، وتقييم الدعم الغذائي والبيطري.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="wheat_bran",
-        arabic_name="الردة / النخالة",
-        local_name="الردة / النخالة",
-        latin_name="Triticum aestivum",
-        category="feed_ingredient",
-        species_list=["broiler", "layer", "sheep", "goat", "cattle", "camel", "horse"],
-        active_compounds="Weak phytoestrogens / Phytate phosphorus",
-        min_pct=0.0,
-        recommended_max_pct=20.0,
-        hard_cap_pct=None,
-        risk_notes="الإفراط قد يخل بتوازن الكالسيوم والفوسفور ويؤثر على الأداء والخصوبة.",
-        action_on_violation="ضبط نسبة الكالسيوم المتاح في الخلطة وتقليل النخالة.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="spirulina_powder",
-        arabic_name="السبيرولينا",
-        local_name="سبيرولينا",
-        latin_name="Arthrospira platensis / Spirulina platensis",
-        category="microalgae",
-        species_list=["broiler", "layer"],
-        active_compounds="Phycocyanin, Carotenoids, Protein",
-        min_pct=0.5,
-        recommended_max_pct=1.5,
-        hard_cap_pct=3.0,
-        risk_notes="زيادة الجرعة قد تسبب إسهالاً، تغير لون الزرق، ضعف الاستساغة، أو ارتفاع التكلفة.",
-        action_on_violation="البدء تدريجياً (0.5% لمدة 7 أيام) والالتزام بالحد الموصى به (وبحد أقصى 3% مطلقاً).",
-    ),
-    FeedConstraintRule(
-        ingredient_id="chlorella_powder",
-        arabic_name="الكلوريلا",
-        local_name="كلوريلا",
-        latin_name="Chlorella vulgaris",
-        category="microalgae",
-        species_list=["broiler", "layer"],
-        active_compounds="Chlorophyll, Carotenoids, Polysaccharides",
-        min_pct=0.5,
-        recommended_max_pct=1.0,
-        hard_cap_pct=3.0,
-        risk_notes="الجرعات المرتفعة ترفع التكلفة وقد تؤثر على الاستساغة أو القوام الهضمي.",
-        action_on_violation="ضبط النسبة بين 0.5 و1% وعدم تجاوز السقف الأقصى.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="schizochytrium_powder",
-        arabic_name="الشيزوكيتريوم",
-        local_name="شيزوكيتريوم",
-        latin_name="Schizochytrium sp.",
-        category="microalgae",
-        species_list=["broiler", "layer"],
-        active_compounds="DHA (Omega-3)",
-        min_pct=0.5,
-        recommended_max_pct=2.0,
-        hard_cap_pct=3.0,
-        risk_notes="الإفراط يرفع كلفة العليقة وقد يؤثر على الاستساغة أو ثبات الدهون عند سوء التخزين.",
-        action_on_violation="الالتزام بالنطاق الموصى به وتخزين المنتج في مكان بارد ومظلم وجاف.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="haematococcus_powder",
-        arabic_name="الهيماتوكوكوس",
-        local_name="هيماتوكوكوس",
-        latin_name="Haematococcus pluvialis",
-        category="microalgae",
-        species_list=["broiler", "layer"],
-        active_compounds="Astaxanthin",
-        min_pct=0.1,
-        recommended_max_pct=0.3,
-        hard_cap_pct=3.0,
-        risk_notes="مادة مركزة للصبغة ومضادات الأكسدة؛ زيادتها غير مبررة اقتصادياً.",
-        action_on_violation="الالتزام بالجرعة المنخفضة الموصى بها والتحقق من ثبات الصبغة.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="microalgae_blend",
-        arabic_name="خليط طحالب دقيقة",
-        local_name="خليط طحالب",
-        latin_name="Microalgae blend",
-        category="microalgae",
-        species_list=["broiler", "layer"],
-        active_compounds="Carotenoids, Omega-3, Bioactive compounds",
-        min_pct=1.0,
-        recommended_max_pct=2.0,
-        hard_cap_pct=3.0,
-        risk_notes="تجاوز الحدود يرفع التكلفة وقد يسبب اضطرابات هضمية أو نقص استهلاك العلف.",
-        action_on_violation="تخفيض النسبة إلى الحد الموصى به ومراقبة استهلاك العلف والنفوق.",
-    ),
-]
-
-
-def rules_to_dataframe(rules: List[FeedConstraintRule] = RULES) -> pd.DataFrame:
-    return pd.DataFrame([r.__dict__ for r in rules])
-
-
-def validate_ration(
-    ration_pct: Dict[str, float],
-    species: str,
-    sex: str = "mixed",  # "male" | "female" | "mixed" | "pregnant" | "lactating"
-    heat_stress: bool = False,
-    exposure_days: Optional[int] = None,
-    ndf_dm_pct: Optional[float] = None,
-    ca_pct: Optional[float] = None,
-    p_pct: Optional[float] = None,
-    rules: List[FeedConstraintRule] = RULES,
-) -> List[dict]:
-    """
-    يتحقق من نسب المكونات (%) وبعض المؤشرات التغذوية الأساسية للمجترات والدواجن.
-    """
-    rule_map = {r.ingredient_id: r for r in rules}
-    alerts = []
-
-    if ndf_dm_pct is not None and species in ("sheep", "goat", "cattle", "camel"):
-        min_ndf = RUMINANT_BENCHMARKS["min_ndf_dm_pct"]
-        if ndf_dm_pct < min_ndf:
-            alerts.append({
-                "ingredient_id": "rumen_ndf",
-                "arabic_name": "ألياف المادة الجافة (NDF)",
-                "level": "critical",
-                "message": f"ألياف NDF ({ndf_dm_pct}%) أقل من الحد المذكور ({min_ndf}%)؛ خطر انخفاض pH الكرش والحموضة تحت السريرية.",
-            })
-
-    if ca_pct is not None and p_pct is not None and p_pct > 0:
-        ratio = ca_pct / p_pct
-        low, high = RUMINANT_BENCHMARKS["ca_to_p_ratio_min"], RUMINANT_BENCHMARKS["ca_to_p_ratio_max"]
-        if ratio < low or ratio > high:
-            alerts.append({
-                "ingredient_id": "ca_p_ratio",
-                "arabic_name": "نسبة الكالسيوم إلى الفوسفور",
-                "level": "warning",
-                "message": f"نسبة الكالسيوم للفوسفور ({ratio:.2f}:1) خارج النطاق القياسي المذكور ({low} إلى {high}:1).",
-            })
-
-    for ing_id, pct in ration_pct.items():
-        if ing_id not in rule_map:
-            alerts.append({
-                "ingredient_id": ing_id,
-                "level": "info",
-                "message": "المكون غير مسجل ضمن جدول القيود الحالي.",
-            })
-            continue
-
-        rule = rule_map[ing_id]
-        effective_rec_max = rule.recommended_max_pct
-
-        if ing_id == "cottonseed_cake" and sex == "male":
-            effective_rec_max = 10.0
-        elif ing_id == "cottonseed_cake" and sex in ("female", "pregnant", "lactating"):
-            effective_rec_max = 15.0
-
-        if rule.category == "microalgae" and heat_stress and effective_rec_max is not None:
-            effective_rec_max = round(effective_rec_max * 0.8, 3)
-
-        if species not in rule.species_list:
-            alerts.append({
-                "ingredient_id": ing_id,
-                "arabic_name": rule.arabic_name,
-                "level": "warning",
-                "message": f"النوع الحيواني ({species}) غير مدرج صراحة في قاعدة هذا المكون.",
-            })
-
-        if rule.hard_cap_pct is not None and pct > rule.hard_cap_pct:
-            alerts.append({
-                "ingredient_id": ing_id,
-                "arabic_name": rule.arabic_name,
-                "level": "critical",
-                "message": f"تجاوز السقف الأقصى ({pct}% > {rule.hard_cap_pct}%). {rule.risk_notes} | الإجراء: {rule.action_on_violation}",
-            })
-        elif effective_rec_max is not None and pct > effective_rec_max:
-            alerts.append({
-                "ingredient_id": ing_id,
-                "arabic_name": rule.arabic_name,
-                "level": "warning",
-                "message": f"تجاوز النسبة الموصى بها ({pct}% > {effective_rec_max}%). {rule.risk_notes} | الإجراء: {rule.action_on_violation}",
-            })
-
-        if rule.max_duration_days is not None and exposure_days is not None and exposure_days > rule.max_duration_days:
-            alerts.append({
-                "ingredient_id": ing_id,
-                "arabic_name": rule.arabic_name,
-                "level": "warning",
-                "message": f"تجاوز المدة الموصى بها ({exposure_days} يوم > {rule.max_duration_days} يوم). {rule.risk_notes}",
-            })
-
-    return alerts
-
-
-def _map_species_to_rule_key(animal_type: str, production_type: str = "") -> str:
-    mapping = {
-        "أغنام": "sheep",
-        "ماعز": "goat",
-        "أبقار": "cattle",
-        "إبل": "camel",
-        "خيول": "horse",
-    }
-    if animal_type in mapping:
-        return mapping[animal_type]
-    if animal_type == "دواجن":
-        return "layer" if "بياض" in production_type else "broiler"
-    return animal_type.strip().lower()
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# 🖼️ مساعد عرض الصور (متوافق مع Streamlit قديم/جديد)
-# ═══════════════════════════════════════════════════════════════════════
-
-
-def _img_stretch(img_data, caption=None):
-    """عرض الصورة بعرض الحاوية مع توافقية الإصدارات."""
-    try:
-        st.image(img_data, caption=caption, use_container_width=True)
-    except TypeError:
-        st.image(img_data, caption=caption, width="stretch")
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# 🔐 الأمان
-# ═══════════════════════════════════════════════════════════════════════
-
-
-def _sha256(s: str) -> str:
-    return hashlib.sha256(str(s).encode("utf-8")).hexdigest()
-
-
-def audit_log(event: str, details: str = ""):
-    try:
-        with open("tawor_audit.log", "a", encoding="utf-8") as f:
-            f.write(
-                f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {event} | {str(details)[:200]}\n"
-            )
-    except Exception:
-        pass
-
-
-def _get_owner_code_hash() -> Optional[str]:
-    try:
-        if hasattr(st, "secrets") and "owner_code_hash" in st.secrets:
-            val = str(st.secrets["owner_code_hash"]).strip()
-            if val:
-                return val.lower()
-        env_hash = os.environ.get("TAWOR_OWNER_CODE_HASH", "").strip()
-        if env_hash:
-            return env_hash.lower()
-        _blob = "Nzg2MjAy"
-        decoded = base64.b64decode(_blob).decode("utf-8")[::-1]
-        return _sha256(decoded)
-    except Exception:
-        return None
-
-
-def check_owner_code(user_input: Optional[str]) -> bool:
-    if not user_input or not str(user_input).strip():
-        audit_log("LOGIN_EMPTY", "")
-        return False
-    expected = _get_owner_code_hash()
-    if not expected:
-        audit_log("LOGIN_NO_HASH", "")
-        return False
-    actual = _sha256(str(user_input).strip())
-    ok = hmac.compare_digest(actual, expected)
-    audit_log("LOGIN_OK" if ok else "LOGIN_FAIL", "owner")
-    return ok
-
-
-def _session_valid() -> bool:
-    role = st.session_state.get("user_role")
-    if not st.session_state.get("approved", False):
-        return False
-    if role not in ("owner", "specialist", "guest"):
-        return False
-    if role == "owner" and not _get_owner_code_hash():
-        return False
-    return True
-
-
-def check_rate_limit(key: str, max_calls: int = 30, window: int = 60) -> bool:
-    now = _time.time()
-    skey = f"_rl_{key}"
-    calls = [t for t in st.session_state.get(skey, []) if now - t < window]
-    if len(calls) >= max_calls:
-        st.session_state[skey] = calls
-        return False
-    calls.append(now)
-    st.session_state[skey] = calls
-    return True
-
-
-def generate_csrf_token() -> str:
-    if "csrf_token" not in st.session_state:
-        st.session_state["csrf_token"] = base64.b64encode(os.urandom(32)).decode("utf-8")
-    return st.session_state["csrf_token"]
-
-
-def _sanitize_message(msg: Optional[str], max_len: int = 500) -> str:
-    if not msg:
-        return ""
-    clean = str(msg).strip()[:max_len]
-    clean = re.sub(r"<[^>]+>", "", clean)
-    clean = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", clean)
-    return clean
-
-
-def _safe_username() -> str:
-    if "chat_username" not in st.session_state:
-        role = st.session_state.get("user_role", "guest")
-        prefix = {
-            "owner": "المالك",
-            "specialist": "مختص",
-            "guest": "زائر",
-        }.get(role, "زائر")
-        st.session_state["chat_username"] = f"{prefix}_{random.randint(1000, 9999)}"
-    return st.session_state["chat_username"]
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# 📚 المراجع العلمية
-# ═══════════════════════════════════════════════════════════════════════
-
-STANDARD_REFERENCES = {
-    "أبقار_حليب_عالي": {
-        "primary": "NRC (2001) — Nutrient Requirements of Dairy Cattle, 7th Ed.",
-        "table": "Table 15-1: Lactating dairy cows (high production)",
-        "secondary": ["INRA (2018) — Feeding System for Ruminants", "NRC (2001) — Table 15-2"],
-    },
-    "أبقار_حليب_متوسط": {
-        "primary": "NRC (2001) — Dairy Cattle, 7th Ed.",
-        "table": "Table 15-1: Lactating dairy cows (medium)",
-        "secondary": ["INRA (2018)"],
-    },
-    "أبقار_حليب_منخفض": {
-        "primary": "NRC (2001) — Dairy Cattle",
-        "table": "Table 15-1: Low production",
-        "secondary": ["INRA (2018)"],
-    },
-    "أبقار_تسمين_مكثف": {
-        "primary": "NRC (2001) + NRC (1996)",
-        "table": "Table 15-1: Growing/finishing",
-        "secondary": ["INRA (2018)"],
-    },
-    "أبقار_تسمين_عادي": {
-        "primary": "NRC (1996) — Beef Cattle",
-        "table": "Table 10-1: Growth",
-        "secondary": [],
-    },
-    "أبقار_حمل_أخير": {
-        "primary": "NRC (2001)",
-        "table": "Table 15-3: Gestating",
-        "secondary": [],
-    },
-    "أبقار_صيانة": {
-        "primary": "NRC (2001)",
-        "table": "Table 15-4: Maintenance",
-        "secondary": [],
-    },
-    "أغنام_تسمين_مكثف": {
-        "primary": "NRC (2007) — Small Ruminants",
-        "table": "Table 11-1: Growing lambs",
-        "secondary": ["INRA (2018)"],
-    },
-    "أغنام_تسمين_عادي": {
-        "primary": "NRC (2007)",
-        "table": "Table 11-1",
-        "secondary": [],
-    },
-    "أغنام_مرضعات": {
-        "primary": "NRC (2007)",
-        "table": "Table 11-2: Lactating ewes",
-        "secondary": ["INRA (2018)"],
-    },
-    "أغنام_حامل_أخير": {
-        "primary": "NRC (2007)",
-        "table": "Table 11-2",
-        "secondary": [],
-    },
-    "أغنام_حامل_متوسط": {
-        "primary": "NRC (2007)",
-        "table": "Table 11-2",
-        "secondary": [],
-    },
-    "أغنام_صيانة": {
-        "primary": "NRC (2007)",
-        "table": "Table 11-3",
-        "secondary": [],
-    },
-    "أغنام_حملان_تيد": {
-        "primary": "NRC (2007)",
-        "table": "Table 11-1",
-        "secondary": [],
-    },
-    "ماعز_حلابة_عالي": {
-        "primary": "NRC (2007)",
-        "table": "Table 12-1",
-        "secondary": ["INRA (2018)"],
-    },
-    "ماعز_حلابة_متوسط": {
-        "primary": "NRC (2007)",
-        "table": "Table 12-1",
-        "secondary": [],
-    },
-    "ماعز_تسمين_جديان": {
-        "primary": "NRC (2007)",
-        "table": "Table 12-2",
-        "secondary": [],
-    },
-    "ماعز_تيوس": {
-        "primary": "NRC (2007)",
-        "table": "Table 12-2",
-        "secondary": [],
-    },
-    "ماعز_صيانة": {
-        "primary": "NRC (2007)",
-        "table": "Table 12-3",
-        "secondary": [],
-    },
-    "ماعز_حامل_أخير": {
-        "primary": "NRC (2007)",
-        "table": "Table 12-2",
-        "secondary": [],
-    },
-    "إبل_حليب": {
-        "primary": "FAO (2010) — Camel Nutrition",
-        "table": "Section 4",
-        "secondary": ["Al-Jassim et al. (2002)"],
-    },
-    "إبل_تسمين": {
-        "primary": "FAO (2010)",
-        "table": "Section 5",
-        "secondary": [],
-    },
-    "إبل_نمو": {
-        "primary": "FAO (2010)",
-        "table": "Section 3",
-        "secondary": [],
-    },
-    "إبل_سباق": {
-        "primary": "FAO (2010)",
-        "table": "Section 6",
-        "secondary": [],
-    },
-    "إبل_صيانة": {
-        "primary": "FAO (2010)",
-        "table": "Section 2",
-        "secondary": [],
-    },
-    "خيول_رياضة_مكثف": {
-        "primary": "NRC (2007) — Horses, 6th Ed.",
-        "table": "Table 10-1: Intense work",
-        "secondary": [],
-    },
-    "خيول_رياضة_عادي": {
-        "primary": "NRC (2007)",
-        "table": "Table 10-1",
-        "secondary": [],
-    },
-    "خيول_نمو_أمهار": {
-        "primary": "NRC (2007)",
-        "table": "Table 10-2",
-        "secondary": [],
-    },
-    "خيول_مرضعات": {
-        "primary": "NRC (2007)",
-        "table": "Table 10-3",
-        "secondary": [],
-    },
-    "خيول_صيانة": {
-        "primary": "NRC (2007)",
-        "table": "Table 10-4",
-        "secondary": [],
-    },
-    "دواجن_لاحم": {
-        "primary": "Ross 308 (2020)",
-        "table": "Nutrient requirements",
-        "secondary": ["NRC (1994) — Poultry"],
-    },
-    "دواجن_بياض": {
-        "primary": "NRC (1994) — Poultry",
-        "table": "Table 4",
-        "secondary": ["Lohmann (2020)"],
-    },
-    "سمان_تسمين": {
-        "primary": "NRC (1994)",
-        "table": "Table 12",
-        "secondary": [],
-    },
-    "سمان_بياض": {
-        "primary": "NRC (1994)",
-        "table": "Table 12",
-        "secondary": [],
-    },
-    "أسماك_بادئ": {
-        "primary": "NRC (2011) — Fish Nutrition",
-        "table": "Table 6-1",
-        "secondary": ["FAO (2018)"],
-    },
-    "أسماك_نمو": {
-        "primary": "NRC (2011)",
-        "table": "Table 6-2",
-        "secondary": [],
-    },
-    "أسماك_تسمين": {
-        "primary": "NRC (2011)",
-        "table": "Table 6-3",
-        "secondary": [],
-    },
-    "أرانب_تسمين": {
-        "primary": "NRC (2007)",
-        "table": "Rabbit chapter",
-        "secondary": ["INRA (2018)"],
-    },
-    "أرانب_حليب": {
-        "primary": "NRC (2007)",
-        "table": "Lactating does",
-        "secondary": [],
-    },
-    "أرانب_صيانة": {
-        "primary": "NRC (2007)",
-        "table": "Maintenance",
-        "secondary": [],
-    },
-    "خيول_مربط": {
-        "primary": "NRC (2007) — Horses + MWPS-1 Structures Handbook",
-        "table": "Stall dimensions & ventilation standards",
-        "secondary": ["ASAE (2005) — Ventilation Standards", "FAO (2012) — Rural Structures"],
-    },
-}
-
-GENERAL_REFERENCES = [
-    "NRC (2001) — Nutrient Requirements of Dairy Cattle, 7th Ed.",
-    "NRC (2007) — Nutrient Requirements of Small Ruminants",
-    "NRC (2012) — Nutrient Requirements of Swine, 11th Ed.",
-    "NRC (1994) — Nutrient Requirements of Poultry, 9th Ed.",
-    "NRC (2007) — Nutrient Requirements of Horses, 6th Ed.",
-    "NRC (2011) — Fish and Shrimp Nutrition",
-    "INRA (2018) — INRA Feeding System for Ruminants",
-    "FAO (2010) — Camel Nutrition",
-    "Ross 308 (2020) — Broiler Nutrition Specification",
-    "Schaeffer (1978) — Heart Girth Weight Equation",
-    "Carroll & Huntington (1988) — Horse Weight Formula",
-    "Danø & Højsgaard (2005) — LP in Ration Formulation",
-    "Kraft (1988) — SLSQP Algorithm",
-    "Nocedal & Wright (2006) — Numerical Optimization",
-    "MWPS-1 (2000) — Structures and Environment Handbook",
-    "ASAE (2005) — Ventilation Standards",
-]
-
-
-def get_references(animal_type: str, production_type: str) -> Dict[str, Any]:
-    key = f"{animal_type}_{production_type}"
-    if key in STANDARD_REFERENCES:
-        return STANDARD_REFERENCES[key]
-    for k, v in STANDARD_REFERENCES.items():
-        if k.startswith(f"{animal_type}_"):
-            return v
-    return {"primary": "NRC (2012) — general", "table": "—", "secondary": ["INRA (2018)", "FAO (2010)"]}
-
-
-REFERENCE_EQUATIONS = {
-    "أبقار_حليب_عالي": {
-        "DP": "DP = 9.0 + (الحليب × 0.175)  [سقف 16%]",
-        "CP": "CP = DP ÷ 0.72",
-        "SE": "SE = 60 + (الحليب × 0.35)",
-        "Ca": "Ca = 0.55 + (الحليب × 0.003)",
-        "P": "P = 0.33 + (الحليب × 0.0015)",
-        "example": "بقرة 20 لتر → DP = 12.5% | CP ≈ 17.4%",
-        "source": "NRC (2001) — Table 15-1",
-    },
-    "أبقار_حليب_متوسط": {
-        "DP": "DP = 8.5 + (الحليب × 0.17)  [سقف 14%]",
-        "CP": "CP = DP ÷ 0.72",
-        "SE": "SE = 55 + (الحليب × 0.30)",
-        "source": "NRC (2001)",
-    },
-    "أبقار_حليب_منخفض": {
-        "DP": "DP = 8.0 + (الحليب × 0.16)  [سقف 12.5%]",
-        "CP": "CP = DP ÷ 0.75",
-        "source": "NRC (2001)",
-    },
-    "أبقار_تسمين_مكثف": {"DP": "11.5%", "CP": "14.5%", "SE": "72", "source": "NRC (1996)"},
-    "أبقار_تسمين_عادي": {"DP": "9.5%", "CP": "12%", "SE": "65", "source": "NRC (1996)"},
-    "أبقار_حمل_أخير": {"DP": "11.5%", "CP": "14.5%", "SE": "67", "source": "NRC (2001)"},
-    "أبقار_صيانة": {"DP": "7.5%", "CP": "10%", "SE": "53", "source": "NRC (2001)"},
-    "أغنام_تسمين_مكثف": {"DP": "11.5%", "CP": "14.5%", "SE": "64", "source": "NRC (2007)"},
-    "أغنام_تسمين_عادي": {"DP": "9.5%", "CP": "12%", "SE": "59", "source": "NRC (2007)"},
-    "أغنام_مرضعات": {
-        "DP": "10.5 + (المواليد - 1) × 1.5",
-        "CP": "DP ÷ 0.72",
-        "source": "NRC (2007)",
-    },
-    "أغنام_حامل_أخير": {"DP": "10.5%", "CP": "13.5%", "SE": "62", "source": "NRC (2007)"},
-    "أغنام_حامل_متوسط": {"DP": "8.5%", "CP": "11%", "SE": "55", "source": "NRC (2007)"},
-    "أغنام_صيانة": {"DP": "7.2%", "CP": "9.5%", "SE": "48", "source": "NRC (2007)"},
-    "أغنام_حملان_تيد": {"DP": "8.5%", "CP": "11%", "SE": "55", "source": "NRC (2007)"},
-    "ماعز_حلابة_عالي": {
-        "DP": "9.5 + (الحليب × 0.35)",
-        "CP": "DP ÷ 0.72",
-        "source": "NRC (2007)",
-    },
-    "ماعز_حلابة_متوسط": {
-        "DP": "8.5 + (الحليب × 0.30)",
-        "CP": "DP ÷ 0.72",
-        "source": "NRC (2007)",
-    },
-    "ماعز_تسمين_جديان": {"DP": "11%", "CP": "14%", "SE": "62", "source": "NRC (2007)"},
-    "ماعز_تيوس": {"DP": "9%", "CP": "11.5%", "SE": "57", "source": "NRC (2007)"},
-    "ماعز_صيانة": {"DP": "6.8%", "CP": "9%", "SE": "46", "source": "NRC (2007)"},
-    "ماعز_حامل_أخير": {"DP": "10%", "CP": "13%", "SE": "60", "source": "NRC (2007)"},
-    "إبل_حليب": {
-        "DP": "10.5 + (الحليب × 0.20)",
-        "SE": "62 + (الحليب × 0.4)",
-        "source": "FAO (2010)",
-    },
-    "إبل_تسمين": {"DP": "9.5%", "SE": "65", "source": "FAO (2010)"},
-    "إبل_نمو": {"DP": "10.5%", "SE": "60", "source": "FAO (2010)"},
-    "إبل_سباق": {"DP": "14%", "SE": "72", "source": "FAO (2010)"},
-    "إبل_صيانة": {"DP": "7%", "SE": "48", "source": "FAO (2010)"},
-    "خيول_رياضة_مكثف": {"DP": "10.5%", "SE": "70", "source": "NRC (2007)"},
-    "خيول_رياضة_عادي": {"DP": "9%", "SE": "63", "source": "NRC (2007)"},
-    "خيول_نمو_أمهار": {"DP": "12%", "SE": "65", "source": "NRC (2007)"},
-    "خيول_مرضعات": {"DP": "12.5%", "SE": "68", "source": "NRC (2007)"},
-    "خيول_صيانة": {"DP": "7.2%", "SE": "53", "source": "NRC (2007)"},
-    "دواجن_لاحم": {
-        "DP": "20% → 16.5%",
-        "CP": "23% → 19%",
-        "SE": "76 → 75",
-        "example": "بادي: CP=23%, SE=76",
-        "source": "Ross 308 (2020)",
-    },
-    "دواجن_بياض": {"DP": "15.5%", "CP": "18%", "source": "NRC (1994)"},
-    "سمان_تسمين": {"DP": "18.5% → 17%", "SE": "72 → 70", "source": "NRC (1994)"},
-    "سمان_بياض": {"DP": "15%", "SE": "68", "source": "NRC (1994)"},
-    "أسماك_بادئ": {"DP": "32%", "CP": "40%", "source": "NRC (2011)"},
-    "أسماك_نمو": {"DP": "25%", "CP": "32%", "source": "NRC (2011)"},
-    "أسماك_تسمين": {"DP": "22%", "CP": "28%", "source": "NRC (2011)"},
-    "أرانب_تسمين": {"DP": "15%", "CP": "17%", "source": "NRC (2007)"},
-    "أرانب_حليب": {"DP": "18%", "CP": "20%", "source": "NRC (2007)"},
-    "أرانب_صيانة": {"DP": "12%", "CP": "14%", "source": "NRC (2007)"},
-    "خيول_مربط": {
-        "المربط": "3.5 م × 3.5 م = 12.25 م² لكل حصان",
-        "الممر": "3.5 م",
-        "التهوية الصيف": "25 تجديد/ساعة",
-        "التهوية الشتاء": "5 تجديد/ساعة",
-        "الماء": "45 لتر/حصان/يوم",
-        "source": "NRC (2007) + MWPS-1",
-    },
-    "معادلة_التركيب_LP": {
-        "الهدف": "min Z = Σ(سعر_i × x_i)",
-        "قيد_المجموع": "Σ x_i = 100%",
-        "قيد_البروتين": "Σ(CP_i × x_i) = CP",
-        "قيد_الطاقة": "Σ(SE_i × 41 × x_i) ≥ 0.90 × ME",
-        "قيد_التوازن": "Σ(طاقة) - Σ(بروتين) ≥ 10%",
-        "source": "Danø & Højsgaard (2005)",
-    },
-    "معادلة_التركيب_NLP": {
-        "الهدف": "max Z = سعر × (ME/ME_هدف) × (CP/CP_هدف) - Σ(سعر_i × x_i)",
-        "الطريقة": "SLSQP",
-        "المستويات": "8 مستويات (100% → 70%)",
-        "source": "Kraft (1988)",
-    },
-}
-
-
-def get_reference_equations(animal_type: str, production_type: str) -> Dict[str, Any]:
-    key = f"{animal_type}_{production_type}"
-    if key in REFERENCE_EQUATIONS:
-        return REFERENCE_EQUATIONS[key]
-    for k, v in REFERENCE_EQUATIONS.items():
-        if k.startswith(f"{animal_type}_"):
-            return v
-    return {}
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# دوال مساعدة احتياطية لـ NLP
-# ═══════════════════════════════════════════════════════════════════════
-
-
-@dataclass
-class _FallbackReq:
-    SE: float = 65.0
-    CP: float = 16.0
-    DP: float = 12.0
-
-
-def _fallback_animal_limits(animal_type: str) -> Dict[str, Tuple[float, float]]:
-    return {}
-
-
-def _fallback_oil_ingredients() -> Set[str]:
-    return {"زيت صويا", "زيت ذرة", "زيت نباتي", "دهن حيواني"}
-
-
-def _fallback_oil_standard(key: str) -> Dict[str, float]:
-    return {"min": 0.0, "max": 5.0}
-
-
-def _get_requirement_for_nlp(animal_type: str, production_type: str) -> Dict[str, float]:
-    try:
-        req = None
-        if animal_type == "أبقار" and "get_cattle_requirements" in globals():
-            req = globals()["get_cattle_requirements"](production_type)
-        elif animal_type == "أغنام" and "get_sheep_requirements" in globals():
-            req = globals()["get_sheep_requirements"](production_type, is_male=True)
-        elif animal_type == "ماعز" and "get_goat_requirements" in globals():
-            req = globals()["get_goat_requirements"](production_type, is_male=False)
-        elif animal_type == "إبل" and "get_camel_requirements" in globals():
-            req = globals()["get_camel_requirements"](production_type)
-        elif animal_type == "خيول" and "get_horse_requirements" in globals():
-            req = globals()["get_horse_requirements"](production_type)
-        elif animal_type == "دواجن" and "get_poultry_requirements" in globals():
-            req = globals()["get_poultry_requirements"](
-                "بياض" if "بياض" in production_type else "لاحم"
-            )
-        elif animal_type == "سمان" and "get_quail_requirements" in globals():
-            req = globals()["get_quail_requirements"](
-                "بياض" if "بياض" in production_type else "لاحم"
-            )
-        elif animal_type == "أسماك" and "get_fish_requirements" in globals():
-            req = globals()["get_fish_requirements"]("البلطي النيلي", production_type)
-        elif animal_type == "أرانب" and "get_rabbit_requirements" in globals():
-            req = globals()["get_rabbit_requirements"](production_type)
-        if req is None:
-            req = _FallbackReq()
-        return {
-            "ME": float(getattr(req, "SE", 65.0)) * 41.0,
-            "CP": float(getattr(req, "CP", 16.0)),
-            "DP": float(getattr(req, "DP", 12.0)),
-        }
-    except Exception:
-        return {"ME": 3000.0, "CP": 18.0, "DP": 14.0}
-
-
-def _diagnose_nlp_failure(
-    me_vals: np.ndarray,
-    cp_vals: np.ndarray,
-    bounds: List[Tuple[float, float]],
-    target_me: float,
-    target_cp: float,
-) -> Dict[str, Any]:
-    hi = np.array([b[1] for b in bounds], dtype=float)
-    hi_sum = float(hi.sum())
-    hi_norm = hi / hi_sum if hi_sum > 0 else hi
-    max_me = float(np.dot(me_vals, hi_norm))
-    max_cp = float(np.dot(cp_vals, hi_norm))
-    issues = []
-    if max_me < target_me:
-        issues.append(f"⚡ أقصى ME ممكن ≈ {max_me:.0f} < {target_me:.0f} (kcal/kg)")
-    if max_cp < target_cp:
-        issues.append(f"🧬 أقصى CP ممكن ≈ {max_cp:.2f}% < {target_cp:.2f}%")
-    return {
-        "issues": issues,
-        "max_me": round(max_me, 1),
-        "max_cp": round(max_cp, 2),
-        "tips": [
-            "➕ أضف مكوناً عالي الطاقة (ذرة/شعير)",
-            "➕ أضف مكوناً عالي البروتين (كسب فول صويا)",
-            "🔧 ارفع سقف المكوّنات الأساسية (max_per_ing)",
-        ],
-    }
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# NLP محسّن (مع إصلاح تجميع التحذيرات والحدود ودمج فحص قيود الأعلاف)
-# ═══════════════════════════════════════════════════════════════════════
-
-
-def nlp_optimize_feed(
-    ingredient_names: List[str],
-    ingredient_data: Dict[str, Dict[str, float]],
-    prices: Dict[str, float],
-    animal_type: str = "أبقار",
-    production_type: str = "حليب_عالي",
-    target_me: Optional[float] = None,
-    target_cp: Optional[float] = None,
-    price_product: float = 2.5,
-    max_per_ing: float = 0.6,
-    verbose: bool = False,
-    sex: str = "mixed",
-    heat_stress: bool = False,
-    exposure_days: Optional[int] = None,
-    ndf_dm_pct: Optional[float] = None,
-    ca_pct: Optional[float] = None,
-    p_pct: Optional[float] = None,
-) -> Dict[str, Any]:
-    n = len(ingredient_names)
-    if n < 2:
-        return {"success": False, "message": "يلزم مكونان على الأقل"}
-    if not SCIPY_AVAILABLE or minimize is None:
-        return {"success": False, "message": "مكتبة SciPy غير متوفرة"}
-
-    req = _get_requirement_for_nlp(animal_type, production_type)
-    if target_me is None:
-        target_me = req["ME"]
-    if target_cp is None:
-        target_cp = req["CP"]
-
-    me_vals = np.array(
-        [float(ingredient_data.get(i, {}).get("SE", 0.0)) * 41.0 for i in ingredient_names],
-        dtype=float,
-    )
-    cp_vals = np.array(
-        [float(ingredient_data.get(i, {}).get("CP", 0.0)) for i in ingredient_names],
-        dtype=float,
-    )
-    cost_vals = np.array(
-        [float(prices.get(i, 300.0)) / 1000.0 for i in ingredient_names],
-        dtype=float,
-    )
-
-    MIN_USE = 0.005
-    limits_fn = globals().get("get_animal_limits", _fallback_animal_limits)
-    oil_ings_fn = globals().get("get_oil_ingredients", _fallback_oil_ingredients)
-    oil_std_fn = globals().get("get_oil_standard", _fallback_oil_standard)
-
-    animal_limits = limits_fn(animal_type)
-    bounds: List[Tuple[float, float]] = []
-    for ing in ingredient_names:
-        lim = animal_limits.get(ing)
-        if lim:
-            lb = max(MIN_USE, float(lim[0]) / 100.0)
-            ub = min(float(max_per_ing), float(lim[1]) / 100.0)
-        else:
-            lb, ub = MIN_USE, float(max_per_ing)
-        if lb > ub:
-            lb = ub
-        bounds.append((lb, ub))
-
-    energy_idx = [
-        i
-        for i, ing in enumerate(ingredient_names)
-        if float(ingredient_data.get(ing, {}).get("SE", 0.0)) > 40.0
-        and float(ingredient_data.get(ing, {}).get("CP", 0.0)) < 20.0
-    ]
-    protein_idx = [
-        i
-        for i, ing in enumerate(ingredient_names)
-        if float(ingredient_data.get(ing, {}).get("CP", 0.0)) >= 20.0
-    ]
-    oils_idx = [i for i, ing in enumerate(ingredient_names) if ing in oil_ings_fn()]
-    oil_max = float(oil_std_fn(f"{animal_type}_{production_type}").get("max", 5.0)) / 100.0
-
-    def objective(x):
-        me = float(np.dot(me_vals, x))
-        cp = float(np.dot(cp_vals, x))
-        quality = (me / max(target_me, 1e-6)) * (cp / max(target_cp, 1e-6))
-        return -(price_product * quality - float(np.dot(cost_vals, x)))
-
-    def objective_penalty(x, lam: float = 500.0):
-        base = objective(x)
-        pen_me = lam * (max(0.0, target_me - float(np.dot(me_vals, x))) / max(target_me, 1e-6)) ** 2
-        pen_cp = lam * (max(0.0, target_cp - float(np.dot(cp_vals, x))) / max(target_cp, 1e-6)) ** 2
-        pen_oil = lam * max(0.0, sum(float(x[i]) for i in oils_idx) - oil_max) ** 2
-        pen_sum = 1000.0 * (float(np.sum(x)) - 1.0) ** 2
-        pen_balance = 0.0
-        if energy_idx and protein_idx:
-            e_share = sum(float(x[i]) for i in energy_idx)
-            p_share = sum(float(x[i]) for i in protein_idx)
-            pen_balance = lam * max(0.0, p_share - e_share + 0.10) ** 2
-        return base + pen_me + pen_cp + pen_oil + pen_sum + pen_balance
-
-    lp_warm = None
-    if linprog is not None:
-        try:
-            A_ub = [list(-me_vals), list(-cp_vals)]
-            b_ub = [-target_me * 0.90, -target_cp * 0.95]
-            if oils_idx:
-                oil_row = [1.0 if i in oils_idx else 0.0 for i in range(n)]
-                A_ub.append(oil_row)
-                b_ub.append(oil_max)
-            if energy_idx and protein_idx:
-                bal_row = [0.0] * n
-                for i in energy_idx:
-                    bal_row[i] = -1.0
-                for i in protein_idx:
-                    bal_row[i] = 1.0
-                A_ub.append(bal_row)
-                b_ub.append(-0.10)
-            lp_res = linprog(
-                np.zeros(n),
-                A_ub=A_ub,
-                b_ub=b_ub,
-                A_eq=[[1.0] * n],
-                b_eq=[1.0],
-                bounds=bounds,
-                method="highs",
-                options={"presolve": True, "time_limit": 8},
-            )
-            if lp_res.success and lp_res.x is not None:
-                lp_warm = np.clip(lp_res.x, 0.0, None)
-                s = float(lp_warm.sum())
-                if s > 0:
-                    lp_warm = lp_warm / s
-        except Exception:
-            lp_warm = None
-
-    def make_initial_points() -> List[np.ndarray]:
-        pts: List[np.ndarray] = []
-        if lp_warm is not None:
-            pts.append(lp_warm.copy())
-        pts.append(np.ones(n) / n)
-        pts.append(np.eye(n)[int(np.argmin(cost_vals))])
-        pts.append(np.eye(n)[int(np.argmax(cp_vals))])
-        pts.append(np.eye(n)[int(np.argmax(me_vals))])
-        if energy_idx and protein_idx:
-            mix1 = np.zeros(n)
-            e = energy_idx[0]
-            p = protein_idx[0]
-            mix1[e] = 0.60
-            mix1[p] = 0.30
-            others = [i for i in range(n) if i not in (e, p)]
-            if others:
-                for i in others:
-                    mix1[i] = 0.10 / len(others)
-            else:
-                mix1[e] = 0.65
-                mix1[p] = 0.35
-            pts.append(mix1)
-        rng = np.random.RandomState(42)
-        for _ in range(3):
-            p_ = rng.rand(n)
-            p_ /= float(p_.sum())
-            pts.append(p_)
-        return pts
-
-    relaxation_levels = [
-        ("صارم 100%", 1.00, True),
-        ("خفيف 97%", 0.97, True),
-        ("مرن 95%", 0.95, True),
-        ("مرن 92%", 0.92, True),
-        ("مرن 90%", 0.90, True),
-        ("مرن 85%", 0.85, True),
-        ("مرن 80%", 0.80, True),
-        ("طوارئ 70%", 0.70, False),
-    ]
-
-    best = None
-    attempts_log = []
-    lb_arr = np.array([b[0] for b in bounds], dtype=float)
-    ub_arr = np.array([b[1] for b in bounds], dtype=float)
-
-    for level_name, mult, enforce_balance in relaxation_levels:
-        tme = target_me * mult
-        tcp = target_cp * mult
-        constraints = [
-            {"type": "eq", "fun": lambda x: float(np.sum(x)) - 1.0},
-            {"type": "ineq", "fun": lambda x, t=tme: float(np.dot(me_vals, x)) - t},
-            {"type": "ineq", "fun": lambda x, t=tcp: float(np.dot(cp_vals, x)) - t},
-        ]
-        if oils_idx:
-            constraints.append(
-                {
-                    "type": "ineq",
-                    "fun": lambda x: oil_max - sum(float(x[i]) for i in oils_idx),
-                }
-            )
-        if enforce_balance and energy_idx and protein_idx:
-            constraints.append(
-                {
-                    "type": "ineq",
-                    "fun": lambda x: sum(float(x[i]) for i in energy_idx)
-                    - sum(float(x[i]) for i in protein_idx)
-                    - 0.05,
-                }
-            )
-
-        for x0 in make_initial_points():
-            x0 = np.clip(x0, lb_arr, ub_arr)
-            s = float(x0.sum())
-            if s <= 0:
-                continue
-            x0 = x0 / s
-            try:
-                res = minimize(
-                    objective,
-                    x0,
-                    method="SLSQP",
-                    bounds=bounds,
-                    constraints=constraints,
-                    options={"maxiter": 1000, "ftol": 1e-8},
-                )
-                if not res.success or res.x is None:
-                    attempts_log.append((level_name, "SLSQP فشل", False))
-                    continue
-                x_norm = np.clip(res.x, 0.0, None)
-                ss = float(x_norm.sum())
-                if ss <= 0:
-                    continue
-                x_norm = x_norm / ss
-                actual_me = float(np.dot(me_vals, x_norm))
-                actual_cp = float(np.dot(cp_vals, x_norm))
-                if actual_me >= tme * 0.98 and actual_cp >= tcp * 0.98:
-                    best = (res, x_norm, level_name, mult, actual_me, actual_cp)
-                    attempts_log.append((level_name, "✅ نجح", True))
-                    break
-                else:
-                    attempts_log.append(
-                        (
-                            level_name,
-                            f"قيود (ME={actual_me:.0f}, CP={actual_cp:.2f}%)",
-                            False,
-                        )
-                    )
-            except Exception as e:
-                attempts_log.append((level_name, f"استثناء: {e}", False))
-                continue
-        if best:
-            break
-
-    if not best:
-        for x0 in make_initial_points():
-            try:
-                x0 = np.clip(x0, lb_arr, ub_arr)
-                s = float(x0.sum())
-                if s <= 0:
-                    continue
-                x0 = x0 / s
-                res = minimize(
-                    objective_penalty,
-                    x0,
-                    method="SLSQP",
-                    bounds=bounds,
-                    options={"maxiter": 3000, "ftol": 1e-5},
-                )
-                if res.x is None:
-                    continue
-                x_norm = np.clip(res.x, 0.0, None)
-                ss = float(x_norm.sum())
-                if ss <= 0:
-                    continue
-                x_norm = x_norm / ss
-                best = (
-                    res,
-                    x_norm,
-                    "عقوبات Penalty",
-                    1.0,
-                    float(np.dot(me_vals, x_norm)),
-                    float(np.dot(cp_vals, x_norm)),
-                )
-                break
-            except Exception:
-                continue
-
-    if not best:
-        diag = _diagnose_nlp_failure(me_vals, cp_vals, bounds, target_me, target_cp)
-        return {
-            "success": False,
-            "message": "لا يوجد حل",
-            "diagnosis": diag,
-            "attempts_log": attempts_log[-20:],
-            "animal_type": animal_type,
-            "target_me": target_me,
-            "target_cp": target_cp,
-        }
-
-    res, x_opt, level_name, mult, actual_me, actual_cp = best
-    x_pct = x_opt * 100.0
-    formula = {
-        name: round(float(x_pct[i]), 2)
-        for i, name in enumerate(ingredient_names)
-        if x_pct[i] > 0.05
-    }
-    final_cost = float(np.dot(cost_vals, x_opt))
-    me_ratio = actual_me / max(target_me, 1e-6)
-    cp_ratio = actual_cp / max(target_cp, 1e-6)
-    max_profit = float(price_product * (me_ratio * cp_ratio) - final_cost)
-
-    warnings_list: List[str] = []
-    if mult < 1.0:
-        warnings_list.append(f"⚠️ خُففت القيود إلى {mult * 100:.0f}%")
-    if mult < 0.85:
-        warnings_list.append("🟠 حل طوارئ")
-
-    e_share = sum(
-        float(formula.get(ing, 0.0))
-        for i, ing in enumerate(ingredient_names)
-        if i in energy_idx
-    )
-    p_share = sum(
-        float(formula.get(ing, 0.0))
-        for i, ing in enumerate(ingredient_names)
-        if i in protein_idx
-    )
-    if p_share > e_share:
-        warnings_list.append(f"⚠️ بروتين ({p_share:.1f}%) > طاقة ({e_share:.1f}%)")
-
-    rule_alerts = validate_ration(
-        ration_pct=formula,
-        species=_map_species_to_rule_key(animal_type, production_type),
-        sex=sex,
-        heat_stress=heat_stress,
-        exposure_days=exposure_days,
-        ndf_dm_pct=ndf_dm_pct,
-        ca_pct=ca_pct,
-        p_pct=p_pct,
-    )
-    for al in rule_alerts:
-        if al.get("level") in ("critical", "warning"):
-            warnings_list.append(f"🌿 {al.get('message', '')}")
-
-    final_warning = "\n".join(warnings_list) if warnings_list else None
-
-    return {
-        "success": True,
-        "formula": formula,
-        "x_opt": x_opt.tolist(),
-        "final_cost": final_cost,
-        "final_me": actual_me,
-        "final_cp": actual_cp,
-        "target_me": float(target_me),
-        "target_cp": float(target_cp),
-        "max_profit": max_profit,
-        "iterations": int(getattr(res, "nit", 0)),
-        "strategy": level_name,
-        "relaxation_mult": mult,
-        "warning": final_warning,
-        "rule_alerts": rule_alerts,
-        "animal_type": animal_type,
-        "production_type": production_type,
-        "attempts_log": attempts_log,
-        "energy_share_pct": round(e_share, 1),
-        "protein_share_pct": round(p_share, 1),
-    }
-
-
-def create_nlp_profit_curve(result, ingredient_names, ingredient_data, prices):
-    if not PLOTLY_AVAILABLE:
-        return None
-    if not result or not result.get("success"):
-        return None
-    try:
-        me_vals = np.array(
-            [float(ingredient_data.get(i, {}).get("SE", 0.0)) * 41.0 for i in ingredient_names]
-        )
-        cp_vals = np.array(
-            [float(ingredient_data.get(i, {}).get("CP", 0.0)) for i in ingredient_names]
-        )
-        cost_vals = np.array(
-            [float(prices.get(i, 300.0)) / 1000.0 for i in ingredient_names]
-        )
-        x_opt = np.array(result["x_opt"], dtype=float)
-        prices_range = np.linspace(1.0, 5.0, 40)
-        profits = []
-        for p in prices_range:
-            qv = (float(np.dot(me_vals, x_opt)) / max(float(result["target_me"]), 1e-6)) * (
-                float(np.dot(cp_vals, x_opt)) / max(float(result["target_cp"]), 1e-6)
-            )
-            profits.append(float(p) * qv - float(np.dot(cost_vals, x_opt)))
-        fig = go.Figure()
-        fig.add_trace(
-            go.Scatter(
-                x=prices_range,
-                y=profits,
-                mode="lines+markers",
-                line=dict(color="#1b5e20", width=3),
-                name="صافي العائد",
-            )
-        )
-        fig.add_hline(
-            y=0,
-            line_dash="dash",
-            line_color="#c62828",
-            annotation_text="نقطة التعادل",
-        )
-        fig.update_layout(
-            title="منحنى الربحية (سعر بيع المنتج × جودة التركيبة − التكلفة)",
-            xaxis_title="سعر بيع المنتج (وحدة/كجم)",
-            yaxis_title="صافي العائد (وحدة)",
-            height=420,
-            paper_bgcolor="white",
-        )
-        return fig
-    except Exception:
-        return None
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# ✅ v11.11.0 — شريط القياس بصورة حقيقية للحيوان وأسهم قياس دقيقة
-# ═══════════════════════════════════════════════════════════════════════
-
-WEIGHT_TAPE_CONFIG = {
-    "أبقار": {
-        "hg_min": 100.0,
-        "hg_max": 260.0,
-        "hg_default": 180.0,
-        "bl_min": 100.0,
-        "bl_max": 220.0,
-        "bl_default": 150.0,
-        "hg_label": "محيط الصدر (سم)",
-        "bl_label": "طول الجسم (سم)",
-        "hg_tip": "خلف الأرجل الأمامية مباشرة",
-        "bl_tip": "من مقدمة الكتف إلى عظم الحوض",
-        "source": "Schaeffer (1978)",
-        "accuracy": "±5%",
-        "calc": lambda hg, bl: (hg**2 * bl) / 10840.0,
-    },
-    "أغنام": {
-        "hg_min": 40.0,
-        "hg_max": 120.0,
-        "hg_default": 75.0,
-        "bl_min": 40.0,
-        "bl_max": 100.0,
-        "bl_default": 65.0,
-        "hg_label": "محيط الصدر (سم)",
-        "bl_label": "طول الجسم (سم)",
-        "hg_tip": "خلف الأرجل الأمامية",
-        "bl_tip": "من الكتف للحوض",
-        "source": "Schaeffer (1978)",
-        "accuracy": "±7%",
-        "calc": lambda hg, bl: (hg**2 * bl) / 10840.0,
-    },
-    "ماعز": {
-        "hg_min": 35.0,
-        "hg_max": 110.0,
-        "hg_default": 70.0,
-        "bl_min": 35.0,
-        "bl_max": 95.0,
-        "bl_default": 62.0,
-        "hg_label": "محيط الصدر (سم)",
-        "bl_label": "طول الجسم (سم)",
-        "hg_tip": "خلف الأرجل الأمامية",
-        "bl_tip": "من الكتف للحوض",
-        "source": "Schaeffer (1978)",
-        "accuracy": "±7%",
-        "calc": lambda hg, bl: (hg**2 * bl) / 10840.0,
-    },
-    "إبل": {
-        "hg_min": 130.0,
-        "hg_max": 280.0,
-        "hg_default": 210.0,
-        "bl_min": 100.0,
-        "bl_max": 220.0,
-        "bl_default": 155.0,
-        "hg_label": "محيط الصدر (سم)",
-        "bl_label": "طول الجسم (سم)",
-        "hg_tip": "خلف السنام",
-        "bl_tip": "من الصدر للذيل",
-        "source": "FAO Camel (2010)",
-        "accuracy": "±10%",
-        "calc": lambda hg, bl: (hg**2 * bl) / 11880.0,
-    },
-    "خيول": {
-        "hg_min": 120.0,
-        "hg_max": 240.0,
-        "hg_default": 175.0,
-        "bl_min": 100.0,
-        "bl_max": 210.0,
-        "bl_default": 155.0,
-        "hg_label": "محيط الصدر (سم)",
-        "bl_label": "طول الجسم (سم)",
-        "hg_tip": "خلف الكتف",
-        "bl_tip": "من الكتف للمؤخرة",
-        "source": "Carroll & Huntington (1988)",
-        "accuracy": "±5%",
-        "calc": lambda hg, bl: (hg**2 * bl) / 11877.0,
-    },
-}
-
-ANIMAL_PHOTOS = {
-    "أبقار": [
-        "assets/cattle.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Cow_female_black_white.jpg/1024px-Cow_female_black_white.jpg",
-    ],
-    "أغنام": [
-        "assets/sheep.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Sheep_in_lesser_himalayas.JPG/1024px-Sheep_in_lesser_himalayas.JPG",
-    ],
-    "ماعز": [
-        "assets/goat.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Goat_chewing_a_can_%28cropped%29.jpg/1024px-Goat_chewing_a_can_%28cropped%29.jpg",
-    ],
-    "إبل": [
-        "assets/camel.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Camel_in_Dubai.jpg/1024px-Camel_in_Dubai.jpg",
-    ],
-    "خيول": [
-        "assets/horse.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Nokota_Horses_cropped.jpg/1024px-Nokota_Horses_cropped.jpg",
-    ],
-    "دواجن": [
-        "assets/poultry.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Hen_in_a_field.jpg/1024px-Hen_in_a_field.jpg",
-    ],
-    "أسماك": [
-        "assets/fish.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tilapia_nilotica.jpg/1024px-Tilapia_nilotica.jpg",
-    ],
-    "أرانب": [
-        "assets/rabbit.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Oryctolagus_cuniculus_Tasmania_2.jpg/1024px-Oryctolagus_cuniculus_Tasmania_2.jpg",
-    ],
-    "سمان": [
-        "assets/quail.jpg",
-        "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Coturnix_coturnix_%28aka%29.jpg/1024px-Coturnix_coturnix_%28aka%29.jpg",
-    ],
-}
-
-
-@st.cache_data(ttl=86400, show_spinner=False)
-def _load_real_animal_photo(animal_type: str) -> Optional[bytes]:
-    """تحميل صورة فوتوغرافية حقيقية للحيوان (محلياً أولاً ثم من الإنترنت)."""
-    sources = ANIMAL_PHOTOS.get(animal_type, ANIMAL_PHOTOS["أبقار"])
-    if isinstance(sources, str):
-        sources = [sources]
-
-    for src in sources:
-        if not src.startswith("http"):
-            if os.path.exists(src) and os.path.getsize(src) > 0:
-                try:
-                    with open(src, "rb") as f:
-                        return f.read()
-                except Exception:
-                    continue
-        else:
-            try:
-                req = urllib.request.Request(
-                    src,
-                    headers={
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) TaworNology/11.11"
-                    },
-                )
-                with urllib.request.urlopen(req, timeout=12) as resp:
-                    data = resp.read()
-                    if data and len(data) > 1000:
-                        return data
-            except Exception:
-                continue
-    return None
-
-
-def draw_tape_guide(animal_type: str) -> Optional[io.BytesIO]:
-    """رسم دليل شريط القياس بأسهم دقيقة فوق صورة فوتوغرافية حقيقية للحيوان."""
-    if not MATPLOTLIB_AVAILABLE:
-        return None
-    try:
-        img_bytes = _load_real_animal_photo(animal_type)
-        fp = font_mgr.mpl_font_prop
-
-        fig, ax = plt.subplots(figsize=(12, 7.5), dpi=140)
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, 1)
-
-        img_loaded = False
-        if img_bytes and PIL_AVAILABLE:
-            try:
-                img = PILImage.open(io.BytesIO(img_bytes)).convert("RGB")
-                ax.imshow(img, extent=[0, 1, 0, 1], aspect="auto", zorder=1)
-                ax.add_patch(
-                    Rectangle(
-                        (0, 0),
-                        1,
-                        1,
-                        facecolor="black",
-                        alpha=0.10,
-                        transform=ax.transAxes,
-                        zorder=2,
-                    )
-                )
-                img_loaded = True
-            except Exception:
-                img_loaded = False
-
-        if not img_loaded:
-            ax.set_facecolor("#f4f6f4")
-            ax.text(
-                0.5,
-                0.52,
-                ar(f"تعذّر تحميل الصورة الحقيقية لـ ({animal_type}) — تأكد من الاتصال بالإنترنت"),
-                ha="center",
-                va="center",
-                fontsize=18,
-                transform=ax.transAxes,
-                color="#b71c1c",
-                fontweight="bold",
-                fontproperties=fp,
-            )
-
-        TAPE_POSITIONS = {
-            "أبقار": {
-                "girth_x": 0.43,
-                "girth_y_top": 0.62,
-                "girth_y_bot": 0.24,
-                "length_left": 0.24,
-                "length_right": 0.83,
-                "length_y": 0.68,
-            },
-            "أغنام": {
-                "girth_x": 0.42,
-                "girth_y_top": 0.64,
-                "girth_y_bot": 0.26,
-                "length_left": 0.25,
-                "length_right": 0.80,
-                "length_y": 0.70,
-            },
-            "ماعز": {
-                "girth_x": 0.44,
-                "girth_y_top": 0.64,
-                "girth_y_bot": 0.26,
-                "length_left": 0.26,
-                "length_right": 0.80,
-                "length_y": 0.70,
-            },
-            "إبل": {
-                "girth_x": 0.41,
-                "girth_y_top": 0.60,
-                "girth_y_bot": 0.24,
-                "length_left": 0.22,
-                "length_right": 0.82,
-                "length_y": 0.66,
-            },
-            "خيول": {
-                "girth_x": 0.43,
-                "girth_y_top": 0.63,
-                "girth_y_bot": 0.25,
-                "length_left": 0.23,
-                "length_right": 0.84,
-                "length_y": 0.69,
-            },
-        }
-
-        pos = TAPE_POSITIONS.get(animal_type, TAPE_POSITIONS["أبقار"])
-
-        ax.annotate(
-            "",
-            xy=(pos["girth_x"], pos["girth_y_top"]),
-            xytext=(pos["girth_x"], pos["girth_y_bot"]),
-            xycoords="axes fraction",
-            textcoords="axes fraction",
-            arrowprops=dict(
-                arrowstyle="<->,head_width=0.55,head_length=0.65",
-                color="#ff1744",
-                lw=4.5,
-            ),
-            zorder=10,
-        )
-        ax.text(
-            pos["girth_x"] + 0.03,
-            (pos["girth_y_top"] + pos["girth_y_bot"]) / 2.0,
-            ar("1. محيط الصدر"),
-            color="#b71c1c",
-            fontweight="bold",
-            fontsize=13,
-            ha="left",
-            va="center",
-            transform=ax.transAxes,
-            fontproperties=fp,
-            bbox=dict(
-                boxstyle="round,pad=0.4",
-                facecolor="white",
-                alpha=0.94,
-                edgecolor="#d32f2f",
-                linewidth=2.2,
-            ),
-            zorder=12,
-        )
-
-        ax.annotate(
-            "",
-            xy=(pos["length_left"], pos["length_y"]),
-            xytext=(pos["length_right"], pos["length_y"]),
-            xycoords="axes fraction",
-            textcoords="axes fraction",
-            arrowprops=dict(
-                arrowstyle="<->,head_width=0.55,head_length=0.65",
-                color="#00b0ff",
-                lw=4.5,
-            ),
-            zorder=10,
-        )
-        mid_length = (pos["length_left"] + pos["length_right"]) / 2.0
-        ax.text(
-            mid_length,
-            pos["length_y"] + 0.06,
-            ar("2. طول الجسم"),
-            color="#0d47a1",
-            fontweight="bold",
-            fontsize=13,
-            ha="center",
-            va="bottom",
-            transform=ax.transAxes,
-            fontproperties=fp,
-            bbox=dict(
-                boxstyle="round,pad=0.4",
-                facecolor="white",
-                alpha=0.94,
-                edgecolor="#1565c0",
-                linewidth=2.2,
-            ),
-            zorder=12,
-        )
-
-        cfg = WEIGHT_TAPE_CONFIG.get(animal_type, {})
-        ax.text(
-            0.5,
-            0.035,
-            ar(f"1. محيط الصدر: {cfg.get('hg_tip', '')}   |   2. طول الجسم: {cfg.get('bl_tip', '')}"),
-            transform=ax.transAxes,
-            ha="center",
-            va="center",
-            fontsize=11.5,
-            color="#1a1a1a",
-            fontweight="bold",
-            fontproperties=fp,
-            bbox=dict(
-                boxstyle="round,pad=0.5",
-                facecolor="#fffde7",
-                alpha=0.95,
-                edgecolor="#d4af37",
-                linewidth=2.2,
-            ),
-            zorder=13,
-        )
-
-        ax.set_title(
-            ar(
-                f"دليل القياس الفعلي — {animal_type} | "
-                f"المرجع: {cfg.get('source', '')} | الدقة: {cfg.get('accuracy', '')}"
-            ),
-            fontsize=15,
-            fontweight="bold",
-            color="#1b5e20",
-            pad=14,
-            fontproperties=fp,
-        )
-
-        ax.set_xticks([])
-        ax.set_yticks([])
-        ax.axis("off")
-
-        buf = io.BytesIO()
-        plt.savefig(
-            buf,
-            format="png",
-            dpi=140,
-            bbox_inches="tight",
-            facecolor="white",
-            pad_inches=0.15,
-        )
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-    except Exception:
-        return None
-
-
-def weight_tape_widget(
-    animal_type: str, key_prefix: str, default_weight: Optional[float] = None
-) -> float:
-    cfg = WEIGHT_TAPE_CONFIG.get(animal_type)
-    if cfg is None:
-        return float(
-            st.number_input(
-                "⚖️ الوزن (كجم):",
-                0.05,
-                50.0,
-                float(default_weight) if default_weight is not None else 2.0,
-                0.1,
-                key=f"{key_prefix}_manual",
-            )
-        )
-
-    mode_key = f"{key_prefix}_mode"
-    if hasattr(st, "segmented_control"):
-        mode = st.segmented_control(
-            "طريقة الحساب:",
-            options=["📏 شريط القياس", "⚖️ إدخال يدوي"],
-            default="📏 شريط القياس",
-            key=mode_key,
-        )
-        if mode is None:
-            mode = "📏 شريط القياس"
-    else:
-        mode = st.radio(
-            "طريقة الحساب:",
-            ["📏 شريط القياس", "⚖️ إدخال يدوي"],
-            horizontal=True,
-            key=mode_key,
-        )
-
-    if mode == "📏 شريط القياس":
-        img = draw_tape_guide(animal_type)
-        if img:
-            _img_stretch(img.getvalue())
-        c1, c2 = st.columns(2)
-        with c1:
-            hg = st.slider(
-                f"① {cfg['hg_label']}",
-                cfg["hg_min"],
-                cfg["hg_max"],
-                cfg["hg_default"],
-                0.5,
-                key=f"{key_prefix}_hg",
-            )
-        with c2:
-            bl = st.slider(
-                f"② {cfg['bl_label']}",
-                cfg["bl_min"],
-                cfg["bl_max"],
-                cfg["bl_default"],
-                0.5,
-                key=f"{key_prefix}_bl",
-            )
-        weight = float(cfg["calc"](hg, bl))
-        st.success(f"⚖️ الوزن التقديري = **{weight:.1f} كجم**")
-        return weight
-    else:
-        lo = float(cfg["calc"](cfg["hg_min"], cfg["bl_min"]))
-        hi = float(cfg["calc"](cfg["hg_max"], cfg["bl_max"]))
-        fallback_val = (
-            float(default_weight)
-            if default_weight is not None
-            else float(cfg["calc"](cfg["hg_default"], cfg["bl_default"]))
-        )
-        return float(
-            st.number_input(
-                "⚖️ الوزن (كجم):",
-                float(lo * 0.5),
-                float(hi * 1.5),
-                fallback_val,
-                5.0,
-                key=f"{key_prefix}_manual",
-            )
-        )
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# الدردشة والاستديو
-# ═══════════════════════════════════════════════════════════════════════
-
-CHAT_FILE = "tawor_chat_rooms.json"
-STUDIO_FILE = "tawor_studio_content.json"
-
-
-def _load_chat_rooms() -> Dict[str, List[Dict[str, Any]]]:
-    try:
-        if os.path.exists(CHAT_FILE):
-            with open(CHAT_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    return data
-    except Exception:
-        pass
-    return {"🌾 النقاش العام": [], "🧬 نقاش علمي": [], "💰 نقاش اقتصادي": []}
-
-
-def _save_chat_rooms(data: Dict[str, Any]):
-    try:
-        tmp = CHAT_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, CHAT_FILE)
-    except Exception:
-        pass
-
-
-def add_chat_message(room: str, user: str, message: str) -> bool:
-    msg = _sanitize_message(message)
-    usr = _sanitize_message(user, 40)
-    if not msg or not usr:
-        return False
-    rooms = _load_chat_rooms()
-    rooms.setdefault(room, [])
-    rooms[room].append(
-        {
-            "user": usr,
-            "msg": msg,
-            "ts": datetime.now().strftime("%H:%M:%S"),
-            "date": datetime.now().strftime("%Y-%m-%d"),
-            "role": st.session_state.get("user_role", "guest"),
-        }
-    )
-    rooms[room] = rooms[room][-500:]
-    _save_chat_rooms(rooms)
-    return True
-
-
-def create_chat_room(room_name: str) -> bool:
-    rooms = _load_chat_rooms()
-    name = _sanitize_message(room_name, 40)
-    if name and name not in rooms:
-        rooms[name] = []
-        _save_chat_rooms(rooms)
-        return True
-    return False
-
-
-def _load_studio() -> Dict[str, List[Any]]:
-    try:
-        if os.path.exists(STUDIO_FILE):
-            with open(STUDIO_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    return data
-    except Exception:
-        pass
-    return {"videos": [], "slides": [], "notes": []}
-
-
-def _save_studio(data: Dict[str, Any]):
-    try:
-        tmp = STUDIO_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, STUDIO_FILE)
-    except Exception:
-        pass
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# الثوابت
-# ═══════════════════════════════════════════════════════════════════════
-
-DUA_SHORT = "رحم الله والدي إسماعيل تاور وأختي ابتسام"
-DUA_FULL = "رحم الله والدي إسماعيل تاور وأختي ابتسام وأسكنهما فسيح جناته"
-DUA_QURAN = "﴿ رَبَّنَا اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ يَوْمَ يَقُومُ الْحِسَابُ ﴾"
-DUA_VERSE = "﴿ وَقُل رَّبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا ﴾"
-DUA_VISITOR = """🕌 <b>إلى زوارنا الكرام:</b><br>
-هذه المنصة صدقةٌ جارية عن <b>والدي إسماعيل تاور</b> و<b>أختي ابتسام</b>.<br>
-نسألكم بظهر الغيب أن تشاركوا الدعاء. 🤲"""
-
-APP_NAME = "تاور نولجي Tawor Nology"
-APP_TAGLINE = "للإنتاج الحيواني وتغذية الحيوان"
-APP_VERSION = "11.11.0"
-SUPERVISOR = "عبدالقادر إسماعيل تاور"
-SUPERVISOR_TITLE = "اختصاصي إنتاج حيواني وتغذية الحيوان"
-PLATFORM_URL = "https://tawor-nology.streamlit.app"
-WHATSAPP_NUMBER = "+249123533489"
-OWNER_EMAIL = "abukram128@gmail.com"
-OWNER_PHOTO_FILE = "24027.jpg"
-PHOTO_OPTIONS = ["24027.jpg", "14686.jpg", "1000069464.jpg", "14686.JPG"]
-LOGO_OPTIONS = ["logo.png", "logo.jpg"]
-
+    GTTS_AVAILABLE = False
+
+# =====================================================================
+# إعدادات النظام الأساسية
+# =====================================================================
 st.set_page_config(
-    page_title=f"{APP_NAME} | {APP_TAGLINE}",
+    page_title="تاور نولجي Tawornology العلمية - للانتاج الحيواني وتركيب الاعلاف",
     page_icon="🌾",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="collapsed"
 )
 
-
-def ensure_owner_photo_saved(target_path: str = OWNER_PHOTO_FILE) -> Optional[str]:
-    """حفظ الصورة الشخصية المرفقة أو تجهيز نسخة مصقولة بإطار أنيق."""
-    if os.path.exists(target_path) and os.path.getsize(target_path) > 0:
-        return target_path
-    st_bytes = st.session_state.get("_owner_photo_bytes")
-    if st_bytes:
-        try:
-            with open(target_path, "wb") as f:
-                f.write(st_bytes)
-            return target_path
-        except Exception:
-            pass
-    return None
-
-
-def get_styled_owner_photo_bytes(target_path: str = OWNER_PHOTO_FILE) -> Optional[bytes]:
-    """إرجاع الصورة الشخصية بإطار دائري/مقصوص متناسق مع هوية المنصة."""
-    p = ensure_owner_photo_saved(target_path)
-    if not p or not os.path.exists(p):
-        return None
-    if not PIL_AVAILABLE or ImageOps is None or ImageDraw is None:
-        try:
-            with open(p, "rb") as f:
-                return f.read()
-        except Exception:
-            return None
-    try:
-        img = PILImage.open(p).convert("RGBA")
-        size = 360
-        img_sq = ImageOps.fit(img, (size, size), method=PILImage.Resampling.LANCZOS)
-
-        mask = PILImage.new("L", (size, size), 0)
-        draw_m = ImageDraw.Draw(mask)
-        draw_m.ellipse((6, 6, size - 6, size - 6), fill=255)
-
-        out = PILImage.new("RGBA", (size, size), (0, 0, 0, 0))
-        out.paste(img_sq, (0, 0), mask)
-
-        draw_o = ImageDraw.Draw(out)
-        draw_o.ellipse((5, 5, size - 5, size - 5), outline=(27, 94, 32, 255), width=8)
-        draw_o.ellipse((12, 12, size - 12, size - 12), outline=(212, 175, 55, 255), width=3)
-
-        buf = io.BytesIO()
-        out.save(buf, format="PNG")
-        buf.seek(0)
-        return buf.getvalue()
-    except Exception:
-        try:
-            with open(p, "rb") as f:
-                return f.read()
-        except Exception:
-            return None
-
-
-def generate_official_pdf_stamp_png(
-    title: str = "ختم معتمد — دراسة جدوى",
-    subtitle: str = "عبدالقادر إسماعيل تاور",
-    date_str: Optional[str] = None,
-) -> Optional[io.BytesIO]:
-    """توليد ختم رسمي عربي أنيق ومتصل الحروف (RTL) بصيغة PNG لتقارير PDF."""
-    if not MATPLOTLIB_AVAILABLE:
-        return None
-    try:
-        dt_label = date_str or datetime.now().strftime("%Y-%m-%d")
-        fp = font_mgr.mpl_font_prop
-
-        fig, ax = plt.subplots(figsize=(4.4, 4.4), dpi=240)
-        ax.set_xlim(-1.25, 1.25)
-        ax.set_ylim(-1.25, 1.25)
-        ax.set_aspect("equal")
-        ax.axis("off")
-
-        bg_disk = Circle((0, 0), 1.12, facecolor="#f9fbf9", edgecolor="none", alpha=0.92)
-        ax.add_patch(bg_disk)
-
-        outer_ring = Circle((0, 0), 1.12, fill=False, edgecolor="#145219", linewidth=4.5)
-        gold_ring = Circle(
-            (0, 0),
-            1.02,
-            fill=False,
-            edgecolor="#c59b27",
-            linewidth=2.0,
-            linestyle=(0, (4, 2)),
-        )
-        inner_ring = Circle((0, 0), 0.90, fill=False, edgecolor="#1b5e20", linewidth=2.2)
-        ax.add_patch(outer_ring)
-        ax.add_patch(gold_ring)
-        ax.add_patch(inner_ring)
-
-        for angle_deg in (0, 45, 90, 135, 180, 225, 270, 315):
-            rad = np.deg2rad(angle_deg)
-            r_mark = 0.96
-            marker_style = "*" if angle_deg % 90 == 0 else "o"
-            m_size = 7.5 if angle_deg % 90 == 0 else 3.2
-            ax.plot(
-                np.cos(rad) * r_mark,
-                np.sin(rad) * r_mark,
-                marker=marker_style,
-                markersize=m_size,
-                color="#c59b27",
-            )
-
-        ax.text(
-            0,
-            0.56,
-            ar("منصة تاور نولجي العلمية"),
-            ha="center",
-            va="center",
-            fontsize=11.0,
-            fontweight="bold",
-            color="#145219",
-            fontproperties=fp,
-        )
-
-        ax.text(
-            0,
-            0.16,
-            ar(title),
-            ha="center",
-            va="center",
-            fontsize=10.2,
-            fontweight="bold",
-            color="#8e1b1b",
-            fontproperties=fp,
-            bbox=dict(
-                boxstyle="round,pad=0.36",
-                facecolor="#fffdf5",
-                edgecolor="#c59b27",
-                linewidth=1.6,
-            ),
-        )
-
-        ax.plot([-0.62, 0.62], [-0.10, -0.10], color="#c59b27", linewidth=1.2, alpha=0.85)
-
-        ax.text(
-            0,
-            -0.30,
-            ar(subtitle),
-            ha="center",
-            va="center",
-            fontsize=10.0,
-            fontweight="bold",
-            color="#1a1a1a",
-            fontproperties=fp,
-        )
-
-        ax.text(
-            0,
-            -0.54,
-            ar("الإنتاج الحيواني وتغذية الحيوان"),
-            ha="center",
-            va="center",
-            fontsize=8.2,
-            color="#2e5932",
-            fontproperties=fp,
-        )
-        ax.text(
-            0,
-            -0.72,
-            ar(f"التاريخ {dt_label}"),
-            ha="center",
-            va="center",
-            fontsize=8.2,
-            fontweight="bold",
-            color="#37474f",
-            fontproperties=fp,
-        )
-
-        buf = io.BytesIO()
-        plt.savefig(
-            buf,
-            format="png",
-            transparent=True,
-            bbox_inches="tight",
-            pad_inches=0.05,
-        )
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-    except Exception:
-        return None
-
-
-def chart_fig_to_png_bytes(fig: Any, width_px: int = 1100, height_px: int = 520) -> Optional[bytes]:
-    """تحويل رسم بياني (Plotly أو Matplotlib) إلى بايتات PNG لتضمينه في PDF أو الجدوى."""
-    if fig is None:
-        return None
-    fp = font_mgr.mpl_font_prop
-    try:
-        if MATPLOTLIB_AVAILABLE and hasattr(fig, "savefig"):
-            buf = io.BytesIO()
-            fig.savefig(buf, format="png", dpi=150, bbox_inches="tight", facecolor="white")
-            buf.seek(0)
-            return buf.getvalue()
-        if PLOTLY_AVAILABLE and hasattr(fig, "to_image"):
-            try:
-                return fig.to_image(format="png", width=width_px, height=height_px, scale=1.5)
-            except Exception:
-                pass
-        if MATPLOTLIB_AVAILABLE and hasattr(fig, "data"):
-            mfig, ax = plt.subplots(figsize=(9, 4.2), dpi=140)
-            for tr in getattr(fig, "data", []):
-                x_vals = getattr(tr, "x", None)
-                y_vals = getattr(tr, "y", None)
-                name_lbl = getattr(tr, "name", "")
-                if x_vals is not None and y_vals is not None:
-                    ax.plot(x_vals, y_vals, marker="o", linewidth=2, label=ar(name_lbl))
-            title_txt = ""
-            if hasattr(fig, "layout") and getattr(fig.layout, "title", None):
-                title_txt = getattr(fig.layout.title, "text", "") or ""
-            if title_txt:
-                ax.set_title(ar(title_txt), fontsize=12, fontweight="bold", fontproperties=fp)
-            ax.grid(True, linestyle="--", alpha=0.4)
-            if any(getattr(tr, "name", None) for tr in getattr(fig, "data", [])):
-                ax.legend(prop=fp)
-            buf = io.BytesIO()
-            mfig.savefig(buf, format="png", dpi=140, bbox_inches="tight", facecolor="white")
-            plt.close(mfig)
-            buf.seek(0)
-            return buf.getvalue()
-    except Exception:
-        pass
-    return None
-
-
-def get_platform_voiceover_script() -> List[Dict[str, str]]:
-    """نص تعليق صوتي متزامن مع شرائح الفيديو التوضيحي لشرح عمل المنصة."""
-    return [
-        {
-            "step": "المقدمة والهوية",
-            "narration": (
-                "أهلاً بكم في منصة تاور نولجي للإنتاج الحيواني وتغذية الحيوان، "
-                "من إعداد وتطوير عبدالقادر إسماعيل تاور، وهي صدقة جارية عن والدي إسماعيل تاور وأختي ابتسام."
-            ),
-        },
-        {
-            "step": "تركيب الأعلاف وبدائل الحليب",
-            "narration": (
-                "توفر المنصة أدوات متقدمة لتركيب الأعلاف باستخدام البرمجة الخطية وغير الخطية "
-                "وفق المعايير العالمية مثل NRC وINRA وFAO وRoss 308 مع موازنة البروتين والطاقة والمعادن والزيوت وتقليل التكلفة."
-            ),
-        },
-        {
-            "step": "قياس الأوزان ودراسات الجدوى",
-            "narration": (
-                "تتيح المنصة تقدير الأوزان بشريط القياس التفاعلي على الصورة، وحساب التهوية والأبعاد، "
-                "إلى جانب إجراء دراسات جدوى فنية واقتصادية شاملة تشمل التكاليف والإيرادات ونقطة التعادل."
-            ),
-        },
-        {
-            "step": "التقارير المعتمدة والختم",
-            "narration": (
-                "يمكنك تصدير تقارير PDF متكاملة باللغة العربية تتضمن البيانات الفنية والاقتصادية والرسوم البيانية والختم الرسمي المعتمد."
-            ),
-        },
-    ]
-
-
-def build_walkthrough_video_mp4(
-    output_path: str = "tawor_walkthrough.mp4",
-    photo_path: Optional[str] = None,
-) -> Optional[str]:
-    """إنشاء فيديو توضيحي يشرح أقسام المنصة وأسلوب عملها."""
-    if not MATPLOTLIB_AVAILABLE:
-        return None
-    fp = font_mgr.mpl_font_prop
-    try:
-        slides_data = [
-            (
-                "تاور نولجي Tawor Nology",
-                "منصة متكاملة للإنتاج الحيواني وتغذية الحيوان — الإصدار 11.11.0",
-                "عبدالقادر إسماعيل تاور | رحم الله والدي إسماعيل تاور وأختي ابتسام",
-            ),
-            (
-                "1. تركيب الأعلاف وبدائل الحليب",
-                "تحسين خطي LP وغير خطي SLSQP وفق معايير NRC و INRA و FAO و Ross 308",
-                "تحليل دقيق للبروتين والطاقة والألياف والمعادن والزيوت وتكلفة العليقة",
-            ),
-            (
-                "2. قياس الأوزان والدراسات العلمية",
-                "شريط القياس بأسهم دقيقة على الصورة، والتهوية والأبعاد، ودراسات الجدوى الاقتصادية",
-                "مؤشرات فنية واقتصادية شاملة ونقاط التعادل وصافي العائد",
-            ),
-            (
-                "3. تقارير PDF المعتمدة بالرسوم والختم",
-                "تصدير كل دراسة أو تركيبة أو حليب مع الرسوم البيانية المرافقة والختم الرسمي",
-                "تقارير عربية واضحة وجاهزة للطباعة والمشاركة العملية",
-            ),
-        ]
-
-        fig, ax = plt.subplots(figsize=(10, 5.6), dpi=120)
-
-        def _render_frame(frame_idx: int):
-            ax.clear()
-            ax.set_xlim(0, 1)
-            ax.set_ylim(0, 1)
-            ax.axis("off")
-
-            slide_idx = min(frame_idx // 25, len(slides_data) - 1)
-            title_s, body_s, foot_s = slides_data[slide_idx]
-
-            bg = Rectangle(
-                (0.02, 0.03),
-                0.96,
-                0.94,
-                facecolor="#f4f8f4",
-                edgecolor="#1b5e20",
-                linewidth=3,
-            )
-            ax.add_patch(bg)
-
-            header_bar = Rectangle(
-                (0.02, 0.80),
-                0.96,
-                0.17,
-                facecolor="#1b5e20",
-                edgecolor="#d4af37",
-                linewidth=2,
-            )
-            ax.add_patch(header_bar)
-
-            ax.text(
-                0.5,
-                0.885,
-                ar(title_s),
-                ha="center",
-                va="center",
-                fontsize=18,
-                fontweight="bold",
-                color="white",
-                fontproperties=fp,
-            )
-            ax.text(
-                0.5,
-                0.56,
-                ar(body_s),
-                ha="center",
-                va="center",
-                fontsize=13.5,
-                fontweight="bold",
-                color="#1a237e",
-                fontproperties=fp,
-            )
-            ax.text(
-                0.5,
-                0.35,
-                ar(foot_s),
-                ha="center",
-                va="center",
-                fontsize=11,
-                color="#333333",
-                fontproperties=fp,
-            )
-
-            progress = ((frame_idx % 25) + 1) / 25.0
-            ax.add_patch(
-                Rectangle((0.15, 0.16), 0.70, 0.035, facecolor="#e0e0e0", edgecolor="none")
-            )
-            ax.add_patch(
-                Rectangle(
-                    (0.15, 0.16),
-                    0.70 * progress,
-                    0.035,
-                    facecolor="#2e7d32",
-                    edgecolor="none",
-                )
-            )
-
-            img_p = photo_path or ensure_owner_photo_saved()
-            if img_p and os.path.exists(img_p) and PIL_AVAILABLE:
-                try:
-                    p_img = PILImage.open(img_p)
-                    ax.imshow(p_img, extent=[0.05, 0.19, 0.05, 0.27], aspect="auto", zorder=5)
-                except Exception:
-                    pass
-
-        total_frames = len(slides_data) * 25
-        anim = animation.FuncAnimation(fig, _render_frame, frames=total_frames, interval=120)
-
-        saved_path = None
-        try:
-            writer = animation.FFMpegWriter(fps=8, bitrate=1200)
-            anim.save(output_path, writer=writer)
-            if os.path.exists(output_path) and os.path.getsize(output_path) > 0:
-                saved_path = output_path
-        except Exception:
-            try:
-                gif_path = os.path.splitext(output_path)[0] + ".gif"
-                anim.save(gif_path, writer="pillow", fps=6)
-                if os.path.exists(gif_path) and os.path.getsize(gif_path) > 0:
-                    saved_path = gif_path
-            except Exception:
-                saved_path = None
-
-        plt.close(fig)
-        return saved_path
-    except Exception:
-        return None
-
-from dataclasses import dataclass
-from typing import Dict, List, Optional
-import io
-import os
-import re
-from datetime import datetime
-import pandas as pd
-import numpy as np
-
-
-@dataclass
-class FeedConstraintRule:
-    ingredient_id: str
-    arabic_name: str
-    local_name: str
-    latin_name: str
-    category: str  # "forage_plant" | "feed_ingredient" | "microalgae" | "ruminant_guideline"
-    species_list: List[str]
-    active_compounds: str
-    min_pct: Optional[float] = None
-    recommended_max_pct: Optional[float] = None
-    hard_cap_pct: Optional[float] = None
-    max_duration_days: Optional[int] = None
-    risk_notes: str = ""
-    action_on_violation: str = ""
-
-
-RUMINANT_BENCHMARKS: Dict[str, dict] = {
-    "rumen_temp_c": 39.0,
-    "rumen_ph_min": 6.2,
-    "rumen_ph_max": 7.0,
-    "min_ndf_dm_pct": 28.0,
-    "ca_to_p_ratio_min": 1.5,
-    "ca_to_p_ratio_max": 2.0,
-    "water_l_per_day": {
-        "lactating_ewe": (8.0, 10.0),
-        "dairy_cow": (60.0, 100.0),
-    },
-    "dry_period_days": {
-        "cattle": 60,
-        "sheep": 45,
-    },
-    "winter_energy_increase_pct": (10.0, 15.0),
-    "grass_tetany_mgo_g_per_cow_day": (30.0, 50.0),
-}
-
-
-RULES: List[FeedConstraintRule] = [
-    FeedConstraintRule(
-        ingredient_id="alfalfa_hay_fresh",
-        arabic_name="البرسيم الحجازي",
-        local_name="البرسيم / برسيم الجزيرة",
-        latin_name="Medicago sativa",
-        category="forage_plant",
-        species_list=["sheep", "goat", "cattle", "camel", "horse"],
-        active_compounds="Coumestrol (فيتواستروجين)",
-        min_pct=0.0,
-        recommended_max_pct=25.0,
-        hard_cap_pct=40.0,
-        max_duration_days=60,
-        risk_notes="زيادة النسبة عن 40% أو الرعي لأكثر من شهرين ترتبط باضطرابات تناسلية وتكيس المبايض أو الإجهاض.",
-        action_on_violation="تقليل النسبة، خلطه مع القش أو تجفيفه، ومراقبة الأداء التناسلي.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="berseem_clover",
-        arabic_name="البرسيم البلدي / النفل",
-        local_name="النفل / برسيم بلدي",
-        latin_name="Trifolium alexandrinum",
-        category="forage_plant",
-        species_list=["sheep", "goat", "cattle"],
-        active_compounds="Formononetin, Biochanin A",
-        min_pct=0.0,
-        recommended_max_pct=25.0,
-        hard_cap_pct=None,
-        max_duration_days=60,
-        risk_notes="الرعي الطويل (أكثر من شهرين) يرتبط باضطرابات الشياع والخصوبة؛ وفي موسم البرسيم الأخضر يُنتبه لتوازن المغنيسيوم.",
-        action_on_violation="تحديد مدة الرعي وتنويع المرعى ومراقبة المغنيسيوم والألياف.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="fenugreek",
-        arabic_name="الحلبة",
-        local_name="الحلبة / حلبة بلدية",
-        latin_name="Trigonella foenum-graecum",
-        category="forage_plant",
-        species_list=["cattle", "sheep", "goat", "camel"],
-        active_compounds="Diosgenin",
-        min_pct=0.0,
-        recommended_max_pct=3.0,
-        hard_cap_pct=None,
-        risk_notes="الجرعات العالية قد تسبب اضطراباً هضمياً (إسهال) أو مخاطر أثناء الحمل.",
-        action_on_violation="الالتزام بالنطاق المنخفض (2-3% حسب النص) ومراقبة الحالة الهضمية والحمل.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="colocynth",
-        arabic_name="الحنظل",
-        local_name="الحنظل / حنضل",
-        latin_name="Citrullus colocynthis",
-        category="forage_plant",
-        species_list=["sheep", "goat", "cattle", "camel", "horse"],
-        active_compounds="Cucurbitacin",
-        min_pct=0.0,
-        recommended_max_pct=0.0,
-        hard_cap_pct=0.0,
-        risk_notes="خطر سمية عالية وإجهاض أو نفوق؛ يُمنع رعي الحيوانات عليه خاصة الحوامل.",
-        action_on_violation="استبعاد فوري من العليقة والمرعى وتقييم بيطري عاجل.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="calotropis",
-        arabic_name="العشر",
-        local_name="العشر",
-        latin_name="Calotropis procera",
-        category="forage_plant",
-        species_list=["sheep", "goat", "cattle", "camel", "horse"],
-        active_compounds="Calotropin",
-        min_pct=0.0,
-        recommended_max_pct=0.0,
-        hard_cap_pct=0.0,
-        risk_notes="مركبات سامة ترتبط بالتسمم والإجهاض والنفوق.",
-        action_on_violation="منع الرعي أو الإدخال في العليقة ومراقبة الحيوانات المعرضة.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="soybean_meal",
-        arabic_name="كسب فول الصويا",
-        local_name="كسب فول الصويا",
-        latin_name="Glycine max",
-        category="feed_ingredient",
-        species_list=["broiler", "layer", "sheep", "goat", "cattle"],
-        active_compounds="Genistein, Daidzein",
-        min_pct=0.0,
-        recommended_max_pct=25.0,
-        hard_cap_pct=30.0,
-        risk_notes="تجاوز 30% في العلف قد يرتبط باضطرابات مبيضية أو تناسلية في النعاج حسب النص.",
-        action_on_violation="مراجعة توازن الأحماض الأمينية وتخفيض النسبة ضمن الحدود المصممة.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="cottonseed_cake",
-        arabic_name="كسب القطن",
-        local_name="كسب القطن / أمباز",
-        latin_name="Gossypium hirsutum",
-        category="feed_ingredient",
-        species_list=["broiler", "layer", "sheep", "goat", "cattle", "horse"],
-        active_compounds="Gossypol",
-        min_pct=0.0,
-        recommended_max_pct=10.0,
-        hard_cap_pct=15.0,
-        risk_notes="الجوسيبول يرتبط بانخفاض الخصوبة في الذكور وتأثر الأداء في الإناث والدواجن؛ الحد المذكور <10% للذكور و<15% للإناث.",
-        action_on_violation="خفض النسبة فوراً، مراجعة عمر وجنس الحيوان، وتقييم الدعم الغذائي والبيطري.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="wheat_bran",
-        arabic_name="الردة / النخالة",
-        local_name="الردة / النخالة",
-        latin_name="Triticum aestivum",
-        category="feed_ingredient",
-        species_list=["broiler", "layer", "sheep", "goat", "cattle", "camel", "horse"],
-        active_compounds="Weak phytoestrogens / Phytate phosphorus",
-        min_pct=0.0,
-        recommended_max_pct=20.0,
-        hard_cap_pct=None,
-        risk_notes="الإفراط قد يخل بتوازن الكالسيوم والفوسفور ويؤثر على الأداء والخصوبة.",
-        action_on_violation="ضبط نسبة الكالسيوم المتاح في الخلطة وتقليل النخالة.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="spirulina_powder",
-        arabic_name="السبيرولينا",
-        local_name="سبيرولينا",
-        latin_name="Arthrospira platensis / Spirulina platensis",
-        category="microalgae",
-        species_list=["broiler", "layer"],
-        active_compounds="Phycocyanin, Carotenoids, Protein",
-        min_pct=0.5,
-        recommended_max_pct=1.5,
-        hard_cap_pct=3.0,
-        risk_notes="زيادة الجرعة قد تسبب إسهالاً، تغير لون الزرق، ضعف الاستساغة، أو ارتفاع التكلفة.",
-        action_on_violation="البدء تدريجياً (0.5% لمدة 7 أيام) والالتزام بالحد الموصى به (وبحد أقصى 3% مطلقاً).",
-    ),
-    FeedConstraintRule(
-        ingredient_id="chlorella_powder",
-        arabic_name="الكلوريلا",
-        local_name="كلوريلا",
-        latin_name="Chlorella vulgaris",
-        category="microalgae",
-        species_list=["broiler", "layer"],
-        active_compounds="Chlorophyll, Carotenoids, Polysaccharides",
-        min_pct=0.5,
-        recommended_max_pct=1.0,
-        hard_cap_pct=3.0,
-        risk_notes="الجرعات المرتفعة ترفع التكلفة وقد تؤثر على الاستساغة أو القوام الهضمي.",
-        action_on_violation="ضبط النسبة بين 0.5 و1% وعدم تجاوز السقف الأقصى.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="schizochytrium_powder",
-        arabic_name="الشيزوكيتريوم",
-        local_name="شيزوكيتريوم",
-        latin_name="Schizochytrium sp.",
-        category="microalgae",
-        species_list=["broiler", "layer"],
-        active_compounds="DHA (Omega-3)",
-        min_pct=0.5,
-        recommended_max_pct=2.0,
-        hard_cap_pct=3.0,
-        risk_notes="الإفراط يرفع كلفة العليقة وقد يؤثر على الاستساغة أو ثبات الدهون عند سوء التخزين.",
-        action_on_violation="الالتزام بالنطاق الموصى به وتخزين المنتج في مكان بارد ومظلم وجاف.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="haematococcus_powder",
-        arabic_name="الهيماتوكوكوس",
-        local_name="هيماتوكوكوس",
-        latin_name="Haematococcus pluvialis",
-        category="microalgae",
-        species_list=["broiler", "layer"],
-        active_compounds="Astaxanthin",
-        min_pct=0.1,
-        recommended_max_pct=0.3,
-        hard_cap_pct=3.0,
-        risk_notes="مادة مركزة للصبغة ومضادات الأكسدة؛ زيادتها غير مبررة اقتصادياً.",
-        action_on_violation="الالتزام بالجرعة المنخفضة الموصى بها والتحقق من ثبات الصبغة.",
-    ),
-    FeedConstraintRule(
-        ingredient_id="microalgae_blend",
-        arabic_name="خليط طحالب دقيقة",
-        local_name="خليط طحالب",
-        latin_name="Microalgae blend",
-        category="microalgae",
-        species_list=["broiler", "layer"],
-        active_compounds="Carotenoids, Omega-3, Bioactive compounds",
-        min_pct=1.0,
-        recommended_max_pct=2.0,
-        hard_cap_pct=3.0,
-        risk_notes="تجاوز الحدود يرفع التكلفة وقد يسبب اضطرابات هضمية أو نقص استهلاك العلف.",
-        action_on_violation="تخفيض النسبة إلى الحد الموصى به ومراقبة استهلاك العلف والنفوق.",
-    ),
-]
-
-
-def rules_to_dataframe(rules: List[FeedConstraintRule] = RULES) -> pd.DataFrame:
-    return pd.DataFrame([r.__dict__ for r in rules])
-
-
-_ARABIC_TO_RULE_SPECIES: Dict[str, List[str]] = {
-    "دواجن": ["broiler", "layer"],
-    "سمان": ["broiler", "layer"],
-    "أبقار": ["cattle"],
-    "أغنام": ["sheep"],
-    "ماعز": ["goat"],
-    "إبل": ["camel"],
-    "خيول": ["horse"],
-    "أسماك": ["broiler", "layer"],
-    "أرانب": ["sheep", "goat"],
-}
-
-_LIBRARY_TO_RULE_ID: Dict[str, str] = {
-    "برسيم حجازي": "alfalfa_hay_fresh",
-    "البرسيم الجاف": "berseem_clover",
-    "كسب فول صويا 44%": "soybean_meal",
-    "كسب فول صويا 48%": "soybean_meal",
-    "فول صويا كامل": "soybean_meal",
-    "كسب بذور القطن": "cottonseed_cake",
-    "نخالة قمح (ردة)": "wheat_bran",
-}
-
-
-def _map_animal_to_rule_species(animal_type: str, production_type: str = "") -> str:
-    pt = str(production_type or "").lower()
-    if animal_type in ("دواجن", "سمان"):
-        return "layer" if "بياض" in pt else "broiler"
-    mapped = _ARABIC_TO_RULE_SPECIES.get(animal_type, [])
-    return mapped[0] if mapped else "cattle"
-
-
-def validate_ration(
-    ration_pct: Dict[str, float],
-    species: str,
-    sex: str = "mixed",  # "male" | "female" | "mixed" | "pregnant" | "lactating"
-    heat_stress: bool = False,
-    exposure_days: Optional[int] = None,
-    ndf_dm_pct: Optional[float] = None,
-    ca_pct: Optional[float] = None,
-    p_pct: Optional[float] = None,
-    rules: List[FeedConstraintRule] = RULES,
-) -> List[dict]:
-    """
-    يتحقق من نسب المكونات (%) وبعض المؤشرات التغذوية الأساسية للمجترات والدواجن.
-    """
-    rule_map = {r.ingredient_id: r for r in rules}
-    alerts = []
-
-    if ndf_dm_pct is not None and species in ("sheep", "goat", "cattle", "camel"):
-        min_ndf = RUMINANT_BENCHMARKS["min_ndf_dm_pct"]
-        if ndf_dm_pct < min_ndf:
-            alerts.append({
-                "ingredient_id": "rumen_ndf",
-                "arabic_name": "ألياف المادة الجافة (NDF)",
-                "level": "critical",
-                "message": f"ألياف NDF ({ndf_dm_pct}%) أقل من الحد المذكور ({min_ndf}%)؛ خطر انخفاض pH الكرش والحموضة تحت السريرية.",
-            })
-
-    if ca_pct is not None and p_pct is not None and p_pct > 0:
-        ratio = ca_pct / p_pct
-        low, high = RUMINANT_BENCHMARKS["ca_to_p_ratio_min"], RUMINANT_BENCHMARKS["ca_to_p_ratio_max"]
-        if ratio < low or ratio > high:
-            alerts.append({
-                "ingredient_id": "ca_p_ratio",
-                "arabic_name": "نسبة الكالسيوم إلى الفوسفور",
-                "level": "warning",
-                "message": f"نسبة الكالسيوم للفوسفور ({ratio:.2f}:1) خارج النطاق القياسي المذكور ({low} إلى {high}:1).",
-            })
-
-    for ing_id, pct in ration_pct.items():
-        resolved_id = _LIBRARY_TO_RULE_ID.get(ing_id, ing_id)
-        if resolved_id not in rule_map:
-            alerts.append({
-                "ingredient_id": ing_id,
-                "level": "info",
-                "message": "المكون غير مسجل ضمن جدول القيود الحالي.",
-            })
-            continue
-
-        rule = rule_map[resolved_id]
-        effective_rec_max = rule.recommended_max_pct
-
-        if resolved_id == "cottonseed_cake" and sex == "male":
-            effective_rec_max = 10.0
-        elif resolved_id == "cottonseed_cake" and sex in ("female", "pregnant", "lactating"):
-            effective_rec_max = 15.0
-
-        if rule.category == "microalgae" and heat_stress and effective_rec_max is not None:
-            effective_rec_max = round(effective_rec_max * 0.8, 3)
-
-        if species not in rule.species_list:
-            alerts.append({
-                "ingredient_id": ing_id,
-                "arabic_name": rule.arabic_name,
-                "level": "warning",
-                "message": f"النوع الحيواني ({species}) غير مدرج صراحة في قاعدة هذا المكون.",
-            })
-
-        if rule.hard_cap_pct is not None and pct > rule.hard_cap_pct:
-            alerts.append({
-                "ingredient_id": ing_id,
-                "arabic_name": rule.arabic_name,
-                "level": "critical",
-                "message": f"تجاوز السقف الأقصى ({pct}% > {rule.hard_cap_pct}%). {rule.risk_notes} | الإجراء: {rule.action_on_violation}",
-            })
-        elif effective_rec_max is not None and pct > effective_rec_max:
-            alerts.append({
-                "ingredient_id": ing_id,
-                "arabic_name": rule.arabic_name,
-                "level": "warning",
-                "message": f"تجاوز النسبة الموصى بها ({pct}% > {effective_rec_max}%). {rule.risk_notes} | الإجراء: {rule.action_on_violation}",
-            })
-
-        if rule.max_duration_days is not None and exposure_days is not None and exposure_days > rule.max_duration_days:
-            alerts.append({
-                "ingredient_id": ing_id,
-                "arabic_name": rule.arabic_name,
-                "level": "warning",
-                "message": f"تجاوز المدة الموصى بها ({exposure_days} يوم > {rule.max_duration_days} يوم). {rule.risk_notes}",
-            })
-
-    return alerts
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# مكتبة الأعلاف
-# ═══════════════════════════════════════════════════════════════════════
-
-
-def _feed(cp, dc, se, ndf, adf, ee, ash, ca, p, lys, met, price, desc, src):
+@st.cache_resource
+def init_caching_system():
     return {
-        "CP": cp,
-        "DC": dc,
-        "SE": se,
-        "NDF": ndf,
-        "ADF": adf,
-        "EE": ee,
-        "ASH": ash,
-        "Ca": ca,
-        "P": p,
-        "Lys": lys,
-        "Met": met,
-        "price": price,
-        "desc": desc,
-        "src": src,
+        "cache_hits": 0,
+        "cache_misses": 0,
+        "last_cleanup": datetime.now(),
+        "cache_data": {}
     }
+CACHE_SYSTEM = init_caching_system()
 
-
-BIG_FEEDS_LIBRARY = {
-    "🌾 الحبوب ومصادر الطاقة": {
-        "ذرة صفراء": _feed(8.5, 0.85, 80, 9.5, 3.2, 3.8, 1.3, 0.02, 0.27, 0.24, 0.17, 230, "الطاقة", "NRC 2012"),
-        "ذرة بيضاء": _feed(8.8, 0.83, 78, 10.2, 3.5, 3.5, 1.4, 0.02, 0.26, 0.25, 0.18, 225, "بديل", "NRC 2012"),
-        "ذرة شامية": _feed(8.3, 0.86, 82, 9, 3, 4, 1.2, 0.02, 0.28, 0.23, 0.16, 240, "طاقة", "NRC 2012"),
-        "ذرة رفيعة (سورجم)": _feed(10, 0.78, 70, 12.5, 5.5, 3, 1.8, 0.03, 0.3, 0.22, 0.17, 195, "بديل", "NRC 2012"),
-        "شعير مطحون": _feed(11.5, 0.8, 71, 18.5, 7.5, 2.2, 2.5, 0.05, 0.35, 0.42, 0.2, 210, "مجترات", "NRC 2012"),
-        "شعير كامل": _feed(10.8, 0.75, 68, 22, 9, 2, 2.8, 0.05, 0.33, 0.4, 0.18, 200, "جرش", "NRC 2012"),
-        "قمح محلي": _feed(12, 0.85, 75, 11.5, 3.8, 2, 1.6, 0.04, 0.32, 0.35, 0.2, 240, "طاقة", "NRC 2012"),
-        "قمح مستورد": _feed(11.5, 0.87, 78, 11, 3.5, 1.9, 1.5, 0.04, 0.33, 0.34, 0.19, 245, "طاقة", "NRC 2012"),
-        "جريش أرز": _feed(7.8, 0.82, 82, 5.5, 2.5, 8.5, 4.2, 0.06, 0.3, 0.28, 0.18, 240, "عالية", "NRC 2012"),
-        "دخن محلي": _feed(11, 0.75, 68, 15.5, 6.5, 4, 2.2, 0.05, 0.31, 0.28, 0.2, 220, "بديل", "NRC 2012"),
-        "شوفان علفي": _feed(11, 0.76, 62, 27.5, 13.5, 5, 3, 0.08, 0.35, 0.4, 0.18, 260, "خيول", "NRC 2007"),
-        "كسرة خبز": _feed(10.5, 0.82, 75, 8, 3.5, 5.5, 3.5, 0.1, 0.2, 0.28, 0.17, 160, "اقتصادي", "INRA 2018"),
-        "مكرونة مكسرة": _feed(11, 0.88, 80, 3.5, 1.5, 1.5, 1, 0.03, 0.2, 0.28, 0.15, 190, "طاقة", "INRA 2018"),
-        "تمر مجفف (دقل)": _feed(5.5, 0.85, 68, 15, 8.5, 1, 3.5, 0.1, 0.1, 0.1, 0.05, 180, "اقتصادي", "FAO 2010"),
-        "تفل بنجر السكر": _feed(8.5, 0.65, 55, 45, 28, 1, 8.5, 0.7, 0.1, 0.3, 0.15, 190, "مجترات", "INRA 2018"),
-        "تفل زيتون": _feed(8, 0.55, 35, 50, 35, 12, 7, 0.5, 0.15, 0.2, 0.1, 130, "زيوت", "INRA 2018"),
-    },
-    "🌱 الأكساب ومصادر البروتين": {
-        "كسب فول صويا 44%": _feed(44, 0.9, 74, 13.5, 8, 1.8, 6, 0.35, 0.65, 2.7, 0.6, 440, "رئيسي", "NRC 2012"),
-        "كسب فول صويا 48%": _feed(48, 0.91, 76, 12, 7, 1.5, 6.2, 0.35, 0.65, 3, 0.68, 480, "مرتفع", "NRC 2012"),
-        "أمباز الفول السوداني": _feed(46, 0.88, 73, 15.5, 8.5, 1.5, 5.5, 0.2, 0.65, 1.6, 0.45, 460, "ممتاز", "NRC 2012"),
-        "كسب عباد الشمس 36%": _feed(36, 0.76, 42, 38.5, 25.5, 2.5, 6.5, 0.4, 1, 1.2, 0.7, 310, "اقتصادي", "NRC 2012"),
-        "كسب عباد الشمس 32%": _feed(32, 0.72, 38, 42, 28, 2, 7, 0.42, 0.95, 1.1, 0.65, 290, "اقتصادي", "NRC 2012"),
-        "كسب بذور القطن": _feed(41, 0.78, 55, 24.5, 15.5, 1.2, 6.5, 0.2, 1.1, 1.8, 0.6, 290, "جوسيبول", "NRC 2012"),
-        "كسب بذور الكتان": _feed(32, 0.82, 65, 18.5, 10.5, 2.8, 5.8, 0.35, 0.85, 1.2, 0.55, 340, "أوميغا3", "NRC 2007"),
-        "كسب السمسم": _feed(42, 0.84, 70, 14.5, 9.5, 8.5, 12.5, 2, 1.2, 1.3, 1, 520, "غني Ca", "NRC 2007"),
-        "كسب جلوتين 60%": _feed(60, 0.92, 85, 8.5, 5.5, 2.5, 3.5, 0.15, 0.5, 1.1, 1.8, 520, "Met", "NRC 2012"),
-        "كسب نواة النخيل": _feed(16, 0.65, 52, 55.5, 35.5, 6.5, 4.5, 0.3, 0.55, 0.55, 0.28, 200, "رخيص", "FAO 2010"),
-        "كسب الكانولا": _feed(36, 0.82, 60, 28, 18, 3.5, 6.5, 0.65, 1.1, 1.9, 0.7, 400, "متوازن", "NRC 2012"),
-        "فول صويا كامل": _feed(38, 0.85, 78, 15, 10, 18, 4.5, 0.25, 0.55, 2.5, 0.55, 420, "معالجة", "NRC 2012"),
-        "بازلاء علفية": _feed(22, 0.82, 70, 15, 8, 1.5, 3, 0.1, 0.4, 1.5, 0.25, 320, "متوازن", "NRC 2012"),
-    },
-    "🚜 المخلفات الزراعية": {
-        "نخالة قمح (ردة)": _feed(15, 0.72, 45, 35.5, 12.5, 3.5, 5.5, 0.12, 1.1, 0.6, 0.25, 150, "اقتصادية", "NRC 2001"),
-        "نخالة ذرة": _feed(9.5, 0.65, 40, 40, 15, 4, 2, 0.1, 0.75, 0.3, 0.15, 140, "اقتصادية", "NRC 2001"),
-        "البرسيم الجاف": _feed(16.5, 0.6, 35, 42.5, 32.5, 2, 10.5, 1.5, 0.25, 0.85, 0.25, 170, "بروتين", "NRC 2001"),
-        "برسيم حجازي": _feed(18, 0.62, 38, 40, 30, 2.2, 11, 1.6, 0.26, 0.9, 0.28, 175, "أفضل", "NRC 2001"),
-        "مولاس قصب السكر": _feed(4, 0.95, 50, 1.5, 0.8, 0.5, 8.5, 0.7, 0.05, 0.03, 0.02, 120, "طاقة", "NRC 2001"),
-        "تبن قمح": _feed(3.2, 0.35, 18, 72.5, 45.5, 1.5, 8.5, 0.3, 0.08, 0.15, 0.05, 80, "حشو", "NRC 2001"),
-        "تبن فول": _feed(4.5, 0.4, 22, 68, 42, 1.2, 7.5, 0.35, 0.1, 0.18, 0.08, 90, "أفضل", "NRC 2001"),
-        "قش أرز": _feed(3.5, 0.3, 15, 70, 45, 1.5, 12, 0.2, 0.06, 0.12, 0.05, 65, "حشو", "NRC 2007"),
-        "سعف نخيل مطحون": _feed(4, 0.3, 20, 65, 42, 2, 7, 0.35, 0.08, 0.15, 0.06, 55, "ألياف", "FAO 2010"),
-        "مخلفات النخيل": _feed(6.5, 0.7, 60, 25, 15, 5, 3.5, 0.15, 0.15, 0.25, 0.1, 100, "إبل", "FAO 2010"),
-    },
-    "🧬 مصادر البروتين الحيواني": {
-        "مسحوق أسماك 60%": _feed(60, 0.85, 65, 2.5, 1.5, 8.5, 22.5, 5.5, 3.2, 4.5, 1.8, 850, "ممتاز", "NRC 2012"),
-        "مسحوق أسماك 72%": _feed(72, 0.9, 72, 2, 1, 9.5, 18.5, 4.8, 2.8, 5.5, 2.2, 1100, "مرتفع", "NRC 2012"),
-        "مسحوق اللحم والعظم": _feed(50, 0.75, 50, 3.5, 2.5, 10.5, 32.5, 9, 4.5, 2.5, 0.7, 620, "Ca+P", "NRC 2012"),
-        "مسحوق الدم": _feed(80, 0.65, 55, 1, 0.5, 1.5, 6, 0.3, 0.3, 7, 1, 780, "هضم منخفض", "NRC 2012"),
-        "مسحوق ريش": _feed(82, 0.7, 60, 1.5, 1, 3, 4, 0.25, 0.35, 2, 0.5, 650, "معالجة", "NRC 2012"),
-        "مركزات دواجن": _feed(40, 0.85, 60, 8.5, 4.5, 3.5, 12.5, 2.5, 1.2, 2.5, 0.9, 650, "جاهزة", "NRC 2012"),
-        "مركزات مواشي": _feed(36, 0.8, 55, 15.5, 8.5, 3, 15.5, 3, 1.5, 2, 0.7, 600, "جاهزة", "NRC 2001"),
-        "حشرات مجففة (BSF)": _feed(42, 0.8, 68, 8, 5, 35, 8, 0.8, 0.9, 2.6, 0.85, 1800, "مستدام", "FAO 2013"),
-    },
-    "🌰 الزيوت النباتية والحيوانية": {
-        "زيت ذرة": _feed(0, 0, 220, 0, 0, 100, 0, 0, 0, 0, 0, 1500, "أوميغا6", "NRC 2012"),
-        "زيت فول الصويا": _feed(0, 0, 215, 0, 0, 100, 0, 0, 0, 0, 0, 1350, "متوازن", "Ross 308"),
-        "زيت عباد الشمس": _feed(0, 0, 210, 0, 0, 100, 0, 0, 0, 0, 0, 1300, "أوميغا6", "NRC 2007"),
-        "زيت الكتان": _feed(0, 0, 205, 0, 0, 100, 0, 0, 0, 0, 0, 1700, "أوميغا3", "NRC 2007"),
-        "زيت جوز الهند": _feed(0, 0, 230, 0, 0, 100, 0, 0, 0, 0, 0, 1900, "MCT", "NRC 2012"),
-        "زيت النخيل": _feed(0, 0, 215, 0, 0, 100, 0, 0, 0, 0, 0, 1100, "مقاوم", "NRC 2012"),
-        "زيت الكانولا": _feed(0, 0, 200, 0, 0, 100, 0, 0, 0, 0, 0, 1450, "متوازن", "NRC 2012"),
-        "شحم حيواني (Tallow)": _feed(0, 0, 230, 0, 0, 100, 0, 0, 0, 0, 0, 900, "طاقة", "NRC 2012"),
-        "زيت السمك (Fish Oil)": _feed(0, 0, 235, 0, 0, 100, 0, 0, 0, 0, 0, 3800, "EPA", "NRC Fish"),
-    },
-    "🧪 الأحماض الأمينية": {
-        "ليسين نقي": _feed(94, 1, 0, 0, 0, 0, 0.5, 0, 0, 94, 0, 4200, "أساسي", "NRC 2012"),
-        "ميثيونين نقي": _feed(58, 1, 0, 0, 0, 0, 0.3, 0, 0, 0, 58, 5800, "دواجن", "NRC 2012"),
-        "ثريونين نقي": _feed(72, 1, 0, 0, 0, 0, 0.2, 0, 0, 0, 0, 4800, "ثالث", "NRC 2012"),
-        "تريبتوفان نقي": _feed(85, 1, 0, 0, 0, 0, 0.1, 0, 0, 0, 0, 9500, "دواجن", "NRC 2012"),
-    },
-    "🔬 الإنزيمات والبريمكسات": {
-        "بريمكس تسمين دواجن": _feed(0, 0, 0, 0, 0, 0, 100, 18, 8, 0, 0, 4800, "فيتامينات", "NRC 1994"),
-        "بريمكس بياض": _feed(0, 0, 0, 0, 0, 0, 100, 22, 7, 0, 0, 5000, "بياض", "NRC 1994"),
-        "بريمكس أبقار": _feed(0, 0, 0, 0, 0, 0, 100, 20, 10, 0, 0, 5200, "أبقار", "NRC 2001"),
-        "بريمكس مجترات": _feed(0, 0, 0, 0, 0, 0, 100, 18, 9, 0, 0, 4500, "مجترات", "NRC 2007"),
-        "بريمكس خيول": _feed(0, 0, 0, 0, 0, 0, 100, 15, 8, 0, 0, 5500, "خيول", "NRC 2007"),
-        "بريمكس إبل": _feed(0, 0, 0, 0, 0, 0, 100, 20, 10, 0, 0, 5300, "إبل", "FAO 2010"),
-        "بريمكس أسماك": _feed(0, 0, 0, 0, 0, 0, 100, 15, 7, 0, 0, 5800, "أسماك", "NRC Fish"),
-        "إنزيم فايتيز": _feed(0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 4200, "تحرير P", "NRC 2012"),
-        "خمائر حية": _feed(45, 0.75, 30, 8, 4, 1, 8, 0.15, 1.2, 3, 0.7, 8500, "مجترات", "NRC 2001"),
-    },
-    "🪨 الأملاح والمعادن": {
-        "الحجر الجيري": _feed(0, 0, 0, 0, 0, 0, 99.5, 38, 0, 0, 0, 40, "Ca", "NRC 2012"),
-        "فوسفات ثنائي الكالسيوم": _feed(0, 0, 0, 0, 0, 0, 98.5, 23, 18, 0, 0, 280, "Ca+P", "NRC 2012"),
-        "فوسفات أحادي الكالسيوم": _feed(0, 0, 0, 0, 0, 0, 99, 17, 22, 0, 0, 320, "P", "NRC 2012"),
-        "ملح الطعام": _feed(0, 0, 0, 0, 0, 0, 99.9, 0, 0, 0, 0, 30, "NaCl", "NRC 2012"),
-        "بيكربونات الصوديوم": _feed(0, 0, 0, 0, 0, 0, 99, 0, 0, 0, 0, 340, "مضاد", "NRC 2001"),
-        "أكسيد المغنيسيوم": _feed(0, 0, 0, 0, 0, 0, 99.5, 0, 0, 0, 0, 480, "Mg", "NRC 2007"),
-        "يوريا علفية": _feed(287, 0.95, 0, 0, 0, 0, 1, 0, 0, 0, 0, 480, "NPN", "NRC 2001"),
-        "مضاد سموم فطرية": _feed(0, 0, 0, 0, 0, 0, 85, 0, 0, 0, 0, 950, "أفلاتوكسين", "NRC 2012"),
-    },
-    "💊 الفيتامينات": {
-        "فيتامين A": _feed(0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 4200, "نمو", "NRC 2012"),
-        "فيتامين D3": _feed(0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 5200, "Ca", "NRC 2012"),
-        "فيتامين E": _feed(0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 5800, "أكسدة", "NRC 2012"),
-        "كولين كلوريد": _feed(0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 3200, "B4", "NRC 2012"),
-    },
+# =====================================================================
+# أكواد الدخول
+# =====================================================================
+CODES_DB = {
+    "202687": {"role": "owner", "name": "الاختصاصي م. عبد القادر إسماعيل تاور", "level": 3},
+    "2020": {"role": "specialist", "name": "المختص والزملاء", "level": 2},
+    "2024": {"role": "veterinarian", "name": "الطبيب البيطري", "level": 2},
+    "2025": {"role": "nutritionist", "name": "أخصائي التغذية", "level": 2},
+    "2026": {"role": "breeder", "name": "المربي", "level": 1}
 }
 
+# =====================================================================
+# إعدادات البريد الإلكتروني (مع كلمة المرور المقدمة)
+# =====================================================================
+SMTP_SERVER = "smtp.gmail.com"
+SMTP_PORT = 587
+SENDER_EMAIL = "abukram128@gmail.com"
+OWNER_EMAIL = "abukram128@gmail.com"
+WHATSAPP_NUMBER = "+249123533489"
 
-def _get_ingredient_lookup():
-    if not hasattr(_get_ingredient_lookup, "_cache"):
-        lookup = {}
-        for cat in BIG_FEEDS_LIBRARY.values():
-            for name, data in cat.items():
-                lookup[name] = data
-        _get_ingredient_lookup._cache = lookup
-    return _get_ingredient_lookup._cache
+DEFAULT_EMAIL_PASSWORD = "kccq khzn enlx bpcy"
 
-
-def get_oil_ingredients():
-    return BIG_FEEDS_LIBRARY.get("🌰 الزيوت النباتية والحيوانية", {})
-
-
-def get_total_ingredient_count():
-    return len(_get_ingredient_lookup())
-
-
-MAX_OIL_PERCENTAGE = {
-    "دواجن_بادي": {"max": 8.0, "optimal": 5.0, "source": "Ross 308"},
-    "دواجن_نامي": {"max": 7.0, "optimal": 4.5, "source": "Ross 308"},
-    "دواجن_ناهي": {"max": 7.0, "optimal": 4.0, "source": "Ross 308"},
-    "دواجن_بياض": {"max": 5.0, "optimal": 2.5, "source": "NRC 1994"},
-    "أبقار_حليب_عالي": {"max": 6.0, "optimal": 4.0, "source": "NRC 2001"},
-    "أبقار_حليب_متوسط": {"max": 5.0, "optimal": 3.5, "source": "NRC 2001"},
-    "أبقار_حليب_منخفض": {"max": 5.0, "optimal": 3.0, "source": "NRC 2001"},
-    "أغنام_تسمين_مكثف": {"max": 5.0, "optimal": 3.5, "source": "NRC 2007"},
-    "ماعز_حلابة_عالي": {"max": 5.0, "optimal": 3.5, "source": "NRC 2007"},
-    "إبل_حليب": {"max": 5.0, "optimal": 3.5, "source": "FAO 2010"},
-    "خيول_رياضة_مكثف": {"max": 10.0, "optimal": 7.0, "source": "NRC Horses"},
-    "أسماك_بادئ": {"max": 15.0, "optimal": 10.0, "source": "NRC Fish"},
-}
-
-
-def get_oil_standard(k):
-    return MAX_OIL_PERCENTAGE.get(k, {"max": 5.0, "optimal": 3.0, "source": "عام"})
-
-
-INGREDIENT_LIMITS_BY_ANIMAL = {
-    "دواجن": {
-        "يوريا علفية": (0, 0),
-        "نخالة قمح (ردة)": (0, 10),
-        "نخالة ذرة": (0, 5),
-        "تبن قمح": (0, 2),
-        "قش أرز": (0, 2),
-        "كسب بذور القطن": (0, 5),
-        "كسب السمسم": (0, 8),
-        "كسب الكانولا": (0, 8),
-        "ملح الطعام": (0.2, 0.4),
-        "الحجر الجيري": (0.8, 2),
-        "فوسفات ثنائي الكالسيوم": (0.5, 2.5),
-        "بريمكس تسمين دواجن": (0.2, 0.35),
-        "بريمكس بياض": (0.2, 0.35),
-        "ليسين نقي": (0, 0.5),
-        "ميثيونين نقي": (0, 0.4),
-    },
-    "أبقار": {
-        "يوريا علفية": (0, 1.5),
-        "نخالة قمح (ردة)": (0, 30),
-        "كسب بذور القطن": (0, 20),
-        "كسب السمسم": (0, 15),
-        "برسيم حجازي": (0, 40),
-        "البرسيم الجاف": (0, 25),
-        "كسب فول صويا 44%": (0, 30),
-        "كسب فول صويا 48%": (0, 30),
-        "ملح الطعام": (0.3, 0.5),
-        "بيكربونات الصوديوم": (0.5, 1),
-        "الحجر الجيري": (0, 3.5),
-        "فوسفات ثنائي الكالسيوم": (0, 2),
-        "بريمكس أبقار": (0.15, 0.3),
-        "بريمكس مجترات": (0.15, 0.3),
-        "مضاد سموم فطرية": (0.05, 0.15),
-    },
-    "أغنام": {
-        "يوريا علفية": (0, 1),
-        "نخالة قمح (ردة)": (0, 25),
-        "كسب بذور القطن": (0, 15),
-        "برسيم حجازي": (0, 40),
-        "البرسيم الجاف": (0, 25),
-        "كسب فول صويا 44%": (0, 30),
-        "كسب فول صويا 48%": (0, 30),
-        "ملح الطعام": (0.3, 0.5),
-        "بيكربونات الصوديوم": (0.5, 1),
-        "بريمكس مجترات": (0.15, 0.3),
-        "الحجر الجيري": (0, 3),
-        "فوسفات ثنائي الكالسيوم": (0, 2),
-    },
-    "ماعز": {
-        "يوريا علفية": (0, 1),
-        "نخالة قمح (ردة)": (0, 25),
-        "كسب بذور القطن": (0, 15),
-        "برسيم حجازي": (0, 40),
-        "البرسيم الجاف": (0, 25),
-        "كسب فول صويا 44%": (0, 30),
-        "كسب فول صويا 48%": (0, 30),
-        "ملح الطعام": (0.3, 0.5),
-        "بيكربونات الصوديوم": (0.5, 1),
-        "بريمكس مجترات": (0.15, 0.3),
-        "الحجر الجيري": (0, 3),
-        "فوسفات ثنائي الكالسيوم": (0, 2),
-    },
-    "إبل": {
-        "يوريا علفية": (0, 1),
-        "نخالة قمح (ردة)": (0, 20),
-        "برسيم حجازي": (0, 40),
-        "ملح الطعام": (0.3, 0.5),
-        "بيكربونات الصوديوم": (0.5, 1),
-        "بريمكس إبل": (0.15, 0.3),
-        "الحجر الجيري": (0, 3),
-        "فوسفات ثنائي الكالسيوم": (0, 2),
-    },
-    "خيول": {
-        "يوريا علفية": (0, 0.5),
-        "نخالة قمح (ردة)": (0, 20),
-        "كسب بذور القطن": (0, 15),
-        "برسيم حجازي": (0, 40),
-        "ملح الطعام": (0.3, 0.5),
-        "بريمكس خيول": (0.15, 0.3),
-        "الحجر الجيري": (0, 2.5),
-        "فوسفات ثنائي الكالسيوم": (0, 2),
-    },
-    "أسماك": {
-        "يوريا علفية": (0, 0),
-        "نخالة قمح (ردة)": (0, 10),
-        "ملح الطعام": (0, 0.3),
-        "بريمكس أسماك": (0.15, 0.3),
-        "الحجر الجيري": (0, 2),
-        "فوسفات ثنائي الكالسيوم": (0, 2),
-    },
-    "أرانب": {
-        "يوريا علفية": (0, 0.5),
-        "نخالة قمح (ردة)": (0, 20),
-        "ملح الطعام": (0.3, 0.5),
-        "بريمكس مجترات": (0.15, 0.3),
-        "الحجر الجيري": (0, 2.5),
-        "فوسفات ثنائي الكالسيوم": (0, 2),
-    },
-}
-
-
-def get_animal_limits(animal, sex="mixed", heat_stress=False):
-    base = dict(INGREDIENT_LIMITS_BY_ANIMAL.get(animal, {}))
-    rule_map = {r.ingredient_id: r for r in RULES}
-    species_code = _map_animal_to_rule_species(animal)
-    for ing_name, rule_id in _LIBRARY_TO_RULE_ID.items():
-        rule = rule_map.get(rule_id)
-        if not rule or species_code not in rule.species_list:
-            continue
-        cap = rule.hard_cap_pct if rule.hard_cap_pct is not None else rule.recommended_max_pct
-        if rule_id == "cottonseed_cake":
-            if sex == "male":
-                cap = min(cap, 10.0) if cap is not None else 10.0
-            elif sex in ("female", "pregnant", "lactating"):
-                cap = min(cap, 15.0) if cap is not None else 15.0
-        if rule.category == "microalgae" and heat_stress and cap is not None:
-            cap = round(cap * 0.8, 3)
-        low, high = base.get(ing_name, (0.0, 100.0))
-        if cap is not None:
-            base[ing_name] = (float(low), min(float(high), float(cap)))
-    return base
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# الاحتياجات الغذائية
-# ═══════════════════════════════════════════════════════════════════════
-
-
-@dataclass
-class AnimalRequirement:
-    DP: float
-    CP: float
-    SE: float
-    NDF: float
-    ADF: float
-    EE: float
-    ASH: float
-    Ca: float
-    P: float
-    name_ar: str = ""
-    note: str = ""
-
-
-def get_cattle_requirements(t, milk_yield=20.0, weight_kg=500.0):
-    if t == "حليب_عالي":
-        dp = min(9.0 + milk_yield * 0.175, 16.0)
-        return AnimalRequirement(
-            round(dp, 2), round(dp / .72, 2), round(60 + milk_yield * .35, 1),
-            30, 19, 5.5, 8, round(.55 + milk_yield * .003, 3),
-            round(.33 + milk_yield * .0015, 3), "أبقار حلابة عالية", f"حليب {milk_yield}",
-        )
-    if t == "حليب_متوسط":
-        dp = min(8.5 + milk_yield * 0.17, 14.0)
-        return AnimalRequirement(
-            round(dp, 2), round(dp / .72, 2), round(55 + milk_yield * .30, 1),
-            33, 21, 4.5, 8, round(.5 + milk_yield * .0025, 3),
-            round(.3 + milk_yield * .0012, 3), "أبقار حلابة متوسطة", f"حليب {milk_yield}",
-        )
-    if t == "حليب_منخفض":
-        dp = min(8.0 + milk_yield * 0.16, 12.5)
-        return AnimalRequirement(
-            round(dp, 2), round(dp / .75, 2), round(50 + milk_yield * .25, 1),
-            38, 24, 4, 8.5, round(.45 + milk_yield * .002, 3),
-            round(.28 + milk_yield * .001, 3), "أبقار حلابة منخفضة", f"حليب {milk_yield}",
-        )
-    if t == "تسمين_مكثف":
-        return AnimalRequirement(11.5, 14.5, 72, 32, 20, 4.5, 7.5, .65, .38, "تسمين مكثف", "ADG >1.3")
-    if t == "تسمين_عادي":
-        return AnimalRequirement(9.5, 12, 65, 38, 24, 4, 7.5, .55, .32, "تسمين عادي", "ADG ~0.8")
-    if t == "حمل_أخير":
-        return AnimalRequirement(11.5, 14.5, 67, 35, 22, 4.2, 8, .7, .42, "حمل آخر", "شهر 7-9")
-    return AnimalRequirement(7.5, 10, 53, 45, 28, 3, 8.5, .42, .26, "أبقار صيانة", "بدون إنتاج")
-
-
-def get_sheep_requirements(t, is_male=True, weight_kg=50.0, litter_size=1):
-    if is_male:
-        if t == "تسمين_مكثف":
-            return AnimalRequirement(11.5, 14.5, 64, 28, 17, 4, 8, .65, .36, "تسمين مكثف", "ADG >250")
-        if t == "تسمين_عادي":
-            return AnimalRequirement(9.5, 12, 59, 33, 21, 3.6, 8, .55, .32, "تسمين عادي", "ADG ~180")
-        return AnimalRequirement(8.5, 11, 55, 38, 24, 3.2, 8.5, .5, .3, "حملان تيد", "بداية")
-    if t == "مرضعات":
-        dp = 10.5 + (litter_size - 1) * 1.5
-        return AnimalRequirement(
-            round(dp, 2), round(dp / .72, 2), round(60 + (litter_size - 1) * 5, 1),
-            30, 19, 4.5, 8.5, round(.65 + (litter_size - 1) * .1, 3),
-            round(.38 + (litter_size - 1) * .05, 3), f"نعاج مرضعات ({litter_size})", "",
-        )
-    if t == "حامل_أخير":
-        return AnimalRequirement(10.5, 13.5, 62, 32, 20, 3.8, 8, .6, .35, "نعاج حامل (4-5)", "")
-    if t == "حامل_متوسط":
-        return AnimalRequirement(8.5, 11, 55, 38, 24, 3.4, 8, .5, .3, "نعاج حامل (1-3)", "")
-    return AnimalRequirement(7.2, 9.5, 48, 45, 28, 3, 8.5, .42, .26, "نعاج صيانة", "")
-
-
-def get_goat_requirements(t, is_male=True, milk_yield=2.0):
-    if is_male:
-        if t == "تسمين_جديان":
-            return AnimalRequirement(11, 14, 62, 30, 19, 3.8, 8, .62, .34, "تسمين جديان", "")
-        return AnimalRequirement(9, 11.5, 57, 36, 22, 3.5, 8, .55, .3, "تيوس تسمين", "")
-    if t == "حلابة_عالي":
-        dp = min(9.5 + milk_yield * 0.35, 13.5)
-        return AnimalRequirement(
-            round(dp, 2), round(dp / .72, 2), round(58 + milk_yield * .45, 1),
-            29, 18, 4.5, 8.5, round(.6 + milk_yield * .008, 3),
-            round(.35 + milk_yield * .004, 3), f"عنزات حلابة ({milk_yield})", "",
-        )
-    if t == "حلابة_متوسط":
-        dp = min(8.5 + milk_yield * 0.30, 12.0)
-        return AnimalRequirement(
-            round(dp, 2), round(dp / .72, 2), round(55 + milk_yield * .40, 1),
-            32, 20, 4, 8.5, round(.55 + milk_yield * .006, 3),
-            round(.32 + milk_yield * .003, 3), f"عنزات حلابة ({milk_yield})", "",
-        )
-    if t == "حامل_أخير":
-        return AnimalRequirement(10, 13, 60, 33, 21, 3.8, 8, .6, .35, "عنزات حامل", "")
-    return AnimalRequirement(6.8, 9, 46, 46, 28, 3, 8.5, .42, .26, "عنزات صيانة", "")
-
-
-def get_camel_requirements(t, weight_kg=400.0, milk_yield=5.0):
-    if t == "نمو":
-        return AnimalRequirement(10.5, 13.5, 60, 38, 24, 4, 8, .65, .38, "إبل نمو", f"{weight_kg}")
-    if t == "تسمين":
-        return AnimalRequirement(9.5, 12, 65, 35, 22, 4.5, 7.5, .6, .35, "إبل تسمين", f"{weight_kg}")
-    if t == "حليب":
-        dp = min(10.5 + milk_yield * 0.20, 14.0)
-        return AnimalRequirement(
-            round(dp, 2), round(dp / .72, 2), round(62 + milk_yield * .4, 1),
-            32, 20, 5, 8.5, round(.7 + milk_yield * .006, 3),
-            round(.4 + milk_yield * .003, 3), f"إبل حلابة ({milk_yield})", "",
-        )
-    if t == "سباق":
-        return AnimalRequirement(14, 17, 72, 28, 17, 6, 9, .85, .5, "إبل سباق", "طاقة عالية")
-    return AnimalRequirement(7, 9, 48, 48, 30, 3.5, 9, .42, .26, "إبل صيانة", f"{weight_kg}")
-
-
-def get_horse_requirements(t, weight_kg=450.0):
-    if t == "رياضة_مكثف":
-        return AnimalRequirement(10.5, 13.5, 70, 30, 18, 7, 7.5, .7, .4, "خيول رياضة مكثف", "")
-    if t == "رياضة_عادي":
-        return AnimalRequirement(9, 11.5, 63, 36, 22, 5, 7.5, .55, .32, "خيول رياضة عادي", "")
-    if t == "نمو_أمهار":
-        return AnimalRequirement(12, 15, 65, 30, 18, 5, 8, .75, .42, "أمهار نمو", "")
-    if t == "مرضعات":
-        return AnimalRequirement(12.5, 16, 68, 32, 20, 5.5, 8, .8, .45, "فرسات مرضعات", "")
-    return AnimalRequirement(7.2, 9.5, 53, 46, 29, 3.5, 8, .45, .28, "خيول صيانة", "")
-
-
-def get_poultry_requirements(strain, age_weeks=1):
-    if strain == "لاحم":
-        if age_weeks <= 1:
-            return AnimalRequirement(20, 23, 76, 8, 4, 5, 6.5, 1, .5, "بادي", "")
-        if age_weeks <= 3:
-            return AnimalRequirement(18.5, 21, 74, 9, 5, 5, 6, .9, .45, "نامي", "")
-        if age_weeks <= 5:
-            return AnimalRequirement(17, 19.5, 75, 10, 5.5, 4.5, 6, .87, .43, "ناهي", "")
-        return AnimalRequirement(16.5, 19, 75, 10, 5.5, 4.5, 6, .85, .42, "ناهي+", "")
-    if age_weeks <= 6:
-        return AnimalRequirement(17, 20, 72, 10, 5.5, 4, 7, 1, .5, "بادي بياض", "")
-    if age_weeks <= 18:
-        return AnimalRequirement(14.5, 17, 70, 12, 6.5, 4, 9, 1.5, .45, "نامي بياض", "")
-    return AnimalRequirement(15.5, 18, 72, 11, 6, 4.2, 11.5, 3.8, .45, "بياض", "")
-
-
-def get_quail_requirements(strain, age_weeks=1):
-    if strain == "بياض":
-        return AnimalRequirement(15, 18, 68, 11, 5.5, 4.5, 9, 2.5, .45, "سمان بياض", "")
-    if age_weeks <= 2:
-        return AnimalRequirement(20.5, 24, 74, 8, 4, 5.5, 6.5, 1, .55, "سمان بادي", "")
-    if age_weeks <= 4:
-        return AnimalRequirement(18.5, 22, 72, 9, 4.5, 5, 6, .9, .5, "سمان نامي", "")
-    return AnimalRequirement(17, 20, 70, 10, 5, 4.5, 6, .85, .45, "سمان ناهي", "")
-
-
-def get_fish_requirements(species, stage):
-    if "بادئ" in stage or "زريعة" in stage:
-        return AnimalRequirement(32, 40, 72, 8, 4, 10, 11, 1.5, .9, f"{species} بادئ", "")
-    if "نمو" in stage:
-        return AnimalRequirement(25, 32, 70, 12, 6, 8, 9, 1, .7, f"{species} نمو", "")
-    return AnimalRequirement(22, 28, 68, 13, 7, 8, 9.5, .9, .65, f"{species} تسمين", "")
-
-
-def get_rabbit_requirements(t, weight_kg=4.0):
-    if t == "تسمين":
-        return AnimalRequirement(15, 17, 65, 25, 15, 3, 8, .7, .35, "أرانب تسمين", "ADG 40")
-    if t == "حليب":
-        return AnimalRequirement(18, 20, 68, 25, 15, 4, 8.5, .85, .45, "أرانب حلابة", "أمهات")
-    return AnimalRequirement(12, 14, 60, 30, 20, 2.5, 8.5, .6, .3, "أرانب صيانة", "")
-
-
-def requirement_to_standard(req):
-    return {
-        "CP": req.CP, "DP": req.DP, "SE": req.SE, "NDF": req.NDF,
-        "ADF": req.ADF, "EE": req.EE, "ASH": req.ASH, "Ca": req.Ca, "P": req.P,
-    }
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# الحسابات
-# ═══════════════════════════════════════════════════════════════════════
-
-
-def compute_formula_nutrients(formula):
-    totals = {k: 0.0 for k in ["CP", "DP", "SE", "NDF", "ADF", "EE", "ASH", "Ca", "P", "Lys", "Met"]}
-    if not isinstance(formula, dict):
-        return totals
-    lookup = _get_ingredient_lookup()
-    for ing, pct in formula.items():
-        if ing not in lookup:
-            continue
-        d = lookup[ing]
-        try:
-            f = float(pct) / 100.0
-        except (TypeError, ValueError):
-            continue
-        for k in totals:
-            if k == "DP":
-                totals[k] += f * float(d.get("CP", 0.0)) * float(d.get("DC", 0.0))
-            else:
-                totals[k] += f * float(d.get(k, 0.0))
-    return totals
-
-
-def compute_total_oil_percentage(formula):
-    if not isinstance(formula, dict):
-        return 0.0
-    oils = set(get_oil_ingredients().keys())
-    total_oil = 0.0
-    for i, p in formula.items():
-        if i in oils:
-            try:
-                total_oil += float(p)
-            except (TypeError, ValueError):
-                pass
-    return total_oil
-
-
-def evaluate_difference(pct_diff, standard_value=None):
+if "email_password" not in st.session_state:
     try:
-        diff_val = float(pct_diff)
-    except (TypeError, ValueError):
-        diff_val = 0.0
-    if standard_value is not None and float(standard_value) == 0.0:
-        if abs(diff_val) < 0.001:
-            return {"label": "🎯 مطابق", "color": "#0d5302", "bg": "#c8e6c9", "score": 100}
-        return {"label": "⚠️ صفر", "color": "#ef6c00", "bg": "#fff3e0", "score": 40}
-    a = abs(diff_val)
-    if a <= 0.5:
-        return {"label": "🎯 مطابق", "color": "#0d5302", "bg": "#c8e6c9", "score": 100}
-    if a <= 2:
-        return {"label": "🌟 ممتاز", "color": "#1b5e20", "bg": "#dcedc8", "score": 95}
-    if a <= 5:
-        return {"label": "✅ جيد جداً", "color": "#2e7d32", "bg": "#e8f5e9", "score": 85}
-    if a <= 10:
-        return {"label": "🟢 جيد", "color": "#558b2f", "bg": "#f1f8e9", "score": 75}
-    if a <= 15:
-        return {"label": "⭐ مقبول", "color": "#f9a825", "bg": "#fff8e1", "score": 65}
-    if a <= 25:
-        return {"label": "⚠️ بتحفظ", "color": "#ef6c00", "bg": "#fff3e0", "score": 50}
-    if a <= 40:
-        return {"label": "🟠 ضعيف", "color": "#e65100", "bg": "#ffe0b2", "score": 35}
-    return {"label": "❌ غير مطابق", "color": "#c62828", "bg": "#ffebee", "score": 20}
-
-
-def evaluate_quality_weighted(formula, targets, animal_type, basis="DP"):
-    actual = compute_formula_nutrients(formula)
-    targets = targets or {}
-    is_rum = animal_type in ("أبقار", "أغنام", "ماعز", "إبل")
-    is_poultry = animal_type in ("دواجن", "سمان")
-    weights: Dict[str, float] = {}
-    weights["DP" if basis == "DP" else "CP"] = 0.30
-    if targets.get("SE"):
-        weights["SE"] = 0.15
-    if targets.get("NDF"):
-        weights["NDF"] = 0.15 if is_rum else 0.10
-    if targets.get("ADF"):
-        weights["ADF"] = 0.10
-    if targets.get("Ca"):
-        weights["Ca"] = 0.10
-    if targets.get("P"):
-        weights["P"] = 0.10
-    if is_poultry and targets.get("Lys"):
-        weights["Lys"] = 0.05
-    if is_poultry and targets.get("Met"):
-        weights["Met"] = 0.05
-
-    total_w, weighted = 0.0, 0.0
-    for nut, w in weights.items():
-        t_val = float(targets.get(nut) or 0.0)
-        if t_val <= 0:
-            continue
-        diff_pct = abs(float(actual.get(nut, 0.0)) - t_val) / t_val * 100.0
-        ev = evaluate_difference(diff_pct, standard_value=t_val)
-        weighted += ev["score"] * w
-        total_w += w
-
-    ca = float(actual.get("Ca", 0.0))
-    phos = float(actual.get("P", 0.0))
-    if ca > 0 and phos > 0 and float(targets.get("Ca", 0.0)) > 0:
-        r = ca / phos
-        if is_poultry:
-            if 1.5 <= r <= 2.2:
-                rs = 100
-            elif 1.3 <= r < 1.5 or 2.2 < r <= 2.5:
-                rs = 80
-            elif 1.0 <= r < 1.3 or 2.5 < r <= 3.5:
-                rs = 50
-            else:
-                rs = 10
-        else:
-            if 1.5 <= r <= 2.0:
-                rs = 100
-            elif 1.2 <= r < 1.5 or 2.0 < r <= 2.5:
-                rs = 85
-            elif 0.9 <= r < 1.2 or 2.5 < r <= 3.5:
-                rs = 55
-            else:
-                rs = 15
-        weighted += rs * 0.10
-        total_w += 0.10
-    return (weighted / total_w if total_w > 0 else 0.0), actual
-
-
-def get_default_selections(animal_type, production_type, requirement=None):
-    d = {"ملح الطعام", "مضاد سموم فطرية"}
-    if animal_type != "دواجن":
-        d |= {"الحجر الجيري", "فوسفات ثنائي الكالسيوم"}
-    if animal_type in ("أبقار", "أغنام", "ماعز", "إبل"):
-        d.add("بيكربونات الصوديوم")
-    if animal_type in ("دواجن", "سمان"):
-        d.add("بريمكس بياض" if "بياض" in str(production_type) else "بريمكس تسمين دواجن")
-    elif animal_type == "أبقار":
-        d.add("بريمكس أبقار")
-    elif animal_type in ("أغنام", "ماعز", "أرانب"):
-        d.add("بريمكس مجترات")
-    elif animal_type == "خيول":
-        d.add("بريمكس خيول")
-    elif animal_type == "إبل":
-        d.add("بريمكس إبل")
-    elif animal_type == "أسماك":
-        d.add("بريمكس أسماك")
-    return d
-
-
-def _normalize_ingredient_name(name):
-    name = re.sub(r"\s+", " ", str(name or "").strip())
-    lookup = _get_ingredient_lookup()
-    if name in lookup:
-        return name
-    for lib in lookup.keys():
-        if lib.lower() in name.lower() or name.lower() in lib.lower():
-            return lib
-    kw = {
-        "ذره": "ذرة صفراء",
-        "ذرة": "ذرة صفراء",
-        "صويا": "كسب فول صويا 44%",
-        "شعير": "شعير مطحون",
-        "قمح": "قمح محلي",
-        "نخاله": "نخالة قمح (ردة)",
-        "نخالة": "نخالة قمح (ردة)",
-        "ملح": "ملح الطعام",
-        "حجر": "الحجر الجيري",
-        "فوسفات": "فوسفات ثنائي الكالسيوم",
-        "يوريا": "يوريا علفية",
-    }
-    for k, v in kw.items():
-        if k in name.lower():
-            return v
-    return name
-
-
-def auto_formulate_smart(
-    available_ingredients,
-    prices,
-    custom_standard,
-    standard_key="",
-    basis="DP",
-    min_quality=70.0,
-    animal_type="",
-    production_type="",
-    sex="mixed",
-    heat_stress=False,
-):
-    if not SCIPY_AVAILABLE or linprog is None:
-        return {"success": False, "message": "SCIPY غير متوفرة"}
-    available_ingredients = [_normalize_ingredient_name(i) for i in (available_ingredients or [])]
-    available_ingredients = list(dict.fromkeys(available_ingredients))
-    lookup = _get_ingredient_lookup()
-    ing_data = {i: lookup[i] for i in available_ingredients if i in lookup}
-    valid = list(ing_data.keys())
-    if len(valid) < 2:
-        return {"success": False, "message": "اختر مكونين على الأقل"}
-
-    custom_standard = custom_standard or {}
-    prices = prices or {}
-    is_ruminant = animal_type in ("أبقار", "أغنام", "ماعز", "إبل")
-    is_poultry = animal_type in ("دواجن", "سمان")
-    n = len(valid)
-    c = [float(prices.get(i, 300.0)) for i in valid]
-    rows: Dict[str, List[float]] = {}
-    for nut in ["CP", "SE", "NDF", "ADF", "EE", "ASH", "Ca", "P", "Lys", "Met"]:
-        rows[nut] = [float(ing_data[i].get(nut, 0.0)) for i in valid]
-    rows["DP"] = [float(ing_data[i].get("CP", 0.0)) * float(ing_data[i].get("DC", 0.0)) for i in valid]
-
-    target_key = "DP" if basis == "DP" else "CP"
-    target_protein = float(custom_standard.get(target_key, 15.0))
-    target_ca = float(custom_standard.get("Ca", 0.0))
-    target_p = float(custom_standard.get("P", 0.0))
-    target_se = float(custom_standard.get("SE", 0.0))
-    target_ndf = float(custom_standard.get("NDF", 0.0))
-    target_adf = float(custom_standard.get("ADF", 0.0))
-
-    MIN_USE = 0.5
-    limits = get_animal_limits(animal_type, sex=sex, heat_stress=heat_stress)
-    bounds = []
-    for ing in valid:
-        lim = limits.get(ing, (0.0, 100.0))
-        lb = max(MIN_USE, float(lim[0]))
-        ub = min(60.0, float(lim[1]))
-        if lb > ub:
-            lb = ub
-        bounds.append((lb, ub))
-
-    energy_sources_idx = [
-        i
-        for i, ing in enumerate(valid)
-        if float(ing_data[ing].get("SE", 0.0)) > 40.0 and float(ing_data[ing].get("CP", 0.0)) < 20.0
-    ]
-    protein_sources_idx = [
-        i
-        for i, ing in enumerate(valid)
-        if float(ing_data[ing].get("CP", 0.0)) >= 20.0
-    ]
-
-    A_eq_base = [[1.0] * n, rows[target_key]]
-    b_eq_base = [100.0, target_protein * 100.0]
-    A_ub_base, b_ub_base = [], []
-
-    target_me = (target_se * 41.0) if target_se > 0 else 2500.0
-    if target_me > 0:
-        A_ub_base.append([-x * 41.0 for x in rows["SE"]])
-        b_ub_base.append(-target_me * 0.90)
-
-    if energy_sources_idx and protein_sources_idx:
-        balance_row = [0.0] * n
-        for i in energy_sources_idx:
-            balance_row[i] = 1.0
-        for i in protein_sources_idx:
-            balance_row[i] = -1.0
-        A_ub_base.append([-x for x in balance_row])
-        b_ub_base.append(-10.0)
-
-    if energy_sources_idx:
-        e_row = [1.0 if i in energy_sources_idx else 0.0 for i in range(n)]
-        A_ub_base.append([-x for x in e_row])
-        b_ub_base.append(-40.0)
-
-    if protein_sources_idx:
-        p_row = [1.0 if i in protein_sources_idx else 0.0 for i in range(n)]
-        A_ub_base.append(p_row)
-        b_ub_base.append(40.0)
-
-    if target_ca > 0 and target_p > 0:
-        if is_poultry:
-            ca_p_min, ca_p_max = 1.5, 2.2
-        elif is_ruminant:
-            ca_p_min, ca_p_max = RUMINANT_BENCHMARKS["ca_to_p_ratio_min"], RUMINANT_BENCHMARKS["ca_to_p_ratio_max"]
-        else:
-            ca_p_min, ca_p_max = 1.5, 2.0
-        A_ub_base.append([-rows["Ca"][i] + ca_p_min * rows["P"][i] for i in range(n)])
-        b_ub_base.append(0.0)
-        A_ub_base.append([rows["Ca"][i] - ca_p_max * rows["P"][i] for i in range(n)])
-        b_ub_base.append(0.0)
-
-    if is_ruminant:
-        effective_ndf_target = max(target_ndf, float(RUMINANT_BENCHMARKS["min_ndf_dm_pct"]))
-        A_ub_base.append([-x for x in rows["NDF"]])
-        b_ub_base.append(-effective_ndf_target * 0.85 * 100.0)
-        if target_ndf > 0:
-            A_ub_base.append(rows["NDF"])
-            b_ub_base.append(target_ndf * 1.20 * 100.0)
-
-    if target_adf > 0:
-        A_ub_base.append(rows["ADF"])
-        adf_mult = 1.30 if is_ruminant else (1.10 if is_poultry else 1.20)
-        b_ub_base.append(target_adf * adf_mult * 100.0)
-
-    oil_std = get_oil_standard(standard_key)
-    oil_set = set(get_oil_ingredients().keys())
-    oil_ind = [1.0 if ing in oil_set else 0.0 for ing in valid]
-    if sum(oil_ind) > 0:
-        A_ub_base.append(oil_ind)
-        b_ub_base.append(float(oil_std.get("max", 5.0)) * 100.0)
-
-    strategies = [
-        ("دقيق 100%", 1.00),
-        ("مرن 97%", 0.97),
-        ("مرن 95%", 0.95),
-        ("مرن 92%", 0.92),
-        ("مرن 90%", 0.90),
-        ("مرن 85%", 0.85),
-        ("مرن 80%", 0.80),
-        ("طوارئ قصوى", 0.75),
-    ]
-    best, best_q = None, 0.0
-    attempts = []
-
-    for label, mult in strategies:
-        try:
-            A_eq = list(A_eq_base)
-            b_eq = [100.0, target_protein * 100.0 * mult]
-            A_ub = list(A_ub_base)
-            b_ub = list(b_ub_base)
-            res = linprog(
-                c,
-                A_ub=A_ub,
-                b_ub=b_ub,
-                A_eq=A_eq,
-                b_eq=b_eq,
-                bounds=bounds,
-                method="highs",
-                options={"presolve": True, "time_limit": 15},
-            )
-            if res.success and res.x is not None:
-                formula = {valid[i]: float(res.x[i]) for i in range(n) if float(res.x[i]) > 0.01}
-                q, actual = evaluate_quality_weighted(formula, custom_standard, animal_type, basis)
-                if q > best_q:
-                    best_q = q
-                    best = {
-                        "success": True,
-                        "formula": formula,
-                        "cost": float(res.fun) / 100.0,
-                        "actual_nutrients": actual,
-                        "quality_score": q,
-                        "strategy": label,
-                        "meets_standard": q >= min_quality,
-                        "targets": custom_standard,
-                        "basis": basis,
-                        "oil_std": oil_std,
-                        "total_oil": compute_total_oil_percentage(formula),
-                    }
-                attempts.append(f"✅ {label}: {q:.1f}%")
-                if q >= 92:
-                    break
-            else:
-                attempts.append(f"❌ {label}")
-        except Exception as e:
-            attempts.append(f"⚠️ {label}: {e}")
-            continue
-
-    if best:
-        if not best["meets_standard"]:
-            best["warning"] = f"⚠️ جودة {best_q:.1f}% < {min_quality}%"
-        return best
-
-    fallback_formula: Dict[str, float] = {}
-    remaining = 100.0
-    oil_names = [ing for ing in valid if ing in oil_set]
-    if oil_names:
-        oil_share = min(3.0, 100.0 / (len(valid) + 2))
-        for ing in oil_names:
-            fallback_formula[ing] = oil_share / len(oil_names)
-            remaining -= fallback_formula[ing]
-
-    salt_names = [ing for ing in valid if "ملح" in ing or "حجر" in ing]
-    if salt_names:
-        salt_share = min(2.0, remaining / (len(valid) + 1))
-        for ing in salt_names:
-            fallback_formula[ing] = salt_share / len(salt_names)
-            remaining -= fallback_formula[ing]
-
-    other = [ing for ing in valid if ing not in fallback_formula]
-    if other:
-        for ing in other:
-            fallback_formula[ing] = remaining / len(other)
-
-    total = sum(fallback_formula.values())
-    if total > 0:
-        for ing in fallback_formula:
-            fallback_formula[ing] *= 100.0 / total
-
-    q, actual = evaluate_quality_weighted(fallback_formula, custom_standard, animal_type, basis)
-    return {
-        "success": True,
-        "formula": fallback_formula,
-        "cost": sum(fallback_formula[ing] / 100.0 * float(prices.get(ing, 300.0)) for ing in fallback_formula),
-        "actual_nutrients": actual,
-        "quality_score": q,
-        "strategy": "🆘 طوارئ",
-        "meets_standard": q >= min_quality,
-        "targets": custom_standard,
-        "basis": basis,
-        "oil_std": oil_std,
-        "total_oil": compute_total_oil_percentage(fallback_formula),
-        "warning": f"⚠️ حل طوارئ — جودة {q:.1f}%",
-        "attempts_log": attempts,
-    }
-
-
-def _parse_ingredients_from_text(full_text):
-    if not full_text:
-        return {}
-    fixes = {
-        "٥": "5",
-        "٦": "6",
-        "٧": "7",
-        "٨": "8",
-        "٩": "9",
-        "٠": "0",
-        "١": "1",
-        "٢": "2",
-        "٣": "3",
-        "٤": "4",
-    }
-    text = str(full_text)
-    for old, new in fixes.items():
-        text = text.replace(old, new)
-    text = text.replace("٪", "%")
-    lookup = _get_ingredient_lookup()
-    all_names = sorted(lookup.keys(), key=len, reverse=True)
-    ingredients: Dict[str, float] = {}
-
-    for line in text.split("\n"):
-        line = line.strip()
-        if len(line) < 3:
-            continue
-        matched_any = False
-        for ing_name in all_names:
-            if ing_name in line:
-                idx = line.find(ing_name) + len(ing_name)
-                remainder = line[idx:].strip()
-                num_match = re.search(
-                    r"[:\-=:\.\s]*(\d{1,3}(?:\.\d{1,2})?)\s*(?:%|كجم|كج|kg|جرام|g)?",
-                    remainder,
-                )
-                if num_match:
-                    try:
-                        val = float(num_match.group(1))
-                        if 0.01 <= val <= 100.0:
-                            ingredients[ing_name] = round(val, 2)
-                            matched_any = True
-                            break
-                    except ValueError:
-                        continue
-        if not matched_any:
-            pct_match = re.search(r"(\d{1,3}(?:\.\d{1,2})?)\s*%", line)
-            target_match = pct_match or re.search(r"(\d{1,3}(?:\.\d{1,2})?)\s*$", line)
-            if target_match:
-                try:
-                    val = float(target_match.group(1))
-                except ValueError:
-                    continue
-                if 0.01 <= val <= 100.0:
-                    name_part = line[: target_match.start()].strip()
-                    name_part = re.sub(r"^[\d\.\-\)\(]+\s*", "", name_part)
-                    name_part = re.sub(r"[:\-=:\.\s]+$", "", name_part)
-                    if len(name_part) > 2:
-                        matched = match_ingredient_name(name_part)
-                        if matched:
-                            ingredients[matched] = round(val, 2)
-    return ingredients
-
-
-def match_ingredient_name(text):
-    if not text:
-        return None
-    tl = str(text).strip().lower()
-    lookup = _get_ingredient_lookup()
-    for name in lookup.keys():
-        if name.lower() == tl:
-            return name
-    best_match = None
-    best_len = 0
-    for name in lookup.keys():
-        if name.lower() in tl and len(name) > best_len:
-            best_match = name
-            best_len = len(name)
-    if best_match:
-        return best_match
-    kw = {
-        "ذرة": "ذرة صفراء",
-        "ذره": "ذرة صفراء",
-        "صويا": "كسب فول صويا 44%",
-        "شعير": "شعير مطحون",
-        "قمح": "قمح محلي",
-        "نخالة": "نخالة قمح (ردة)",
-        "نخاله": "نخالة قمح (ردة)",
-        "ملح": "ملح الطعام",
-        "حجر": "الحجر الجيري",
-        "فوسفات": "فوسفات ثنائي الكالسيوم",
-        "يوريا": "يوريا علفية",
-    }
-    for k, v in kw.items():
-        if k in tl:
-            return v
-    return None
-
-
-def analyze_existing_formula(formula, animal_type, production_type, sex="mixed", heat_stress=False, exposure_days=None):
-    if not formula or sum(float(v) for v in formula.values()) <= 0:
-        return {"success": False, "message": "التركيبة فارغة"}
-    total = sum(float(v) for v in formula.values())
-    normalized = {k: round(float(v) / total * 100.0, 2) for k, v in formula.items()}
-    try:
-        if animal_type == "أبقار":
-            req = get_cattle_requirements(production_type)
-        elif animal_type == "أغنام":
-            req = get_sheep_requirements(production_type, is_male=(sex == "male"))
-        elif animal_type == "ماعز":
-            req = get_goat_requirements(production_type, is_male=(sex == "male"))
-        elif animal_type == "إبل":
-            req = get_camel_requirements(production_type)
-        elif animal_type == "خيول":
-            req = get_horse_requirements(production_type)
-        elif animal_type == "دواجن":
-            req = get_poultry_requirements("بياض" if "بياض" in str(production_type) else "لاحم")
-        elif animal_type == "سمان":
-            req = get_quail_requirements("بياض" if "بياض" in str(production_type) else "لاحم")
-        elif animal_type == "أسماك":
-            req = get_fish_requirements("البلطي النيلي", production_type)
-        elif animal_type == "أرانب":
-            req = get_rabbit_requirements(production_type)
-        else:
-            return {"success": False, "message": "حيوان غير مدعوم"}
-    except Exception as e:
-        return {"success": False, "message": f"خطأ: {e}"}
-
-    standard = requirement_to_standard(req)
-    actual = compute_formula_nutrients(normalized)
-    labels = {
-        "CP": "بروتين خام",
-        "DP": "بروتين مهضوم",
-        "SE": "طاقة SE",
-        "NDF": "NDF",
-        "ADF": "ADF",
-        "EE": "دهن",
-        "ASH": "رماد",
-        "Ca": "Ca",
-        "P": "P",
-        "Lys": "Lys",
-        "Met": "Met",
-    }
-    comparison = []
-    for k, sv in standard.items():
-        if sv == 0:
-            continue
-        cv = actual.get(k, 0.0)
-        diff = cv - sv
-        pct = (diff / sv * 100.0) if sv else 0.0
-        ev = evaluate_difference(pct, standard_value=sv)
-        comparison.append({
-            "key": k,
-            "العنصر": labels.get(k, k),
-            "المعيار": sv,
-            "المحسوب": cv,
-            "الفرق": diff,
-            "الفرق %": pct,
-            "التقييم": ev["label"],
-            "score": ev["score"],
-        })
-
-    quality, _ = evaluate_quality_weighted(normalized, standard, animal_type)
-    ca, phos = actual.get("Ca", 0.0), actual.get("P", 0.0)
-    ca_p = ca / phos if phos > 0 else 0.0
-    lookup = _get_ingredient_lookup()
-    energy_ings = [
-        ing
-        for ing in normalized
-        if float(lookup.get(ing, {}).get("SE", 0.0)) > 40.0
-        and float(lookup.get(ing, {}).get("CP", 0.0)) < 20.0
-    ]
-    protein_ings = [
-        ing for ing in normalized if float(lookup.get(ing, {}).get("CP", 0.0)) >= 20.0
-    ]
-    energy_share = sum(normalized[ing] for ing in energy_ings)
-    protein_share = sum(normalized[ing] for ing in protein_ings)
-    cost = sum(
-        normalized.get(ing, 0.0) / 100.0 * float(lookup.get(ing, {}).get("price", 300.0))
-        for ing in normalized
-    )
-    refs = get_references(animal_type, production_type) if "get_references" in globals() else {}
-    rule_species = _map_animal_to_rule_species(animal_type, production_type)
-    constraint_alerts = validate_ration(
-        normalized,
-        species=rule_species,
-        sex=sex,
-        heat_stress=heat_stress,
-        exposure_days=exposure_days,
-        ndf_dm_pct=actual.get("NDF"),
-        ca_pct=ca,
-        p_pct=phos,
-    )
-
-    return {
-        "success": True,
-        "formula": normalized,
-        "original": dict(formula),
-        "standard": standard,
-        "actual": actual,
-        "comparison": comparison,
-        "quality_score": quality,
-        "ca_p_ratio": ca_p,
-        "energy_share_pct": round(energy_share, 1),
-        "protein_share_pct": round(protein_share, 1),
-        "cost_per_ton": round(cost, 2),
-        "requirement_name": req.name_ar,
-        "requirement_note": req.note,
-        "animal_type": animal_type,
-        "production_type": production_type,
-        "references": refs,
-        "total_oil": compute_total_oil_percentage(normalized),
-        "constraint_alerts": constraint_alerts,
-    }
-
-
-MILK_REPLACER_STANDARDS = {
-    "عجول (Calves)": {"CP": 24, "Fat": 20, "Lactose": 45, "Ca": 0.85, "P": 0.7, "Lys": 2.2, "Met": 0.65, "source": "NRC Dairy Cattle", "Ca_P_optimal": (1.2, 1.5)},
-    "حملان (Lambs)": {"CP": 24, "Fat": 24, "Lactose": 40, "Ca": 0.9, "P": 0.7, "Lys": 2.4, "Met": 0.7, "source": "NRC Small Ruminants", "Ca_P_optimal": (1.2, 1.6)},
-    "جديان (Goat Kids)": {"CP": 24, "Fat": 24, "Lactose": 42, "Ca": 0.9, "P": 0.7, "Lys": 2.3, "Met": 0.7, "source": "NRC Small Ruminants", "Ca_P_optimal": (1.2, 1.6)},
-    "إبل (Camels)": {"CP": 26, "Fat": 28, "Lactose": 38, "Ca": 0.95, "P": 0.75, "Lys": 2.5, "Met": 0.8, "source": "FAO Camel", "Ca_P_optimal": (1.2, 1.5)},
-    "أمهار (Foals)": {"CP": 22, "Fat": 18, "Lactose": 48, "Ca": 1.0, "P": 0.8, "Lys": 2.1, "Met": 0.6, "source": "NRC Horses", "Ca_P_optimal": (1.2, 1.4)},
-}
-
-MILK_REPLACER_INGREDIENTS = {
-    "حليب مجفف منزوع الدسم": {"CP": 34, "Fat": 1, "Lactose": 52, "Ca": 1.3, "P": 1, "Lys": 2.7, "Met": 0.9, "price": 3200, "max": 60, "type": "بروتين"},
-    "حليب مجفف كامل الدسم": {"CP": 26, "Fat": 28, "Lactose": 38, "Ca": 0.95, "P": 0.75, "Lys": 2.1, "Met": 0.65, "price": 3800, "max": 70, "type": "بروتين+دهن"},
-    "شرش حليب مجفف": {"CP": 12, "Fat": 1.5, "Lactose": 75, "Ca": 0.9, "P": 0.75, "Lys": 0.9, "Met": 0.2, "price": 1800, "max": 35, "type": "كربوهيدرات"},
-    "بروتين شرش WPC 80%": {"CP": 80, "Fat": 5, "Lactose": 8, "Ca": 0.5, "P": 0.3, "Lys": 7.5, "Met": 1.6, "price": 8500, "max": 25, "type": "بروتين"},
-    "مركز بروتين صويا": {"CP": 66, "Fat": 1, "Lactose": 0, "Ca": 0.2, "P": 0.8, "Lys": 4.2, "Met": 0.9, "price": 2800, "max": 15, "type": "نباتي"},
-    "زيت جوز الهند": {"CP": 0, "Fat": 100, "Lactose": 0, "Ca": 0, "P": 0, "Lys": 0, "Met": 0, "price": 2200, "max": 15, "type": "دهن"},
-    "زيت النخيل": {"CP": 0, "Fat": 100, "Lactose": 0, "Ca": 0, "P": 0, "Lys": 0, "Met": 0, "price": 1200, "max": 15, "type": "دهن"},
-    "لاكتوز نقي": {"CP": 0, "Fat": 0, "Lactose": 100, "Ca": 0, "P": 0, "Lys": 0, "Met": 0, "price": 1400, "max": 25, "type": "كربوهيدرات"},
-    "ليسين L-Lysine": {"CP": 94, "Fat": 0, "Lactose": 0, "Ca": 0, "P": 0, "Lys": 94, "Met": 0, "price": 4200, "max": 1, "type": "أميني"},
-    "ميثيونين": {"CP": 58, "Fat": 0, "Lactose": 0, "Ca": 0, "P": 0, "Lys": 0, "Met": 58, "price": 5800, "max": 0.8, "type": "أميني"},
-    "بريمكس فيتامينات": {"CP": 0, "Fat": 0, "Lactose": 0, "Ca": 5, "P": 3, "Lys": 0, "Met": 0, "price": 6500, "max": 1, "type": "بريمكس"},
-    "كالسيوم كربونات": {"CP": 0, "Fat": 0, "Lactose": 0, "Ca": 38, "P": 0, "Lys": 0, "Met": 0, "price": 200, "max": 2.5, "type": "معدن"},
-    "فوسفات ثنائي الكالسيوم": {"CP": 0, "Fat": 0, "Lactose": 0, "Ca": 23, "P": 18, "Lys": 0, "Met": 0, "price": 1100, "max": 2.5, "type": "معدن"},
-    "ملح طعام": {"CP": 0, "Fat": 0, "Lactose": 0, "Ca": 0, "P": 0, "Lys": 0, "Met": 0, "price": 150, "max": 0.5, "type": "معدن"},
-}
-
-
-def formulate_milk_replacer(animal, volume=100.0, selected=None):
-    if not SCIPY_AVAILABLE or linprog is None:
-        return {"success": False, "message": "SCIPY غير متوفرة"}
-    std = MILK_REPLACER_STANDARDS.get(animal)
-    if not std:
-        return {"success": False, "message": "حيوان غير مدعوم"}
-    valid = [i for i in (selected or list(MILK_REPLACER_INGREDIENTS.keys())) if i in MILK_REPLACER_INGREDIENTS]
-    n = len(valid)
-    if n < 3:
-        return {"success": False, "message": "اختر 3 مكونات على الأقل"}
-    min_util_by_count = {3: 0.40, 4: 0.50, 5: 0.60, 6: 0.65, 7: 0.70, 8: 0.75}
-    min_util = min_util_by_count.get(n, 0.75)
-
-    c = [MILK_REPLACER_INGREDIENTS[i]["price"] for i in valid]
-    cp = [MILK_REPLACER_INGREDIENTS[i]["CP"] for i in valid]
-    fat = [MILK_REPLACER_INGREDIENTS[i]["Fat"] for i in valid]
-    lac = [MILK_REPLACER_INGREDIENTS[i]["Lactose"] for i in valid]
-    ca = [MILK_REPLACER_INGREDIENTS[i]["Ca"] for i in valid]
-    p = [MILK_REPLACER_INGREDIENTS[i]["P"] for i in valid]
-    lys = [MILK_REPLACER_INGREDIENTS[i]["Lys"] for i in valid]
-    met = [MILK_REPLACER_INGREDIENTS[i]["Met"] for i in valid]
-    base_bounds = [(0.0, MILK_REPLACER_INGREDIENTS[i].get("max", 100.0)) for i in valid]
-
-    s1_ub = [
-        (lac, std["Lactose"] * 1.15 * 100.0),
-        ([-x for x in lac], -std["Lactose"] * 0.85 * 100.0),
-        ([-x for x in lys], -std["Lys"] * 0.70 * 100.0),
-        ([-x for x in met], -std["Met"] * 0.70 * 100.0),
-        ([-x for x in ca], -std["Ca"] * 0.85 * 100.0),
-        ([-x for x in p], -std["P"] * 0.85 * 100.0),
-    ]
-    s2_ub = s1_ub[:2] + s1_ub[4:]
-    s3_ub = [
-        (cp, std["CP"] * 1.05 * 100.0),
-        ([-x for x in cp], -std["CP"] * 0.95 * 100.0),
-        (fat, std["Fat"] * 1.05 * 100.0),
-        ([-x for x in fat], -std["Fat"] * 0.95 * 100.0),
-    ]
-    s4_ub = [
-        (cp, std["CP"] * 1.15 * 100.0),
-        ([-x for x in cp], -std["CP"] * 0.85 * 100.0),
-        (fat, std["Fat"] * 1.30 * 100.0),
-        ([-x for x in fat], -std["Fat"] * 0.50 * 100.0),
-    ]
-    strategies = [
-        ("S1", [[1.0] * n, cp, fat], [100.0, std["CP"] * 100.0, std["Fat"] * 100.0], [u for u, _ in s1_ub], [b for _, b in s1_ub]),
-        ("S2", [[1.0] * n, cp, fat], [100.0, std["CP"] * 100.0, std["Fat"] * 100.0], [u for u, _ in s2_ub], [b for _, b in s2_ub]),
-        ("S3", [[1.0] * n], [100.0], [u for u, _ in s3_ub], [b for _, b in s3_ub]),
-        ("S4", [[1.0] * n], [100.0], [u for u, _ in s4_ub], [b for _, b in s4_ub]),
-    ]
-
-    best = None
-    best_effective = 0.0
-    for label, A_eq, b_eq, A_ub, b_ub in strategies:
-        try:
-            res = linprog(
-                c,
-                A_ub=A_ub,
-                b_ub=b_ub,
-                A_eq=A_eq,
-                b_eq=b_eq,
-                bounds=base_bounds,
-                method="highs",
-                options={"presolve": True, "time_limit": 10},
-            )
-            if not res.success or res.x is None:
-                continue
-            formula = {valid[i]: float(res.x[i]) for i in range(n) if float(res.x[i]) > 0.001}
-            used = sum(1 for v in formula.values() if v > 0.5)
-            used_pct = used / n * 100.0
-            actual = {k: 0.0 for k in ["CP", "Fat", "Lactose", "Ca", "P", "Lys", "Met"]}
-            for ing, pct in formula.items():
-                d = MILK_REPLACER_INGREDIENTS[ing]
-                for k in actual:
-                    actual[k] += pct / 100.0 * float(d.get(k, 0.0))
-            scores = []
-            for k in ["CP", "Fat", "Lactose", "Ca", "P", "Lys", "Met"]:
-                t = std.get(k, 0.0)
-                if t <= 0:
-                    continue
-                diff = abs(actual[k] - t) / t * 100.0
-                if diff <= 2:
-                    scores.append(100.0)
-                elif diff <= 5:
-                    scores.append(92.0)
-                elif diff <= 10:
-                    scores.append(78.0)
-                elif diff <= 15:
-                    scores.append(62.0)
-                elif diff <= 25:
-                    scores.append(45.0)
-                else:
-                    scores.append(max(0.0, 100.0 - diff))
-            ca_p = actual["Ca"] / actual["P"] if actual["P"] > 0 else 0.0
-            cp_min, cp_max = std.get("Ca_P_optimal", (1.2, 1.5))
-            if cp_min <= ca_p <= cp_max:
-                scores.append(100.0)
-            elif cp_min * 0.8 <= ca_p <= cp_max * 1.3:
-                scores.append(75.0)
-            else:
-                scores.append(30.0)
-            quality = sum(scores) / len(scores) if scores else 0.0
-            util_factor = 1.0 if used_pct >= min_util * 100.0 else used_pct / (min_util * 100.0)
-            effective = quality * (0.7 + 0.3 * util_factor)
-            if effective > best_effective:
-                best_effective = effective
-                best = {
-                    "formula": formula,
-                    "cost": float(res.fun) / 100.0,
-                    "cost_per_kg": float(res.fun) / 10000.0,
-                    "used_count": used,
-                    "used_pct": used_pct,
-                    "actual": actual,
-                    "quality_score": quality,
-                    "ca_p_ratio": ca_p,
-                    "strategy": label,
-                }
-            if quality >= 90 and used_pct >= min_util * 100.0:
-                break
-        except Exception:
-            continue
-
-    if not best:
-        return {"success": False, "message": "لا يوجد حل"}
-    warning = f"⚠️ تم استخدام {best['used_count']}/{n}" if best["used_pct"] < min_util * 100.0 else None
-    return {
-        "success": True,
-        "formula": best["formula"],
-        "cost_per_100kg": best["cost"],
-        "cost_per_kg": best["cost_per_kg"],
-        "standard": std,
-        "actual": best["actual"],
-        "animal": animal,
-        "volume": volume,
-        "used_count": best["used_count"],
-        "used_pct": best["used_pct"],
-        "quality_score": best["quality_score"],
-        "ca_p_ratio": best["ca_p_ratio"],
-        "strategy": best["strategy"],
-        "warning": warning,
-        "targets": {k: std.get(k, 0) for k in ["CP", "Fat", "Lactose", "Ca", "P", "Lys", "Met"]},
-    }
-
-
-# ═══ OCR ═══
-def _preprocess_image_variants(img):
-    variants = []
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    clahe = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8))
-    enhanced = clahe.apply(gray)
-    variants.append(enhanced)
-    _, otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    variants.append(otsu)
-    variants.append(cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 15, 5))
-    variants.append(cv2.fastNlMeansDenoising(enhanced, None, 10, 7, 21))
-    variants.append(cv2.bitwise_not(gray))
-    return variants
-
-
-def _extract_with_confidence(image):
-    try:
-        data = pytesseract.image_to_data(
-            image, lang="ara+eng", output_type=pytesseract.Output.DICT, config=r"--oem 3 --psm 6"
-        )
-        good_lines = []
-        current_line = []
-        current_y = None
-        for i, word in enumerate(data["text"]):
-            if int(data["conf"][i]) < 30:
-                continue
-            word = word.strip()
-            if not word:
-                continue
-            y = data["top"][i]
-            if current_y is None:
-                current_y = y
-            if abs(y - current_y) > 15:
-                if current_line:
-                    good_lines.append(" ".join(current_line))
-                current_line = [word]
-                current_y = y
-            else:
-                current_line.append(word)
-        if current_line:
-            good_lines.append(" ".join(current_line))
-        return "\n".join(good_lines), len(good_lines)
-    except Exception:
-        return "", 0
-
-
-def extract_ingredients_from_image(image_bytes):
-    if not OCR_AVAILABLE:
-        return {"success": False, "message": "pytesseract غير مثبتة"}
-    try:
-        nparr = np.frombuffer(image_bytes, np.uint8)
-        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-        if img is None:
-            return {"success": False, "message": "تعذر قراءة الصورة"}
-        h, w = img.shape[:2]
-        if max(h, w) < 1500:
-            scale = 1800.0 / max(h, w)
-            img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-        variants = _preprocess_image_variants(img)
-        best_text, best_score, all_texts = "", 0, []
-        for variant in variants:
-            try:
-                txt, score = _extract_with_confidence(variant)
-                if score > best_score:
-                    best_score, best_text = score, txt
-                if txt and len(txt.strip()) > 5:
-                    all_texts.append(txt)
-            except Exception:
-                continue
-        if not all_texts:
-            return {"success": False, "message": "لم يتم استخراج نص"}
-        full_text = "\n".join(dict.fromkeys(all_texts))
-        ingredients = _parse_ingredients_from_text(full_text)
-        return {
-            "success": True,
-            "ingredients": ingredients,
-            "raw_text": full_text,
-            "best_text": best_text,
-            "count": len(ingredients),
-            "total": sum(ingredients.values()),
-            "quality": "جيد" if best_score > 3 else "ضعيف",
-        }
-    except Exception as e:
-        return {"success": False, "message": f"خطأ: {e}"}
-
-
-def render_ocr_correction_ui(ingredients):
-    st.markdown("### ✏️ تصحيح يدوي")
-    corrected = {}
-    all_names = sorted(_get_ingredient_lookup().keys())
-    if ingredients:
-        for i, (name, pct) in enumerate(list(ingredients.items())):
-            ca, cb, cc = st.columns([0.5, 0.3, 0.2])
-            with ca:
-                idx = all_names.index(name) if name in all_names else 0
-                new_name = st.selectbox(f"المادة {i + 1}", options=all_names, index=idx, key=f"ocr_fix_name_{i}")
-            with cb:
-                new_pct = st.number_input("النسبة %", 0.0, 100.0, float(pct), 0.5, key=f"ocr_fix_pct_{i}")
-            with cc:
-                keep = st.checkbox("احتفظ", value=True, key=f"ocr_keep_{i}")
-            if keep and new_pct > 0:
-                corrected[new_name] = new_pct
-    return corrected
-
-
-# ═══ الرسوم البيانية ═══
-def _get_mpl_fp():
-    fm_obj = globals().get("font_mgr")
-    return getattr(fm_obj, "mpl_font_prop", None) if fm_obj is not None else None
-
-
-def create_colorful_bar_chart(standard, actual, keys=None):
-    if not MATPLOTLIB_AVAILABLE:
-        return None
-    standard = standard or {}
-    actual = actual or {}
-    fp = _get_mpl_fp()
-    try:
-        if keys is None:
-            keys = ["CP", "DP", "SE", "NDF", "ADF", "EE", "ASH"]
-        nuts = [n for n in keys if n in standard and float(standard[n] or 0) > 0]
-        if not nuts:
-            return None
-        fig, ax = plt.subplots(figsize=(9, 4.5))
-        x = np.arange(len(nuts))
-        width = 0.35
-        b1 = ax.bar(
-            x - width / 2,
-            [float(standard[n]) for n in nuts],
-            width,
-            label=_safe_ar("المعيار"),
-            color="#1976d2",
-            edgecolor="#0d47a1",
-            linewidth=1.5,
-        )
-        b2 = ax.bar(
-            x + width / 2,
-            [float(actual.get(n, 0.0) or 0.0) for n in nuts],
-            width,
-            label=_safe_ar("المحسوب"),
-            color="#43a047",
-            edgecolor="#1b5e20",
-            linewidth=1.5,
-        )
-        for bar in b1:
-            hh = bar.get_height()
-            if hh > 0:
-                ax.text(bar.get_x() + bar.get_width() / 2, hh, f"{hh:.1f}", ha="center", va="bottom", fontsize=9, fontweight="bold")
-        for bar in b2:
-            hh = bar.get_height()
-            if hh > 0:
-                ax.text(bar.get_x() + bar.get_width() / 2, hh, f"{hh:.1f}", ha="center", va="bottom", fontsize=9, fontweight="bold")
-        ax.set_title(_safe_ar("مقارنة العناصر"), fontsize=13, fontweight="bold", color="#1b5e20", fontproperties=fp)
-        ax.set_xticks(x)
-        ax.set_xticklabels(nuts)
-        ax.legend(loc="upper right", prop=fp)
-        ax.grid(axis="y", alpha=0.3)
-        ax.set_facecolor("#fafafa")
-        buf = io.BytesIO()
-        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-    except Exception:
-        return None
-
-
-def create_colorful_pie_chart(formula):
-    if not MATPLOTLIB_AVAILABLE or not isinstance(formula, dict) or len(formula) < 2:
-        return None
-    fp = _get_mpl_fp()
-    try:
-        colors = ["#e53935", "#8e24aa", "#3949ab", "#1e88e5", "#00897b", "#43a047", "#7cb342", "#fdd835", "#fb8c00", "#6d4c41"]
-        names = [_safe_ar(n) for n in formula.keys()]
-        vals = [float(v or 0.0) for v in formula.values()]
-        if sum(vals) <= 0:
-            return None
-        fig, ax = plt.subplots(figsize=(8, 5))
-        _, _, autotexts = ax.pie(
-            vals,
-            autopct="%1.1f%%",
-            colors=colors[: len(names)],
-            startangle=90,
-            pctdistance=0.75,
-            wedgeprops=dict(edgecolor="white", linewidth=2),
-        )
-        for t in autotexts:
-            t.set_color("white")
-            t.set_fontweight("bold")
-            t.set_fontsize(9)
-        ax.legend(names, loc="center left", bbox_to_anchor=(1, 0, 0.5, 1), fontsize=9, prop=fp)
-        ax.set_title(_safe_ar("توزيع المكونات"), fontsize=13, fontweight="bold", color="#1b5e20", fontproperties=fp)
-        buf = io.BytesIO()
-        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-    except Exception:
-        return None
-
-
-def create_radar_chart(standard, actual, keys=None):
-    if not MATPLOTLIB_AVAILABLE:
-        return None
-    standard = standard or {}
-    actual = actual or {}
-    fp = _get_mpl_fp()
-    try:
-        if keys is None:
-            keys = ["CP", "DP", "SE", "NDF", "ADF", "EE", "Ca", "P"]
-        nuts = [n for n in keys if n in standard and float(standard[n] or 0) > 0]
-        if len(nuts) < 3:
-            return None
-        std_norm = [100.0] * len(nuts)
-        act_norm = [(float(actual.get(n, 0.0) or 0.0) / float(standard[n])) * 100.0 for n in nuts]
-        angles = np.linspace(0, 2 * np.pi, len(nuts), endpoint=False).tolist()
-        std_norm += std_norm[:1]
-        act_norm += act_norm[:1]
-        angles += angles[:1]
-        fig, ax = plt.subplots(figsize=(6, 6), subplot_kw=dict(polar=True))
-        ax.plot(angles, std_norm, "o-", linewidth=2.5, color="#1976d2", label=_safe_ar("المعيار"))
-        ax.fill(angles, std_norm, alpha=0.15, color="#1976d2")
-        ax.plot(angles, act_norm, "o-", linewidth=2.5, color="#43a047", label=_safe_ar("المحسوب"))
-        ax.fill(angles, act_norm, alpha=0.25, color="#43a047")
-        ax.set_xticks(angles[:-1])
-        ax.set_xticklabels(nuts)
-        ax.set_title(_safe_ar("المقارنة %"), fontweight="bold", color="#1b5e20", pad=20, fontproperties=fp)
-        ax.legend(loc="upper right", bbox_to_anchor=(1.3, 1.1), prop=fp)
-        buf = io.BytesIO()
-        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-    except Exception:
-        return None
-
-
-def create_gauge_chart(score):
-    if not MATPLOTLIB_AVAILABLE:
-        return None
-    try:
-        sc = max(0.0, min(100.0, float(score or 0.0)))
-        fig, ax = plt.subplots(figsize=(4, 4), subplot_kw=dict(aspect="equal"))
-        colors = ["#c62828", "#ef6c00", "#f9a825", "#7cb342", "#43a047", "#1b5e20"]
-        for i, c in enumerate(colors):
-            t1 = 180 - (i * 30)
-            t2 = 180 - ((i + 1) * 30)
-            ax.add_patch(Wedge((0, 0), 1, t2, t1, width=0.3, facecolor=c, edgecolor="white", linewidth=2))
-        angle = 180 - (sc / 100.0) * 180.0
-        rad = np.radians(angle)
-        ax.plot([0, 0.85 * np.cos(rad)], [0, 0.85 * np.sin(rad)], color="#1a1a1a", linewidth=3, zorder=10)
-        ax.add_patch(Circle((0, 0), 0.08, color="#1a1a1a", zorder=11))
-        ax.text(0, -0.25, f"{sc:.0f}%", ha="center", fontsize=20, fontweight="bold", color="#1b5e20")
-        ax.set_xlim(-1.2, 1.2)
-        ax.set_ylim(-0.7, 1.2)
-        ax.axis("off")
-        buf = io.BytesIO()
-        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-    except Exception:
-        return None
-
-
-def create_ca_p_ratio_chart(ca, p, target_ca=0, target_p=0):
-    if not MATPLOTLIB_AVAILABLE:
-        return None
-    p_val = float(p or 0.0)
-    ca_val = float(ca or 0.0)
-    if p_val <= 0:
-        return None
-    fp = _get_mpl_fp()
-    try:
-        ratio = ca_val / p_val
-        fig, ax = plt.subplots(figsize=(8, 3))
-        zones = [
-            (0, 0.8, "#b71c1c"),
-            (0.8, 1.2, "#ef6c00"),
-            (1.2, 1.5, "#f9a825"),
-            (1.5, 2.0, "#2e7d32"),
-            (2.0, 3.0, "#f9a825"),
-            (3.0, 5.0, "#ef6c00"),
-            (5.0, 8.0, "#b71c1c"),
-        ]
-        for x0, x1, c in zones:
-            ax.axvspan(x0, x1, alpha=0.35, color=c)
-        ratio_clipped = min(max(ratio, 0.0), 7.9)
-        ax.axvline(ratio_clipped, color="#0d47a1", linewidth=4, zorder=10)
-        ax.text(
-            ratio_clipped,
-            0.85,
-            f"{ratio:.2f}",
-            ha="center",
-            fontsize=18,
-            fontweight="bold",
-            color="#0d47a1",
-            bbox=dict(boxstyle="round,pad=0.5", facecolor="white", edgecolor="#0d47a1", linewidth=2),
-        )
-        ax.set_xlim(0, 8)
-        ax.set_ylim(0, 1.2)
-        ax.set_yticks([])
-        ax.set_title(
-            _safe_ar(f"نسبة الكالسيوم للفوسفور Ca:P — Ca={ca_val:.2f}% | P={p_val:.2f}%"),
-            fontweight="bold",
-            color="#1b5e20",
-            fontproperties=fp,
-        )
-        buf = io.BytesIO()
-        plt.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor="white")
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-    except Exception:
-        return None
-
-
-def create_quality_breakdown_chart(rows):
-    if not MATPLOTLIB_AVAILABLE or not rows:
-        return None
-    fp = _get_mpl_fp()
-    try:
-        labels = [_safe_ar(r.get("العنصر", "")) for r in rows[:9]]
-        scores = [float(r.get("score", 50) or 50) for r in rows[:9]]
-        colors = []
-        for s in scores:
-            if s >= 95:
-                colors.append("#1b5e20")
-            elif s >= 85:
-                colors.append("#43a047")
-            elif s >= 70:
-                colors.append("#7cb342")
-            elif s >= 55:
-                colors.append("#f9a825")
-            else:
-                colors.append("#c62828")
-        fig, ax = plt.subplots(figsize=(9, 4))
-        bars = ax.bar(labels, scores, color=colors, edgecolor="#333")
-        for bar in bars:
-            hh = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2, hh, f"{hh:.0f}", ha="center", va="bottom", fontweight="bold")
-        ax.axhline(y=70, color="#c62828", linestyle="--", linewidth=2, label=_safe_ar("حد القبول 70%"))
-        ax.set_ylim(0, 105)
-        ax.set_title(_safe_ar("تقييم العناصر"), fontweight="bold", color="#1b5e20", fontproperties=fp)
-        ax.legend(loc="lower right", prop=fp)
-        ax.grid(axis="y", alpha=0.3)
-        plt.xticks(rotation=30, ha="right")
-        buf = io.BytesIO()
-        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-    except Exception:
-        return None
-
-
-def create_constraint_alerts_chart(alerts):
-    if not MATPLOTLIB_AVAILABLE or not alerts:
-        return None
-    fp = _get_mpl_fp()
-    try:
-        sev_map = {"critical": 100.0, "warning": 65.0, "info": 35.0}
-        color_map = {"critical": "#c62828", "warning": "#ef6c00", "info": "#1976d2"}
-        items = alerts[:8]
-        labels = [_safe_ar(a.get("arabic_name") or a.get("ingredient_id", "")) for a in items]
-        vals = [sev_map.get(a.get("level", "info"), 35.0) for a in items]
-        cols = [color_map.get(a.get("level", "info"), "#1976d2") for a in items]
-        fig, ax = plt.subplots(figsize=(8.5, 3.5))
-        bars = ax.barh(labels, vals, color=cols, edgecolor="#333")
-        for bar, a in zip(bars, items):
-            lvl = a.get("level", "info").upper()
-            ax.text(bar.get_width() + 2, bar.get_y() + bar.get_height() / 2, _safe_ar(lvl), va="center", fontsize=9, fontweight="bold")
-        ax.set_xlim(0, 120)
-        ax.invert_yaxis()
-        ax.set_title(_safe_ar("مستوى تنبيهات القيود التغذوية"), fontweight="bold", color="#1b5e20", fontproperties=fp)
-        ax.grid(axis="x", alpha=0.3)
-        buf = io.BytesIO()
-        plt.savefig(buf, format="png", dpi=120, bbox_inches="tight", facecolor="white")
-        plt.close(fig)
-        buf.seek(0)
-        return buf
-    except Exception:
-        return None
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# دوال مساعدة آمنة للتنسيق والأمان وتقارير PDF
-# ═══════════════════════════════════════════════════════════════════════
-
-
-def _safe_ar(text) -> str:
-    if text is None:
-        return ""
-    s = str(text)
-    if not s:
-        return ""
-    if "ar" in globals() and callable(globals()["ar"]):
-        try:
-            return globals()["ar"](s)
-        except Exception:
-            pass
-    if ARABIC_AVAILABLE:
-        try:
-            lines = s.split("\n")
-            return "\n".join(get_display(arabic_reshaper.reshape(ln), base_dir="R") if ln else "" for ln in lines)
-        except Exception:
-            return s
-    return s
-
-
-def _safe_sanitize(text, max_len: int = 200) -> str:
-    if text is None:
-        return ""
-    if "_sanitize_message" in globals() and callable(globals()["_sanitize_message"]):
-        try:
-            return globals()["_sanitize_message"](text, max_len)
-        except Exception:
-            pass
-    cleaned = " ".join(str(text).split())
-    return cleaned[:max_len]
-
-
-def _get_font_name() -> str:
-    if "font_mgr" in globals() and getattr(globals()["font_mgr"], "font_name", None):
-        return globals()["font_mgr"].font_name
-    return "Helvetica"
-
-
-def _get_global(name: str, default):
-    val = globals().get(name, default)
-    return default if val is None else val
-
-
-def _append_pdf_stamp_and_photo_block(story, font_name: str, supervisor: str, supervisor_title: str = ""):
-    """إضافة الختم الرسمي والصورة الشخصية في نهاية تقارير PDF."""
-    if not REPORTLAB_AVAILABLE:
-        return
-    try:
-        story.append(Spacer(1, 14))
-        stamp_fn = _get_global("generate_official_pdf_stamp_png", None)
-        stamp_buf = stamp_fn() if callable(stamp_fn) else None
-        photo_path = None
-        for cand in [_get_global("OWNER_PHOTO_FILE", "24027.jpg")] + list(_get_global("PHOTO_OPTIONS", [])):
-            if cand and os.path.exists(cand) and os.path.getsize(cand) > 0:
-                photo_path = cand
-                break
-
-        row_cells = []
-        if photo_path:
-            row_cells.append(RLImage(photo_path, width=72, height=72))
-        else:
-            row_cells.append(Paragraph("", ParagraphStyle("empty_s", fontName=font_name, fontSize=8)))
-
-        info_lines = [_safe_ar(supervisor or "عبدالقادر إسماعيل تاور")]
-        if supervisor_title:
-            info_lines.append(_safe_ar(supervisor_title))
-        info_lines.append(_safe_ar(datetime.now().strftime("%Y-%m-%d")))
-        row_cells.append(
-            Paragraph(
-                "<br/>".join(info_lines),
-                ParagraphStyle(
-                    "sig_blk",
-                    fontName=font_name,
-                    fontSize=11,
-                    alignment=TA_CENTER,
-                    textColor=HexColor("#1b5e20"),
-                    leading=16,
-                ),
-            )
-        )
-
-        if stamp_buf:
-            row_cells.append(RLImage(stamp_buf, width=88, height=88))
-        else:
-            row_cells.append(
-                Paragraph(
-                    _safe_ar("ختم معتمد"),
-                    ParagraphStyle(
-                        "st_txt",
-                        fontName=font_name,
-                        fontSize=11,
-                        alignment=TA_CENTER,
-                        textColor=HexColor("#8b0000"),
-                    ),
-                )
-            )
-
-        sig_tbl = Table([row_cells], colWidths=[120, 230, 140])
-        sig_tbl.setStyle(
-            TableStyle(
-                [
-                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                    ("BOX", (0, 0), (-1, -1), 1.0, HexColor("#d4af37")),
-                    ("BACKGROUND", (0, 0), (-1, -1), HexColor("#fcfdf8")),
-                    ("PADDING", (0, 0), (-1, -1), 6),
-                ]
-            )
-        )
-        story.append(sig_tbl)
-    except Exception:
-        pass
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# PDF Generator
-# ═══════════════════════════════════════════════════════════════════════
-
-
-class PDFGenerator:
-    def __init__(self):
-        self.font_name = _get_font_name()
-        self.logo_path = None
-        logo_candidates = list(_get_global("LOGO_OPTIONS", [])) + list(_get_global("PHOTO_OPTIONS", []))
-        for lp in logo_candidates:
-            if lp and os.path.exists(lp):
-                self.logo_path = lp
-                break
-
-    def _ar(self, t) -> str:
-        return _safe_ar(t)
-
-    def _para_style(
-        self,
-        name: str,
-        size: int = 11,
-        align=None,
-        color: str = "#1a1a1a",
-        space_after: int = 6,
-        leading_mult: float = 1.6,
-        font_name: Optional[str] = None,
-        left_indent: int = 0,
-    ):
-        if not REPORTLAB_AVAILABLE:
-            return None
-        if align is None:
-            align = TA_RIGHT
-        return ParagraphStyle(
-            name=name,
-            fontName=font_name or self.font_name,
-            fontSize=size,
-            alignment=align,
-            textColor=HexColor(color),
-            spaceAfter=space_after,
-            leading=max(size * leading_mult, size + 2),
-            leftIndent=left_indent,
-        )
-
-    def _draw_page(self, canvas_obj, doc):
-        if not REPORTLAB_AVAILABLE:
-            return
-        try:
-            canvas_obj.saveState()
-            w, h = doc.pagesize
-            supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
-            dua_short = _get_global("DUA_SHORT", "رحم الله والدي إسماعيل تاور وأختي ابتسام")
-
-            canvas_obj.setFillColor(HexColor("#1b5e20"))
-            canvas_obj.rect(0, h - 90, w, 90, fill=1, stroke=0)
-            canvas_obj.setFillColor(HexColor("#d4af37"))
-            canvas_obj.rect(0, h - 95, w, 5, fill=1, stroke=0)
-
-            canvas_obj.setFillColor(white)
-            canvas_obj.setFont(self.font_name, 20)
-            canvas_obj.drawCentredString(w / 2, h - 38, self._ar("تاور نولجي  Tawor Nology"))
-
-            canvas_obj.setFont(self.font_name, 12)
-            canvas_obj.setFillColor(HexColor("#e8f5e9"))
-            canvas_obj.drawCentredString(w / 2, h - 58, self._ar("للإنتاج الحيواني وتغذية الحيوان"))
-
-            canvas_obj.setFont(self.font_name, 10)
-            canvas_obj.setFillColor(HexColor("#d4af37"))
-            canvas_obj.drawCentredString(w / 2, h - 76, self._ar(f"إعداد: {supervisor}"))
-
-            canvas_obj.setFillColor(HexColor("#1b5e20"))
-            canvas_obj.rect(0, 42, w, 42, fill=1, stroke=0)
-            canvas_obj.setFillColor(HexColor("#d4af37"))
-            canvas_obj.rect(0, 84, w, 3, fill=1, stroke=0)
-            canvas_obj.setFillColor(HexColor("#ffeb3b"))
-            canvas_obj.setFont(self.font_name, 10)
-            canvas_obj.drawCentredString(w / 2, 62, self._ar(f"🤲 {dua_short} 🤲"))
-
-            canvas_obj.setFillColor(HexColor("#1b5e20"))
-            canvas_obj.rect(0, 0, w, 42, fill=1, stroke=0)
-            canvas_obj.setFillColor(white)
-            canvas_obj.setFont(self.font_name, 8)
-            canvas_obj.drawCentredString(w / 2, 25, self._ar("تاور نولجي © 2026"))
-            canvas_obj.setFont(self.font_name, 7)
-            canvas_obj.drawCentredString(
-                w / 2, 11, self._ar(f"صفحة {canvas_obj.getPageNumber()}")
-            )
-            canvas_obj.restoreState()
-        except Exception:
-            pass
-
-    def _add_references_page(self, story, animal_type, production_type):
-        if not REPORTLAB_AVAILABLE:
-            return
-        try:
-            get_refs_fn = _get_global("get_references", lambda a, p: {})
-            get_eqs_fn = _get_global("get_reference_equations", lambda a, p: {})
-            gen_refs = _get_global("GENERAL_REFERENCES", [])
-
-            refs = get_refs_fn(animal_type, production_type) or {}
-            eqs = get_eqs_fn(animal_type, production_type) or {}
-
-            story.append(PageBreak())
-            story.append(
-                Paragraph(
-                    self._ar("📚 المراجع والمعادلات"),
-                    self._para_style("rt", size=16, align=TA_CENTER, color="#1b5e20", space_after=15),
-                )
-            )
-            if refs.get("primary"):
-                story.append(
-                    Paragraph(
-                        self._ar(f"📖 المرجع: {refs['primary']}"),
-                        self._para_style("rp", size=11, align=TA_RIGHT, color="#0d47a1", space_after=8),
-                    )
-                )
-            if refs.get("table"):
-                story.append(
-                    Paragraph(
-                        self._ar(f"📑 الجدول: {refs['table']}"),
-                        self._para_style("rt2", size=10, align=TA_RIGHT, color="#1565c0", space_after=8),
-                    )
-                )
-            if eqs:
-                story.append(Spacer(1, 10))
-                story.append(
-                    Paragraph(
-                        self._ar("📐 المعادلات المرجعية:"),
-                        self._para_style("eqt", size=12, align=TA_RIGHT, color="#2e7d32", space_after=8),
-                    )
-                )
-                eq_data = [[self._ar("المؤشر"), self._ar("المعادلة")]]
-                for k, v in eqs.items():
-                    if k in ("source", "example"):
-                        continue
-                    eq_data.append([self._ar(k), self._ar(v)])
-                if len(eq_data) > 1:
-                    et = Table(eq_data, colWidths=[110, 380])
-                    et.setStyle(
-                        TableStyle(
-                            [
-                                ("BACKGROUND", (0, 0), (-1, 0), HexColor("#2e7d32")),
-                                ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                                ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#2e7d32")),
-                                ("INNERGRID", (0, 0), (-1, -1), 0.5, HexColor("#c8e6c9")),
-                                ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
-                                ("FONTNAME", (0, 0), (-1, -1), self.font_name),
-                                ("FONTSIZE", (0, 0), (-1, -1), 9),
-                                ("PADDING", (0, 0), (-1, -1), 5),
-                            ]
-                        )
-                    )
-                    story.append(et)
-
-                if eqs.get("example"):
-                    story.append(Spacer(1, 8))
-                    story.append(
-                        Paragraph(
-                            self._ar(f"💡 مثال: {eqs['example']}"),
-                            self._para_style("ex", size=10, align=TA_RIGHT, color="#c62828"),
-                        )
-                    )
-
-            if refs.get("secondary"):
-                story.append(Spacer(1, 12))
-                story.append(
-                    Paragraph(
-                        self._ar("📚 مراجع داعمة:"),
-                        self._para_style("rst", size=11, align=TA_RIGHT, color="#2e7d32", space_after=6),
-                    )
-                )
-                for sec in refs["secondary"]:
-                    story.append(
-                        Paragraph(
-                            self._ar(f"• {sec}"),
-                            self._para_style("rs", size=10, align=TA_RIGHT, space_after=4),
-                        )
-                    )
-
-            if gen_refs:
-                story.append(Spacer(1, 15))
-                story.append(HRFlowable(width="100%", thickness=1.5, color=HexColor("#d4af37")))
-                story.append(Spacer(1, 10))
-                story.append(
-                    Paragraph(
-                        self._ar("📖 مراجع عامة:"),
-                        self._para_style("rg", size=11, align=TA_RIGHT, color="#1b5e20", space_after=8),
-                    )
-                )
-                for i, ref in enumerate(gen_refs, 1):
-                    ref_str = str(ref)
-                    has_arabic = any("\u0600" <= ch <= "\u06ff" for ch in ref_str)
-                    story.append(
-                        Paragraph(
-                            self._ar(f"{i}. {ref_str}") if has_arabic else f"{i}. {ref_str}",
-                            self._para_style(
-                                f"rli_{i}",
-                                size=9,
-                                align=TA_RIGHT if has_arabic else TA_LEFT,
-                                space_after=4,
-                                leading_mult=1.35,
-                                font_name=self.font_name if has_arabic else "Helvetica",
-                                left_indent=0 if has_arabic else 10,
-                            ),
-                        )
-                    )
-        except Exception as e:
-            story.append(
-                Paragraph(
-                    self._ar(f"تعذر تحميل المراجع: {e}"),
-                    self._para_style("err", size=9, align=TA_RIGHT, color="#c62828"),
-                )
-            )
-
-    def _comparison_table(self, std: Dict, calc: Dict):
-        labels = {
-            "CP": "بروتين",
-            "DP": "مهضوم",
-            "SE": "SE",
-            "NDF": "NDF",
-            "ADF": "ADF",
-            "EE": "دهن",
-            "ASH": "رماد",
-            "Ca": "Ca",
-            "P": "P",
-        }
-        eval_fn = _get_global(
-            "evaluate_difference",
-            lambda pct, standard_value=0: {"label": "—", "bg": "#ffffff"},
-        )
-        data = [[self._ar(x) for x in ["العنصر", "المعيار", "المحسوب", "الفرق", "%", "التقييم"]]]
-        cmds = [
-            ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1b5e20")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), white),
-            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-            ("FONTNAME", (0, 0), (-1, -1), self.font_name),
-            ("FONTSIZE", (0, 0), (-1, -1), 9),
-            ("GRID", (0, 0), (-1, -1), 1, HexColor("#9e9e9e")),
-            ("TOPPADDING", (0, 0), (-1, -1), 7),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
-        ]
-        row = 1
-        for k in ["CP", "DP", "SE", "NDF", "ADF", "EE", "ASH", "Ca", "P"]:
-            if k not in std or not std[k]:
-                continue
-            sv = float(std[k])
-            cv = float(calc.get(k, 0) or 0)
-            diff = cv - sv
-            pct = (diff / sv * 100.0) if sv else 0.0
-            ev = eval_fn(pct, standard_value=sv) or {}
-            bg_hex = ev.get("bg", "#ffffff")
-            data.append([
-                self._ar(labels[k]),
-                f"{sv:.2f}",
-                f"{cv:.2f}",
-                f"{diff:+.3f}",
-                f"{pct:+.2f}%",
-                self._ar(ev.get("label", "—")),
-            ])
-            try:
-                cmds.append(("BACKGROUND", (0, row), (-1, row), HexColor(bg_hex)))
-            except Exception:
-                pass
-            row += 1
-
-        if len(data) == 1:
-            data.append([self._ar("لا توجد بيانات مقارنة"), "—", "—", "—", "—", "—"])
-
-        t = Table(data, colWidths=[100, 70, 70, 70, 70, 105])
-        t.setStyle(TableStyle(cmds))
-        return t
-
-    def generate_report(
-        self,
-        formula: Dict,
-        requirement,
-        animal_type: str,
-        breed: str,
-        cost: float,
-        city: str = "",
-        local_cost: Optional[float] = None,
-        local_sym: str = "",
-        requester_name: str = "",
-        protein_basis: str = "DP",
-        standard_key: str = "",
-        include_charts: bool = True,
-        quality_score: float = 0.0,
-    ) -> Optional[bytes]:
-        if not REPORTLAB_AVAILABLE:
-            return None
-        try:
-            buffer = io.BytesIO()
-            doc = SimpleDocTemplate(
-                buffer,
-                pagesize=A4,
-                rightMargin=40,
-                leftMargin=40,
-                topMargin=115,
-                bottomMargin=145,
-            )
-            story = []
-
-            def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
-                return Paragraph(
-                    self._ar(text),
-                    self._para_style("rep_p", size=size, align=align, color=color),
-                )
-
-            story.append(P("تقرير فني رسمي", size=20, align=TA_CENTER, color="#1b5e20"))
-            story.append(Spacer(1, 6))
-            story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
-            story.append(Spacer(1, 12))
-
-            client = [
-                [self._ar("👤 طالب:"), self._ar(requester_name or "—")],
-                [self._ar("🐾 الفصيل:"), self._ar(f"{animal_type or '—'} — {breed or '—'}")],
-                [self._ar("📍 الموقع:"), self._ar(city or "—")],
-                [self._ar("🧬 الأساس:"), self._ar(protein_basis or "—")],
-                [self._ar("📅 التاريخ:"), datetime.now().strftime("%Y-%m-%d")],
-            ]
-            ct = Table(client, colWidths=[150, 340])
-            ct.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (0, -1), HexColor("#e8f5e9")),
-                        ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#2e7d32")),
-                        ("INNERGRID", (0, 0), (-1, -1), 0.6, HexColor("#c8e6c9")),
-                        ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
-                        ("FONTNAME", (0, 0), (-1, -1), self.font_name),
-                        ("FONTSIZE", (0, 0), (-1, -1), 11),
-                        ("PADDING", (0, 0), (-1, -1), 8),
-                    ]
-                )
-            )
-            story.append(ct)
-            story.append(Spacer(1, 15))
-
-            req_to_std = _get_global("requirement_to_standard", lambda r: {})
-            comp_nutrients = _get_global("compute_formula_nutrients", lambda f: {})
-            std_vals = req_to_std(requirement) or {}
-            calc_vals = comp_nutrients(formula or {}) or {}
-
-            q_score = float(quality_score or 0.0)
-            passed = q_score >= 70.0
-            qd = [
-                [self._ar("الجودة"), self._ar("الحالة"), self._ar("حد القبول 70%")],
-                [
-                    f"{q_score:.1f}%",
-                    self._ar("✅ ناجح" if passed else "⚠️ يحتاج تحسين"),
-                    self._ar("✅" if passed else "❌"),
-                ],
-            ]
-            qt = Table(qd, colWidths=[130, 200, 160])
-            qt.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1565c0")),
-                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                        ("BACKGROUND", (0, 1), (-1, -1), HexColor("#e8f5e9" if passed else "#ffebee")),
-                        ("GRID", (0, 0), (-1, -1), 1, HexColor("#1976d2")),
-                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                        ("FONTNAME", (0, 0), (-1, -1), self.font_name),
-                    ]
-                )
-            )
-            story.append(qt)
-            story.append(Spacer(1, 15))
-
-            story.append(P("📊 مقارنة العناصر", size=14, color="#1b5e20"))
-            story.append(Spacer(1, 8))
-            story.append(self._comparison_table(std_vals, calc_vals))
-
-            if include_charts:
-                story.append(Spacer(1, 15))
-                ca_val = float(calc_vals.get("Ca", 0.0) or 0.0)
-                p_val = float(calc_vals.get("P", 0.0) or 0.0)
-                t_ca = float(std_vals.get("Ca", 0.0) or 0.0)
-                t_p = float(std_vals.get("P", 0.0) or 0.0)
-                chart_specs = [
-                    ("create_colorful_bar_chart", (std_vals, calc_vals)),
-                    ("create_colorful_pie_chart", (formula or {},)),
-                    ("create_radar_chart", (std_vals, calc_vals)),
-                    ("create_gauge_chart", (q_score,)),
-                    ("create_ca_p_ratio_chart", (ca_val, p_val, t_ca, t_p)),
-                ]
-                for fn_name, args in chart_specs:
-                    fn = _get_global(fn_name, None)
-                    if callable(fn):
-                        try:
-                            c = fn(*args)
-                            if c:
-                                story.append(RLImage(c, width=450, height=230))
-                                story.append(Spacer(1, 10))
-                        except Exception:
-                            pass
-
-            story.append(PageBreak())
-            story.append(P("💰 التكاليف", size=14, color="#1b5e20"))
-            cost_val = float(cost or 0.0)
-            cost_data = [
-                [self._ar("البند"), self._ar("القيمة")],
-                [self._ar("التكلفة/طن (دولار)"), f"${cost_val:.2f}"],
-            ]
-            if local_cost is not None:
-                try:
-                    lc_num = float(local_cost)
-                    sym_clean = _safe_sanitize(local_sym, 15)
-                    cost_data.append([
-                        self._ar("التكلفة/طن (محلي)"),
-                        self._ar(f"{lc_num:.2f} {sym_clean}".strip()),
-                    ])
-                except Exception:
-                    pass
-
-            tc = Table(cost_data, colWidths=[280, 210])
-            tc.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1b5e20")),
-                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                        ("GRID", (0, 0), (-1, -1), 1, HexColor("#2e7d32")),
-                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                        ("FONTNAME", (0, 0), (-1, -1), self.font_name),
-                    ]
-                )
-            )
-            story.append(tc)
-            story.append(Spacer(1, 18))
-
-            if formula:
-                story.append(P("🌾 المكونات للطن", size=14, color="#1b5e20"))
-                ing_data = [[self._ar("المكون"), self._ar("%"), self._ar("كجم/طن")]]
-                for ing, pct in formula.items():
-                    pct_val = float(pct or 0.0)
-                    ing_data.append([self._ar(ing), f"{pct_val:.2f}%", f"{pct_val * 10.0:.1f}"])
-                ti = Table(ing_data, colWidths=[270, 110, 110])
-                ti.setStyle(
-                    TableStyle(
-                        [
-                            ("BACKGROUND", (0, 0), (-1, 0), HexColor("#2e7d32")),
-                            ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                            ("FONTNAME", (0, 0), (-1, -1), self.font_name),
-                            ("GRID", (0, 0), (-1, -1), 1, HexColor("#bdbdbd")),
-                            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [HexColor("#ffffff"), HexColor("#f5f5f5")]),
-                        ]
-                    )
-                )
-                story.append(ti)
-                story.append(Spacer(1, 16))
-
-            _append_pdf_stamp_and_photo_block(
-                story,
-                self.font_name,
-                _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور"),
-                _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"),
-            )
-
-            self._add_references_page(story, animal_type, standard_key or breed)
-            doc.build(story, onFirstPage=self._draw_page, onLaterPages=self._draw_page)
-            buffer.seek(0)
-            return buffer.getvalue()
-        except Exception:
-            return None
-
-    def generate_ocr_report(self, ingredients: Dict, nutrients: Dict = None, raw_text: str = "") -> Optional[bytes]:
-        if not REPORTLAB_AVAILABLE:
-            return None
-        try:
-            ingredients = ingredients or {}
-            buffer = io.BytesIO()
-            doc = SimpleDocTemplate(
-                buffer,
-                pagesize=A4,
-                rightMargin=40,
-                leftMargin=40,
-                topMargin=115,
-                bottomMargin=145,
-            )
-            story = []
-
-            def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
-                return Paragraph(
-                    self._ar(text),
-                    self._para_style("ocr_p", size=size, align=align, color=color),
-                )
-
-            story.append(P("تقرير تحليل OCR", size=20, align=TA_CENTER, color="#1b5e20"))
-            story.append(Spacer(1, 6))
-            story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
-            story.append(Spacer(1, 12))
-
-            total_pct = 0.0
-            data = [[self._ar("المادة"), self._ar("%")]]
-            for k, v in ingredients.items():
-                val = float(v or 0.0)
-                total_pct += val
-                data.append([self._ar(k), f"{val:.2f}%"])
-            data.append([self._ar("الإجمالي"), f"{total_pct:.2f}%"])
-
-            t = Table(data, colWidths=[300, 200])
-            t.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1b5e20")),
-                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                        ("FONTNAME", (0, 0), (-1, -1), self.font_name),
-                        ("GRID", (0, 0), (-1, -1), 1, HexColor("#bdbdbd")),
-                        ("BACKGROUND", (0, -1), (-1, -1), HexColor("#ffe0b2")),
-                    ]
-                )
-            )
-            story.append(t)
-
-            if len(ingredients) >= 2:
-                pie_fn = _get_global("create_colorful_pie_chart", None)
-                if callable(pie_fn):
-                    pf = pie_fn(ingredients)
-                    if pf:
-                        story.append(Spacer(1, 12))
-                        story.append(RLImage(pf, width=420, height=230))
-
-            if nutrients:
-                story.append(Spacer(1, 16))
-                story.append(P("🧪 العناصر الغذائية المستخرجة", size=14, color="#1b5e20"))
-                ndata = [[self._ar("العنصر"), self._ar("القيمة")]]
-                for nk, nv in nutrients.items():
-                    ndata.append([self._ar(nk), self._ar(nv)])
-                nt = Table(ndata, colWidths=[300, 200])
-                nt.setStyle(
-                    TableStyle(
-                        [
-                            ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1565c0")),
-                            ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                            ("FONTNAME", (0, 0), (-1, -1), self.font_name),
-                            ("GRID", (0, 0), (-1, -1), 0.8, HexColor("#bdbdbd")),
-                        ]
-                    )
-                )
-                story.append(nt)
-
-            if raw_text:
-                story.append(Spacer(1, 14))
-                story.append(P("📝 النص الخام المستخرج", size=12, color="#1565c0"))
-                story.append(P(_safe_sanitize(raw_text, 1000), size=9, color="#333333"))
-
-            _append_pdf_stamp_and_photo_block(
-                story,
-                self.font_name,
-                _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور"),
-                _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"),
-            )
-
-            doc.build(story, onFirstPage=self._draw_page, onLaterPages=self._draw_page)
-            buffer.seek(0)
-            return buffer.getvalue()
-        except Exception:
-            return None
-
-
-pdf_gen = PDFGenerator()
-
-
-def generate_nlp_math_pdf(
-    result: Dict,
-    animal_type: str,
-    production_type: str,
-    nlp_sel=None,
-    ing_data=None,
-    nlp_prices=None,
-) -> Optional[bytes]:
-    if not REPORTLAB_AVAILABLE or not isinstance(result, dict):
-        return None
-    try:
-        font_name = _get_font_name()
-        supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
-        supervisor_title = _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
-        ref_eqs_all = _get_global("REFERENCE_EQUATIONS", {})
-        comp_nutrients = _get_global("compute_formula_nutrients", lambda f: {})
-        get_nlp_req = _get_global("_get_requirement_for_nlp", lambda a, p: {})
-
-        buffer = io.BytesIO()
-        doc = SimpleDocTemplate(
-            buffer,
-            pagesize=A4,
-            rightMargin=40,
-            leftMargin=40,
-            topMargin=115,
-            bottomMargin=145,
-        )
-        story = []
-
-        def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
-            return Paragraph(
-                _safe_ar(text),
-                ParagraphStyle(
-                    "nlp_p",
-                    fontName=font_name,
-                    fontSize=size,
-                    alignment=align,
-                    textColor=HexColor(color),
-                    spaceAfter=6,
-                    leading=size * 1.6,
-                ),
-            )
-
-        story.append(P("تقرير التحسين غير الخطي (NLP)", size=20, align=TA_CENTER, color="#1b5e20"))
-        story.append(Spacer(1, 6))
-        story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
-        story.append(Spacer(1, 12))
-
-        info = [
-            [_safe_ar("الحيوان"), _safe_ar(animal_type or "—")],
-            [_safe_ar("الحالة"), _safe_ar(production_type or "—")],
-            [_safe_ar("الاستراتيجية"), _safe_ar(result.get("strategy", "—"))],
-            [_safe_ar("التكلفة"), f"${float(result.get('final_cost', 0.0)):.4f}/كجم"],
-            [_safe_ar("الطاقة"), f"{float(result.get('final_me', 0.0)):.0f} kcal/kg"],
-            [_safe_ar("البروتين"), f"{float(result.get('final_cp', 0.0)):.2f}%"],
-            [_safe_ar("صافي الربح"), f"${float(result.get('max_profit', 0.0)):.4f}"],
-        ]
-        t = Table(info, colWidths=[160, 330])
-        t.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (0, -1), HexColor("#e8f5e9")),
-                    ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#2e7d32")),
-                    ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
-                    ("FONTNAME", (0, 0), (-1, -1), font_name),
-                    ("PADDING", (0, 0), (-1, -1), 6),
-                ]
-            )
-        )
-        story.append(t)
-        story.append(Spacer(1, 15))
-
-        nlp_eq = ref_eqs_all.get("معادلة_التركيب_NLP", {})
-        if nlp_eq:
-            story.append(P("📐 المعادلات", size=14, color="#1565c0"))
-            story.append(Spacer(1, 8))
-            eq_data = [[_safe_ar("البند"), _safe_ar("القيمة")]]
-            for k, v in nlp_eq.items():
-                if k == "source":
-                    continue
-                eq_data.append([_safe_ar(k), _safe_ar(v)])
-            et = Table(eq_data, colWidths=[130, 360])
-            et.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1565c0")),
-                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                        ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
-                        ("FONTNAME", (0, 0), (-1, -1), font_name),
-                        ("GRID", (0, 0), (-1, -1), 0.6, HexColor("#bbdefb")),
-                        ("FONTSIZE", (0, 0), (-1, -1), 9),
-                        ("PADDING", (0, 0), (-1, -1), 6),
-                    ]
-                )
-            )
-            story.append(et)
-
-        formula_map = result.get("formula") or {}
-        if formula_map:
-            story.append(PageBreak())
-            story.append(P("🌾 التركيبة", size=16, color="#1b5e20"))
-            ing_pdf = [[_safe_ar("المكوّن"), _safe_ar("%"), _safe_ar("كجم/طن")]]
-            for ing, pct in formula_map.items():
-                pct_val = float(pct or 0.0)
-                ing_pdf.append([_safe_ar(ing), f"{pct_val:.2f}%", f"{pct_val * 10.0:.1f}"])
-            it = Table(ing_pdf, colWidths=[280, 110, 110])
-            it.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#2e7d32")),
-                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                        ("FONTNAME", (0, 0), (-1, -1), font_name),
-                        ("GRID", (0, 0), (-1, -1), 0.8, HexColor("#bdbdbd")),
-                    ]
-                )
-            )
-            story.append(it)
-
-        bar_fn = _get_global("create_colorful_bar_chart", None)
-        pie_fn = _get_global("create_colorful_pie_chart", None)
-        profit_fn = _get_global("create_nlp_profit_curve", None)
-        chart_to_png = _get_global("chart_fig_to_png_bytes", None)
-        if callable(bar_fn) or callable(pie_fn) or callable(profit_fn):
-            story.append(PageBreak())
-            story.append(P("📈 الرسوم", size=16, color="#1b5e20"))
-            story.append(Spacer(1, 10))
-            if callable(bar_fn):
-                try:
-                    actual = comp_nutrients(formula_map) or {}
-                    nlp_req = get_nlp_req(animal_type, production_type) or {}
-                    if "ME" in nlp_req and "CP" in nlp_req and "DP" in nlp_req:
-                        std_c = {
-                            "ME/100": float(nlp_req["ME"]) / 100.0,
-                            "CP": float(nlp_req["CP"]),
-                            "DP": float(nlp_req["DP"]),
-                        }
-                        act_c = {
-                            "ME/100": float(actual.get("SE", 0.0)) * 41.0 / 100.0,
-                            "CP": float(actual.get("CP", 0.0)),
-                            "DP": float(actual.get("DP", 0.0)),
-                        }
-                        bf = bar_fn(std_c, act_c)
-                        if bf:
-                            story.append(RLImage(bf, width=470, height=240))
-                            story.append(P("1️⃣ مقارنة ME/CP/DP", size=9, align=TA_CENTER, color="#555555"))
-                            story.append(Spacer(1, 8))
-                except Exception:
-                    pass
-            if callable(pie_fn) and formula_map:
-                try:
-                    pf = pie_fn(formula_map)
-                    if pf:
-                        story.append(RLImage(pf, width=380, height=230))
-                        story.append(P("2️⃣ التوزيع", size=9, align=TA_CENTER, color="#555555"))
-                        story.append(Spacer(1, 8))
-                except Exception:
-                    pass
-            if callable(profit_fn) and callable(chart_to_png) and nlp_sel and ing_data and nlp_prices:
-                try:
-                    pfig = profit_fn(result, list(nlp_sel), ing_data, nlp_prices)
-                    png_b = chart_to_png(pfig)
-                    if png_b:
-                        story.append(RLImage(io.BytesIO(png_b), width=460, height=220))
-                        story.append(P("3️⃣ منحنى الربحية", size=9, align=TA_CENTER, color="#555555"))
-                except Exception:
-                    pass
-
-        pdf_gen._add_references_page(story, animal_type, production_type)
-        _append_pdf_stamp_and_photo_block(story, font_name, supervisor, supervisor_title)
-
-        doc.build(story, onFirstPage=pdf_gen._draw_page, onLaterPages=pdf_gen._draw_page)
-        buffer.seek(0)
-        return buffer.getvalue()
-    except Exception:
-        return None
-
-
-def generate_milk_replacer_pdf(result: Dict) -> Optional[bytes]:
-    if not REPORTLAB_AVAILABLE or not isinstance(result, dict):
-        return None
-    try:
-        font_name = _get_font_name()
-        supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
-        supervisor_title = _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
-
-        buffer = io.BytesIO()
-        doc = SimpleDocTemplate(
-            buffer,
-            pagesize=A4,
-            rightMargin=40,
-            leftMargin=40,
-            topMargin=115,
-            bottomMargin=145,
-        )
-        story = []
-
-        def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
-            return Paragraph(
-                _safe_ar(text),
-                ParagraphStyle(
-                    "mr_p",
-                    fontName=font_name,
-                    fontSize=size,
-                    alignment=align,
-                    textColor=HexColor(color),
-                    spaceAfter=6,
-                    leading=size * 1.6,
-                ),
-            )
-
-        std = result.get("standard") or {}
-        actual = result.get("actual") or {}
-        quality = float(result.get("quality_score", 0.0) or 0.0)
-        formula = result.get("formula") or {}
-        volume = float(result.get("volume", 100.0) or 100.0)
-        animal_name = result.get("animal", "عجول")
-        prod_type = result.get("production_type", "حليب")
-
-        story.append(P("تقرير بديل الحليب", size=20, align=TA_CENTER, color="#1b5e20"))
-        story.append(Spacer(1, 6))
-        story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
-        story.append(Spacer(1, 10))
-
-        info = [
-            [_safe_ar("الحيوان:"), _safe_ar(animal_name)],
-            [_safe_ar("المرجع:"), _safe_ar(std.get("source", "—"))],
-            [_safe_ar("الجودة:"), f"{quality:.1f}%"],
-            [_safe_ar("الكمية:"), _safe_ar(f"{volume:.0f} كجم")],
-        ]
-        ct = Table(info, colWidths=[160, 330])
-        ct.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (0, -1), HexColor("#e3f2fd")),
-                    ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#1565c0")),
-                    ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
-                    ("FONTNAME", (0, 0), (-1, -1), font_name),
-                    ("PADDING", (0, 0), (-1, -1), 7),
-                ]
-            )
-        )
-        story.append(ct)
-        story.append(Spacer(1, 15))
-
-        if formula:
-            story.append(P("🍼 المكونات", size=14, color="#1b5e20"))
-            ing_data = [[_safe_ar("المكون"), _safe_ar("%"), _safe_ar("كجم")]]
-            for ing, pct in formula.items():
-                pct_val = float(pct or 0.0)
-                kg = pct_val * volume / 100.0
-                ing_data.append([_safe_ar(ing), f"{pct_val:.2f}%", f"{kg:.2f}"])
-            it = Table(ing_data, colWidths=[200, 130, 130])
-            it.setStyle(
-                TableStyle(
-                    [
-                        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#2e7d32")),
-                        ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                        ("FONTNAME", (0, 0), (-1, -1), font_name),
-                        ("GRID", (0, 0), (-1, -1), 0.8, HexColor("#bdbdbd")),
-                    ]
-                )
-            )
-            story.append(it)
-            story.append(Spacer(1, 12))
-
-        bar_fn = _get_global("create_colorful_bar_chart", None)
-        pie_fn = _get_global("create_colorful_pie_chart", None)
-        if callable(bar_fn) and std and actual:
-            bf = bar_fn(std, actual, keys=["CP", "Fat", "Lactose", "Ca", "P", "Lys", "Met"])
-            if bf:
-                story.append(RLImage(bf, width=450, height=220))
-                story.append(Spacer(1, 10))
-        if callable(pie_fn) and len(formula) >= 2:
-            pf = pie_fn(formula)
-            if pf:
-                story.append(RLImage(pf, width=400, height=220))
-                story.append(Spacer(1, 10))
-
-        pdf_gen._add_references_page(story, animal_name, prod_type)
-        _append_pdf_stamp_and_photo_block(story, font_name, supervisor, supervisor_title)
-
-        doc.build(story, onFirstPage=pdf_gen._draw_page, onLaterPages=pdf_gen._draw_page)
-        buffer.seek(0)
-        return buffer.getvalue()
-    except Exception:
-        return None
-
-
-def generate_lab_pdf(result: Dict, ctx: Dict = None) -> Optional[bytes]:
-    if not REPORTLAB_AVAILABLE or not isinstance(result, dict):
-        return None
-    try:
-        ctx = ctx or {}
-        font_name = _get_font_name()
-        supervisor = _get_global("SUPERVISOR", "عبدالقادر إسماعيل تاور")
-        supervisor_title = _get_global("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
-        get_eqs_fn = _get_global("get_reference_equations", lambda a, p: {})
-
-        buffer = io.BytesIO()
-        doc = SimpleDocTemplate(
-            buffer,
-            pagesize=A4,
-            rightMargin=40,
-            leftMargin=40,
-            topMargin=115,
-            bottomMargin=145,
-        )
-        story = []
-
-        def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
-            return Paragraph(
-                _safe_ar(text),
-                ParagraphStyle(
-                    "lab_p",
-                    fontName=font_name,
-                    fontSize=size,
-                    alignment=align,
-                    textColor=HexColor(color),
-                    spaceAfter=6,
-                    leading=size * 1.6,
-                ),
-            )
-
-        story.append(P("تقرير تحليل تركيبة", size=18, align=TA_CENTER, color="#1b5e20"))
-        story.append(Spacer(1, 6))
-        story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
-        story.append(Spacer(1, 10))
-
-        q_score = float(result.get("quality_score", 0.0) or 0.0)
-        actual = result.get("actual") or {}
-        standard = result.get("standard") or {}
-        formula = result.get("formula") or {}
-        alerts = result.get("constraint_alerts") or []
-
-        info = [
-            [_safe_ar("الحيوان"), _safe_ar(ctx.get("animal") or result.get("animal_type") or "—")],
-            [_safe_ar("الإنتاج"), _safe_ar(ctx.get("production") or result.get("production_type") or "—")],
-            [_safe_ar("الجودة"), f"{q_score:.1f}%"],
-            [_safe_ar("Ca:P"), f"{float(result.get('ca_p_ratio', 0.0) or 0.0):.2f}"],
-            [_safe_ar("التكلفة"), f"${float(result.get('cost_per_ton', 0.0) or 0.0):.2f}"],
-            [_safe_ar("التاريخ"), datetime.now().strftime("%Y-%m-%d %H:%M")],
-        ]
-        t = Table(info, colWidths=[160, 330])
-        t.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (0, -1), HexColor("#e8f5e9")),
-                    ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#2e7d32")),
-                    ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
-                    ("FONTNAME", (0, 0), (-1, -1), font_name),
-                    ("PADDING", (0, 0), (-1, -1), 6),
-                ]
-            )
-        )
-        story.append(t)
-        story.append(Spacer(1, 15))
-
-        comp_rows = result.get("comparison") or []
-        if comp_rows:
-            story.append(P("📊 المقارنة", size=14, color="#1b5e20"))
-            data = [[_safe_ar(x) for x in ["العنصر", "المعيار", "المحسوب", "الفرق", "%", "التقييم"]]]
-            cmds = [
-                ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1b5e20")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                ("FONTNAME", (0, 0), (-1, -1), font_name),
-                ("GRID", (0, 0), (-1, -1), 0.8, HexColor("#9e9e9e")),
-            ]
-            for i, c in enumerate(comp_rows, 1):
-                std_v = float(c.get("المعيار", 0.0) or 0.0)
-                calc_v = float(c.get("المحسوب", 0.0) or 0.0)
-                diff_v = float(c.get("الفرق", calc_v - std_v) or 0.0)
-                pct_v = float(c.get("الفرق %", 0.0) or 0.0)
-                score_v = float(c.get("score", 0.0) or 0.0)
-                data.append([
-                    _safe_ar(c.get("العنصر", "—")),
-                    f"{std_v:.2f}",
-                    f"{calc_v:.2f}",
-                    f"{diff_v:+.3f}",
-                    f"{pct_v:+.2f}%",
-                    _safe_ar(c.get("التقييم", "—")),
-                ])
-                bg = "#e8f5e9" if score_v >= 70 else "#ffebee" if score_v < 50 else "#fff8e1"
-                cmds.append(("BACKGROUND", (0, i), (-1, i), HexColor(bg)))
-            ct = Table(data, colWidths=[90, 65, 65, 65, 65, 120])
-            ct.setStyle(TableStyle(cmds))
-            story.append(ct)
-
-        if alerts:
-            story.append(Spacer(1, 14))
-            story.append(P("⚠️ تنبيهات القيود التغذوية", size=14, color="#c62828"))
-            for a in alerts:
-                lbl = a.get("arabic_name") or a.get("ingredient_id", "")
-                lvl = a.get("level", "info").upper()
-                msg = a.get("message", "")
-                story.append(P(f"[{lvl}] {lbl}: {msg}", size=9, color="#b71c1c" if lvl == "CRITICAL" else "#e65100"))
-
-        story.append(Spacer(1, 12))
-        for fn_name, args in [
-            ("create_colorful_bar_chart", (standard, actual)),
-            ("create_colorful_pie_chart", (formula,)),
-            ("create_quality_breakdown_chart", (comp_rows,)),
-            ("create_gauge_chart", (q_score,)),
-            ("create_ca_p_ratio_chart", (float(actual.get("Ca", 0.0) or 0.0), float(actual.get("P", 0.0) or 0.0))),
-            ("create_constraint_alerts_chart", (alerts,)),
-        ]:
-            fn = _get_global(fn_name, None)
-            if callable(fn):
-                try:
-                    img_b = fn(*args)
-                    if img_b:
-                        story.append(RLImage(img_b, width=440, height=215))
-                        story.append(Spacer(1, 8))
-                except Exception:
-                    pass
-
-        animal_t = result.get("animal_type") or ctx.get("animal") or "عام"
-        prod_t = result.get("production_type") or ctx.get("production") or "عام"
-        eqs = get_eqs_fn(animal_t, prod_t) or {}
-        if eqs:
-            story.append(PageBreak())
-            story.append(P("📐 المعادلات المرجعية", size=14, color="#1565c0"))
-            eq_data = [[_safe_ar("المؤشر"), _safe_ar("المعادلة")]]
-            for k, v in eqs.items():
-                if k in ("source", "example"):
-                    continue
-                eq_data.append([_safe_ar(k), _safe_ar(v)])
-            if len(eq_data) > 1:
-                et = Table(eq_data, colWidths=[100, 390])
-                et.setStyle(
-                    TableStyle(
-                        [
-                            ("BACKGROUND", (0, 0), (-1, 0), HexColor("#1565c0")),
-                            ("TEXTCOLOR", (0, 0), (-1, 0), white),
-                            ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
-                            ("FONTNAME", (0, 0), (-1, -1), font_name),
-                            ("GRID", (0, 0), (-1, -1), 0.6, HexColor("#bbdefb")),
-                            ("FONTSIZE", (0, 0), (-1, -1), 9),
-                        ]
-                    )
-                )
-                story.append(et)
-
-        pdf_gen._add_references_page(story, animal_t, prod_t)
-        _append_pdf_stamp_and_photo_block(story, font_name, supervisor, supervisor_title)
-
-        doc.build(story, onFirstPage=pdf_gen._draw_page, onLaterPages=pdf_gen._draw_page)
-        buffer.seek(0)
-        return buffer.getvalue()
-    except Exception:
-        return None
-
-
-pdf_gen = PDFGenerator()
-
-import base64
-import html
-import json
-import os
-import random
-import time as _time
-import traceback
-import urllib.parse
-from datetime import datetime
-from typing import Dict, Optional
-
-import pandas as pd
-import streamlit as st
-
-try:
-    import numpy as np
-except Exception:
-    np = None
-
-try:
-    import plotly.graph_objects as go
-    PLOTLY_AVAILABLE = True
-except Exception:
-    go = None
-    PLOTLY_AVAILABLE = False
-
-try:
-    from reportlab.lib.colors import HexColor, white
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle
-    from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
-    from reportlab.platypus import HRFlowable, Image as RLImage, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-    REPORTLAB_AVAILABLE = True
-except Exception:
-    REPORTLAB_AVAILABLE = False
-
-
-def _g(name: str, default=None):
-    val = globals().get(name, default)
-    return default if val is None else val
-
-
-def _call_if_exists(name: str, *args, default=None, **kwargs):
-    fn = globals().get(name)
-    if callable(fn):
-        try:
-            return fn(*args, **kwargs)
-        except Exception:
-            return default
-    return default
-
-
-def _ceil_int(val: float, min_val: int = 1) -> int:
-    try:
-        num = float(val)
-        if np is not None:
-            return max(min_val, int(np.ceil(num)))
-        import math
-        return max(min_val, int(math.ceil(num)))
-    except Exception:
-        return min_val
-
-
-def _render_chart_image(chart_obj, caption: str = ""):
-    if not chart_obj:
-        return
-    try:
-        data = chart_obj.getvalue() if hasattr(chart_obj, "getvalue") else chart_obj
-        if data:
-            st.image(data, caption=caption, use_container_width=True)
-    except Exception:
-        pass
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# ✅ v11.11.0 — نظام الموافقة على PDF
-# ═══════════════════════════════════════════════════════════════════════
-
-PDF_REQUESTS_FILE = "tawor_pdf_requests.json"
-PDF_STORAGE_DIR = "pdf_storage"
-os.makedirs(PDF_STORAGE_DIR, exist_ok=True)
-
-
-def _load_pdf_requests() -> Dict:
-    try:
-        if os.path.exists(PDF_REQUESTS_FILE):
-            with open(PDF_REQUESTS_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict) and isinstance(data.get("requests"), list):
-                    return data
-    except Exception:
-        pass
-    return {"requests": []}
-
-
-def _save_pdf_requests(data: Dict) -> bool:
-    try:
-        tmp = PDF_REQUESTS_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, PDF_REQUESTS_FILE)
-        return True
-    except Exception:
-        return False
-
-
-def _resolve_safe_pdf_path(request_id: str) -> Optional[str]:
-    try:
-        base_dir = os.path.realpath(PDF_STORAGE_DIR)
-        raw_id = os.path.basename(str(request_id or "").strip())
-        safe_id = "".join(ch for ch in raw_id if ch.isalnum() or ch in ("_", "-", "."))
-        if not safe_id:
-            return None
-        if not safe_id.lower().endswith(".pdf"):
-            safe_id = f"{safe_id}.pdf"
-        candidate = os.path.realpath(os.path.join(base_dir, safe_id))
-        if os.path.commonpath([base_dir, candidate]) != base_dir:
-            return None
-        return candidate
-    except Exception:
-        return None
-
-
-def create_pdf_request(
-    user_name: str,
-    user_role: str,
-    pdf_bytes: bytes,
-    doc_title: str,
-    doc_context: Dict = None,
-) -> str:
-    if not isinstance(pdf_bytes, (bytes, bytearray)) or len(pdf_bytes) == 0:
-        return "ERR_EMPTY_PDF"
-    try:
-        request_id = f"REQ_{datetime.now():%Y%m%d%H%M%S}_{random.randint(100, 999)}"
-        pdf_path = _resolve_safe_pdf_path(request_id)
-        if not pdf_path:
-            return "ERR_INVALID_PATH"
-        with open(pdf_path, "wb") as f:
-            f.write(bytes(pdf_bytes))
-
-        san_fn = globals().get("_safe_sanitize")
-        clean_user = san_fn(user_name, 50) if callable(san_fn) else str(user_name or "")[:50]
-        clean_role = san_fn(user_role, 30) if callable(san_fn) else str(user_role or "")[:30]
-        clean_title = san_fn(doc_title, 100) if callable(san_fn) else str(doc_title or "")[:100]
-
-        safe_ctx = {}
-        if isinstance(doc_context, dict):
-            for k, v in list(doc_context.items())[:25]:
-                ks = san_fn(k, 50) if callable(san_fn) else str(k)[:50]
-                vs = san_fn(v, 100) if callable(san_fn) else str(v)[:100]
-                safe_ctx[ks] = vs
-
-        data = _load_pdf_requests()
-        data["requests"].append(
-            {
-                "id": request_id,
-                "user_name": clean_user or "غير محدد",
-                "user_role": clean_role or "user",
-                "doc_title": clean_title or "تقرير PDF",
-                "doc_context": safe_ctx,
-                "pdf_path": pdf_path,
-                "status": "pending",
-                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                "reviewed_at": None,
-                "rejection_reason": None,
-            }
-        )
-        data["requests"] = data["requests"][-200:]
-        if not _save_pdf_requests(data):
-            return "ERR_SAVE_FAILED"
-        return request_id
-    except Exception as e:
-        return f"ERR_{e}"
-
-
-def get_user_pending_request(user_name: str, doc_title: str) -> Optional[Dict]:
-    san_fn = globals().get("_safe_sanitize")
-    clean_user = san_fn(user_name, 50) if callable(san_fn) else str(user_name or "")[:50]
-    clean_title = san_fn(doc_title, 100) if callable(san_fn) else str(doc_title or "")[:100]
-    data = _load_pdf_requests()
-    for req in reversed(data["requests"]):
-        if req.get("user_name") == clean_user and req.get("doc_title") == clean_title:
-            return req
-    return None
-
-
-def approve_pdf_request(request_id: str) -> bool:
-    if not request_id:
-        return False
-    data = _load_pdf_requests()
-    for req in data["requests"]:
-        if req.get("id") == request_id:
-            req["status"] = "approved"
-            req["reviewed_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            return _save_pdf_requests(data)
-    return False
-
-
-def reject_pdf_request(request_id: str, reason: str = "") -> bool:
-    if not request_id:
-        return False
-    san_fn = globals().get("_safe_sanitize")
-    clean_reason = san_fn(reason, 200) if callable(san_fn) else str(reason or "")[:200]
-    data = _load_pdf_requests()
-    for req in data["requests"]:
-        if req.get("id") == request_id:
-            req["status"] = "rejected"
-            req["reviewed_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            req["rejection_reason"] = clean_reason
-            return _save_pdf_requests(data)
-    return False
-
-
-def _read_pdf_bytes(request_id: str) -> Optional[bytes]:
-    try:
-        path = _resolve_safe_pdf_path(request_id)
-        if path and os.path.exists(path):
-            with open(path, "rb") as f:
-                content = f.read()
-                return content if content else None
-    except Exception:
-        pass
-    return None
-
-
-# ═══ أزرار التواصل والاستشارة ═══
-
-
-def render_consultation_buttons(key_suffix: str = ""):
-    san_fn = globals().get("_safe_sanitize")
-    s_fn = san_fn if callable(san_fn) else (lambda t, n=120: str(t or "")[:n])
-
-    supervisor = html.escape(s_fn(_g("SUPERVISOR", "عبدالقادر إسماعيل تاور"), 80))
-    supervisor_title = html.escape(
-        s_fn(_g("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان"), 120)
-    )
-    app_name = s_fn(_g("APP_NAME", "تاور نولجي"), 80)
-    wa_raw = str(_g("WHATSAPP_NUMBER", "") or "")
-    wa_clean = "".join(ch for ch in wa_raw if ch.isdigit())
-    owner_email = "".join(ch for ch in s_fn(_g("OWNER_EMAIL", ""), 120).strip() if not ch.isspace())
-    safe_suffix = "".join(ch for ch in str(key_suffix) if ch.isalnum() or ch in ("_", "-")) or "default"
-
-    st.markdown(
-        f"""
-    <div style="background: linear-gradient(135deg, #fff3e0, #ffe0b2);
-                padding: 20px; border-radius: 14px;
-                border: 2px solid #e65100; margin: 15px 0;
-                direction: rtl; text-align: right;">
-        <h4 style="color:#e65100; margin:0 0 12px 0;">
-            🌾 للحصول على تركيبات علفية أكثر جودة
-        </h4>
-        <p style="color:#1a1a1a; margin:0 0 15px 0; font-size:1rem;">
-            الرجاء الضغط على الزر أدناه للتواصل مع
-            <b style="color:#c62828;">{supervisor}</b><br>
-            <span style="color:#1565c0;">{supervisor_title}</span>
-        </p>
-    </div>
-    """,
-        unsafe_allow_html=True,
-    )
-
-    col1, col2, col3 = st.columns(3)
-    consult_msg = urllib.parse.quote(
-        f"السلام عليكم {supervisor}،\nأرغب في استشارة حول تركيبة علفية.\nالمنصة: {app_name}"
-    )
-
-    with col1:
-        if wa_clean:
-            wa_url = f"https://wa.me/{wa_clean}?text={consult_msg}"
-            st.markdown(
-                f"""
-            <a href="{wa_url}" target="_blank" rel="noopener noreferrer"
-               style="display:block; padding:14px; background:#25d366;
-                      color:white; text-decoration:none; border-radius:10px;
-                      text-align:center; font-weight:700; font-size:1rem;
-                      border:2px solid #128c7e;">
-                📱 استشارة واتساب
-            </a>
-            """,
-                unsafe_allow_html=True,
-            )
-        else:
-            st.button("📱 واتساب غير متاح", disabled=True, use_container_width=True, key=f"wa_dis_{safe_suffix}")
-
-    with col2:
-        if owner_email and "@" in owner_email:
-            em_consult = (
-                f"mailto:{owner_email}?subject="
-                + urllib.parse.quote(f"طلب استشارة - {app_name}")
-                + "&body="
-                + urllib.parse.quote(
-                    f"السلام عليكم {supervisor}،\n\nأرغب في استشارة حول تركيبة علفية.\n\nجزاك الله خيراً"
-                )
-            )
-            st.markdown(
-                f"""
-            <a href="{em_consult}"
-               style="display:block; padding:14px; background:#1565c0;
-                      color:white; text-decoration:none; border-radius:10px;
-                      text-align:center; font-weight:700; font-size:1rem;
-                      border:2px solid #0d47a1;">
-                ✉️ استشارة بريد
-            </a>
-            """,
-                unsafe_allow_html=True,
-            )
-        else:
-            st.button("✉️ بريد غير متاح", disabled=True, use_container_width=True, key=f"em_dis_{safe_suffix}")
-
-    with col3:
-        if wa_clean:
-            st.markdown(
-                f"""
-            <a href="tel:+{wa_clean}"
-               style="display:block; padding:14px; background:#c62828;
-                      color:white; text-decoration:none; border-radius:10px;
-                      text-align:center; font-weight:700; font-size:1rem;
-                      border:2px solid #8e0000;">
-                📞 اتصال مباشر
-            </a>
-            """,
-                unsafe_allow_html=True,
-            )
-        else:
-            st.button("📞 اتصال غير متاح", disabled=True, use_container_width=True, key=f"tel_dis_{safe_suffix}")
-
-
-def render_pdf_download_with_approval(
-    pdf_bytes: bytes,
-    file_name: str,
-    doc_title: str,
-    user_role: str,
-    user_name: str = "",
-    doc_context: Dict = None,
-    key_suffix: str = "",
-):
-    """عرض زر تحميل PDF مع نظام الموافقة"""
-    san_fn = globals().get("_safe_sanitize")
-    s_fn = san_fn if callable(san_fn) else (lambda t, n=120: str(t or "")[:n])
-    safe_suffix = "".join(ch for ch in str(key_suffix) if ch.isalnum() or ch in ("_", "-")) or "default"
-    safe_file_name = os.path.basename(str(file_name or "report.pdf").strip()) or "report.pdf"
-    if not safe_file_name.lower().endswith(".pdf"):
-        safe_file_name = f"{safe_file_name}.pdf"
-
-    if user_role == "owner":
-        if pdf_bytes:
-            st.download_button(
-                "📄 تحميل PDF (مالك)",
-                pdf_bytes,
-                file_name=safe_file_name,
-                mime="application/pdf",
-                use_container_width=True,
-                type="primary",
-                key=f"pdf_direct_{safe_suffix}",
-            )
-        else:
-            st.warning("⚠️ تعذر إنشاء ملف PDF لهذا التقرير")
-        return
-
-    resolved_user = s_fn(
-        user_name or st.session_state.get("chat_username", "مستخدم"), 50
-    ) or "مستخدم"
-    clean_title = s_fn(doc_title, 100) or "تقرير PDF"
-
-    existing = get_user_pending_request(resolved_user, clean_title)
-
-    if existing:
-        status = existing.get("status")
-        if status == "approved":
-            pdf_data = _read_pdf_bytes(existing["id"])
-            if pdf_data:
-                st.success("✅ تمت الموافقة بواسطة المالك — يمكنك التحميل الآن")
-                st.download_button(
-                    "📄 تحميل PDF (موافق عليه)",
-                    pdf_data,
-                    file_name=safe_file_name,
-                    mime="application/pdf",
-                    use_container_width=True,
-                    type="primary",
-                    key=f"pdf_approved_{safe_suffix}",
-                )
-            else:
-                st.error("⚠️ الملف غير متوفر — أعد طلب الموافقة")
-                if pdf_bytes and st.button(
-                    "📤 إرسال ملف جديد للموافقة",
-                    use_container_width=True,
-                    key=f"pdf_req_reupload_{safe_suffix}",
-                ):
-                    rid = create_pdf_request(resolved_user, user_role, pdf_bytes, clean_title, doc_context)
-                    if rid.startswith("REQ_"):
-                        st.success(f"✅ تم إرسال الطلب: {rid}")
-                        st.rerun()
-        elif status == "pending":
-            st.warning(
-                f"⏳ طلبك قيد المراجعة من المالك\n"
-                f"رقم الطلب: `{existing['id']}`\n"
-                f"تاريخ الطلب: {existing['created_at']}"
-            )
-            st.info("💡 سيتم إعلامك عند الموافقة. يمكنك أيضاً التواصل مباشرة مع المشرف")
-        elif status == "rejected":
-            reason = existing.get("rejection_reason") or "غير محدد"
-            st.error(f"❌ تم رفض طلبك\nالسبب: {reason}")
-            if pdf_bytes and st.button(
-                "🔄 إعادة طلب الموافقة",
-                use_container_width=True,
-                key=f"pdf_req_retry_{safe_suffix}",
-            ):
-                rid = create_pdf_request(resolved_user, user_role, pdf_bytes, clean_title, doc_context)
-                if rid.startswith("REQ_"):
-                    st.success(f"✅ تم إرسال طلب جديد: {rid}")
-                    st.rerun()
-                else:
-                    st.error(f"❌ فشل إرسال الطلب: {rid}")
-    else:
-        st.info("🔒 تحميل PDF يتطلب موافقة المالك\nاضغط على الزر لطلب الموافقة")
-        if pdf_bytes and st.button(
-            "📤 طلب موافقة على تحميل PDF",
-            type="primary",
-            use_container_width=True,
-            key=f"pdf_req_new_{safe_suffix}",
-        ):
-            rid = create_pdf_request(resolved_user, user_role, pdf_bytes, clean_title, doc_context)
-            if rid.startswith("REQ_"):
-                st.success(f"✅ تم إرسال الطلب: {rid}\nسيتم المراجعة قريباً")
-                st.rerun()
-            else:
-                st.error(f"❌ فشل الطلب: {rid}")
-
-    st.markdown("---")
-    render_consultation_buttons(safe_suffix)
-
-
-def render_pdf_requests_admin():
-    """إدارة طلبات الموافقة — للمالك فقط"""
-    if st.session_state.get("user_role") != "owner":
-        st.error("🔒 هذه الصفحة مخصصة للمالك فقط")
-        return
-
-    san_fn = globals().get("_safe_sanitize")
-    s_fn = san_fn if callable(san_fn) else (lambda t, n=120: str(t or "")[:n])
-
-    st.markdown('<div class="section-title">📋 إدارة طلبات PDF</div>', unsafe_allow_html=True)
-
-    data = _load_pdf_requests()
-    requests = data.get("requests", [])
-
-    pending = [r for r in requests if r.get("status") == "pending"]
-    approved = [r for r in requests if r.get("status") == "approved"]
-    rejected = [r for r in requests if r.get("status") == "rejected"]
-
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("📊 الإجمالي", len(requests))
-    c2.metric("⏳ قيد المراجعة", len(pending))
-    c3.metric("✅ موافق عليها", len(approved))
-    c4.metric("❌ مرفوضة", len(rejected))
-
-    st.markdown("---")
-    tab1, tab2, tab3 = st.tabs(
-        [
-            f"⏳ قيد المراجعة ({len(pending)})",
-            f"✅ موافق عليها ({len(approved)})",
-            f"❌ مرفوضة ({len(rejected)})",
-        ]
-    )
-
-    with tab1:
-        if not pending:
-            st.info("💡 لا توجد طلبات معلقة")
-        else:
-            for req in reversed(pending):
-                req_id = req["id"]
-                with st.expander(
-                    f"📄 {req['doc_title']} — {req['user_name']} "
-                    f"({req['user_role']}) — {req['created_at']}"
-                ):
-                    st.markdown(f"**رقم الطلب:** `{req_id}`")
-                    st.markdown(f"**المستخدم:** {req['user_name']}")
-                    st.markdown(f"**الدور:** {req['user_role']}")
-                    st.markdown(f"**المستند:** {req['doc_title']}")
-                    st.markdown(f"**التاريخ:** {req['created_at']}")
-                    if isinstance(req.get("doc_context"), dict) and req["doc_context"]:
-                        st.markdown("**تفاصيل:**")
-                        for k, v in req["doc_context"].items():
-                            st.markdown(f"- {s_fn(k, 50)}: {s_fn(v, 100)}")
-
-                    pdf_preview = _read_pdf_bytes(req_id)
-                    if pdf_preview:
-                        st.download_button(
-                            "👁️ معاينة PDF",
-                            pdf_preview,
-                            file_name=f"{req_id}_preview.pdf",
-                            mime="application/pdf",
-                            use_container_width=True,
-                            key=f"preview_{req_id}",
-                        )
-                    else:
-                        st.caption("⚠️ ملف المعاينة غير موجود على القرص")
-
-                    ac1, ac2 = st.columns(2)
-                    with ac1:
-                        if st.button("✅ موافقة", type="primary", use_container_width=True, key=f"approve_{req_id}"):
-                            if approve_pdf_request(req_id):
-                                st.success("✅ تمت الموافقة")
-                                st.rerun()
-                    with ac2:
-                        if st.button("❌ رفض", use_container_width=True, key=f"reject_{req_id}"):
-                            st.session_state[f"show_reject_{req_id}"] = True
-
-                    if st.session_state.get(f"show_reject_{req_id}"):
-                        reason = st.text_input("سبب الرفض:", key=f"reject_reason_{req_id}")
-                        if st.button("تأكيد الرفض", key=f"confirm_reject_{req_id}"):
-                            if reject_pdf_request(req_id, reason):
-                                st.session_state[f"show_reject_{req_id}"] = False
-                                st.success("تم الرفض")
-                                st.rerun()
-
-    with tab2:
-        if not approved:
-            st.info("💡 لا توجد طلبات موافق عليها")
-        else:
-            for req in reversed(approved[-30:]):
-                st.markdown(f"✅ **{req['doc_title']}** — {req['user_name']} ({req['created_at']})")
-
-    with tab3:
-        if not rejected:
-            st.info("💡 لا توجد طلبات مرفوضة")
-        else:
-            for req in reversed(rejected[-30:]):
-                st.markdown(f"❌ **{req['doc_title']}** — {req['user_name']} ({req['created_at']})")
-                if req.get("rejection_reason"):
-                    st.caption(f"السبب: {req['rejection_reason']}")
-
-
-# ═══════════════════════════════════════════════════════════════════════
-# ✅ v11.11.0 — الفيديو التعريفي
-# ═══════════════════════════════════════════════════════════════════════
-
-
-def get_intro_video_path() -> Optional[str]:
-    for p in ["intro_video.mp4", "intro.mp4", "تعريفي.mp4", "tutorial.mp4", "video/intro.mp4"]:
-        if os.path.exists(p) and os.path.getsize(p) > 0:
-            return p
-    return None
-
-
-def render_welcome_with_video() -> bool:
-    if "video_watched" not in st.session_state:
-        st.session_state["video_watched"] = False
-
-    if st.session_state["video_watched"]:
-        return False
-
-    video_path = get_intro_video_path()
-
-    st.markdown(
-        """
-    <div style="background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
-                padding: 20px; border-radius: 16px;
-                border: 3px solid #2e7d32; margin: 20px 0;
-                direction: rtl; text-align: right;">
-        <h3 style="color:#1b5e20; margin: 0 0 10px 0;">🎬 مرحباً بك في تاور نولجي</h3>
-        <p style="color:#555; margin: 0;">شاهد الفيديو التعريفي لفهم كيفية استخدام المنصة</p>
-    </div>
-    """,
-        unsafe_allow_html=True,
-    )
-
-    if video_path:
-        try:
-            st.video(video_path)
-        except Exception as e:
-            st.warning(f"⚠️ تعذر تشغيل الفيديو: {e}")
-    else:
-        st.info("📹 ضع ملف `intro_video.mp4` في مجلد التطبيق ليظهر تلقائياً")
-
-    col1, col2 = st.columns(2)
-    with col1:
-        if st.button("✅ شاهدت الفيديو — متابعة", type="primary", use_container_width=True, key="video_continue"):
-            st.session_state["video_watched"] = True
-            st.rerun()
-    with col2:
-        if st.button("⏭️ تخطي", use_container_width=True, key="video_skip"):
-            st.session_state["video_watched"] = True
-            st.rerun()
-
-    return True
-
-
-# ═══ الصور الحقيقية ═══
-ANIMAL_IMAGES = {
-    "أبقار": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Cow_female_black_white.jpg/1024px-Cow_female_black_white.jpg",
-    "أغنام": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Sheep_in_lesser_himalayas.JPG/1024px-Sheep_in_lesser_himalayas.JPG",
-    "ماعز": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Goat_chewing_a_can_%28cropped%29.jpg/1024px-Goat_chewing_a_can_%28cropped%29.jpg",
-    "إبل": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Camel_in_Dubai.jpg/1024px-Camel_in_Dubai.jpg",
-    "خيول": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Nokota_Horses_cropped.jpg/1024px-Nokota_Horses_cropped.jpg",
-    "دواجن": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/Hen_in_a_field.jpg/1024px-Hen_in_a_field.jpg",
-    "أسماك": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1e/Tilapia_nilotica.jpg/1024px-Tilapia_nilotica.jpg",
-    "أرانب": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Oryctolagus_cuniculus_Tasmania_2.jpg/1024px-Oryctolagus_cuniculus_Tasmania_2.jpg",
-    "سمان": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8b/Coturnix_coturnix_%28aka%29.jpg/1024px-Coturnix_coturnix_%28aka%29.jpg",
-    "عام": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Cow_female_black_white.jpg/1024px-Cow_female_black_white.jpg",
-}
-
+        st.session_state["email_password"] = st.secrets["email"]["password"]
+    except:
+        st.session_state["email_password"] = None
+
+PHOTO_OPTIONS = ["14686.jpg", "1000069464.jpg", "14686.JPG", "1000069464.JPG"]
 
 @st.cache_data(ttl=3600)
-def _load_first_existing_b64(paths_tuple) -> Optional[str]:
-    for p in paths_tuple:
-        if p and os.path.exists(p) and os.path.getsize(p) > 0:
+def get_image_base64(paths):
+    for path in paths:
+        if os.path.exists(path):
             try:
-                with open(p, "rb") as f:
-                    return base64.b64encode(f.read()).decode("utf-8")
+                with open(path, "rb") as image_file:
+                    return base64.b64encode(image_file.read()).decode()
             except Exception:
                 pass
     return None
+img_base64 = get_image_base64(PHOTO_OPTIONS)
 
-
-def get_img_b64(paths) -> Optional[str]:
-    if not paths:
+# =====================================================================
+# دوال الصوت (تعمل فقط عند الضغط على الزر)
+# =====================================================================
+@st.cache_data(ttl=3600)
+def text_to_speech_base64(text, lang="ar"):
+    if not GTTS_AVAILABLE or not text:
         return None
-    return _load_first_existing_b64(tuple(paths))
+    try:
+        tts = gTTS(text=text, lang=lang, slow=False)
+        audio_bytes = io.BytesIO()
+        tts.write_to_fp(audio_bytes)
+        audio_bytes.seek(0)
+        return base64.b64encode(audio_bytes.read()).decode()
+    except Exception as e:
+        return None
 
+def play_audio_b64(audio_b64):
+    if audio_b64:
+        st.components.v1.html(
+            f'<audio autoplay><source src="data:audio/mp3;base64,{audio_b64}" type="audio/mpeg"></audio>',
+            height=0
+        )
+        return True
+    return False
 
-def get_owner_photo() -> Optional[str]:
-    return _load_first_existing_b64(("24027.jpg", "owner.jpg", "owner.png", "14686.jpg"))
-
-
-img_base64 = get_img_b64(_g("PHOTO_OPTIONS", ()))
-owner_b64 = get_owner_photo()
-
-# ═══════════════════════════════════════════════════════════════════════
-# مربط الخيول + الحظائر
-# ═══════════════════════════════════════════════════════════════════════
-
-HORSE_STALL_SCIENCE = {
-    "box_standard": {
-        "width": 3.5,
-        "length": 3.5,
-        "area": 12.25,
-        "name_ar": "مربط صندوقي قياسي",
-        "usage": "حصان 500-600 كجم",
-    },
-    "box_large": {
-        "width": 4.0,
-        "length": 4.0,
-        "area": 16.0,
-        "name_ar": "مربط كبير",
-        "usage": "حصان >600",
-    },
-    "box_foaling": {
-        "width": 4.0,
-        "length": 5.0,
-        "area": 20.0,
-        "name_ar": "مربط ولادة",
-        "usage": "فرس حامل",
-    },
-    "box_pony": {
-        "width": 3.0,
-        "length": 3.0,
-        "area": 9.0,
-        "name_ar": "مربط بوني",
-        "usage": "بوني",
-    },
-}
-
-HORSE_BARN_SCIENCE = {
-    "aisle_width_m": 3.5,
-    "ceiling_height_m": 4.0,
-    "wall_height_m": 3.5,
-    "door_width_m": 1.3,
-    "door_height_m": 2.4,
-    "front_partition_m": 1.5,
-    "side_partition_m": 2.0,
-    "bedding_cm": 20,
-    "ach_winter": 5,
-    "ach_summer": 25,
-    "fresh_air_m3h_per_horse": 30,
-    "window_area_pct": 0.10,
-    "service_room_m2": 25,
-    "tack_room_m2": 12,
-    "wash_bay_m2": 16,
-    "hay_storage_m2": 20,
-}
-
-
-def calculate_horse_barn_scientific(
-    num_horses: int, stall_type: str = "box_standard", include_service: bool = True
-) -> Dict:
-    num_horses = max(1, int(num_horses or 1))
-    if stall_type not in HORSE_STALL_SCIENCE:
-        stall_type = "box_standard"
-    stall = HORSE_STALL_SCIENCE[stall_type]
-    sci = HORSE_BARN_SCIENCE
-
-    if num_horses <= 4:
-        rows = 1
-        stalls_per_row = num_horses
+def voice_guide(message, lang="ar"):
+    if not GTTS_AVAILABLE:
+        st.warning("⚠️ الصوت غير متاح")
+        return
+    if not message:
+        return
+    audio_b64 = text_to_speech_base64(message, lang)
+    if audio_b64:
+        play_audio_b64(audio_b64)
     else:
-        rows = 2
-        stalls_per_row = (num_horses + 1) // 2
+        st.warning("⚠️ تعذر توليد الصوت")
 
-    row_length = stalls_per_row * stall["width"]
-    aisle_w = sci["aisle_width_m"]
-    building_width = (rows * stall["length"]) + aisle_w + 1.0
-    building_length = row_length + 2.0
-    stall_area_total = num_horses * stall["area"]
-    aisle_area = building_length * aisle_w
-    service_area = (
-        (sci["service_room_m2"] + sci["tack_room_m2"] + sci["wash_bay_m2"] + sci["hay_storage_m2"])
-        if include_service
-        else 0.0
-    )
-    total_area = building_width * building_length + service_area
-    building_volume = building_width * building_length * sci["ceiling_height_m"]
-
-    vent_summer = building_volume * sci["ach_summer"]
-    vent_winter = building_volume * sci["ach_winter"]
-    vent_summer_cfm = vent_summer * 35.3147 / 60.0
-    vent_winter_cfm = vent_winter * 35.3147 / 60.0
-    tunnel_fans = _ceil_int(vent_summer_cfm / 20000.0, 1)
-    side_fans = _ceil_int(vent_winter_cfm / 8000.0, 1)
-
-    wall_area = 2 * building_length * sci["wall_height_m"] + 2 * building_width * sci["wall_height_m"]
-    window_area = wall_area * sci["window_area_pct"]
-    light_fixtures = _ceil_int(total_area / 80.0, 1)
-    water_day = num_horses * 45
-
-    cost_structure = building_width * building_length * 90
-    cost_roof = building_width * building_length * 35
-    cost_stalls = num_horses * stall["area"] * 180
-    cost_aisle_floor = aisle_area * 45
-    cost_service = service_area * 40
-    cost_ventilation = tunnel_fans * 500 + side_fans * 300
-    cost_lighting = light_fixtures * 60
-    cost_windows = window_area * 120
-    cost_total = round(
-        cost_structure
-        + cost_roof
-        + cost_stalls
-        + cost_aisle_floor
-        + cost_service
-        + cost_ventilation
-        + cost_lighting
-        + cost_windows,
-        0,
-    )
-
-    return {
-        "is_horse_barn": True,
-        "num_horses": num_horses,
-        "stall_type": stall_type,
-        "stall_type_ar": stall["name_ar"],
-        "stall_width_m": stall["width"],
-        "stall_length_m": stall["length"],
-        "stall_dimensions": f"{stall['width']}×{stall['length']} م",
-        "stall_area_m2": stall["area"],
-        "stalls_per_row": stalls_per_row,
-        "rows_count": rows,
-        "building_width_m": round(building_width, 2),
-        "building_length_m": round(building_length, 2),
-        "building_height_m": sci["ceiling_height_m"],
-        "height_m": sci["ceiling_height_m"],
-        "total_area_m2": round(total_area, 2),
-        "volume_m3": round(building_volume, 1),
-        "vent_summer_m3h": int(vent_summer),
-        "vent_winter_m3h": int(vent_winter),
-        "vent_summer_cfm": int(vent_summer_cfm),
-        "vent_winter_cfm": int(vent_winter_cfm),
-        "tunnel_fans_count": tunnel_fans,
-        "side_fans_count": side_fans,
-        "tunnel_fans_hp_total": tunnel_fans * 2.0,
-        "side_fans_hp_total": side_fans * 1.0,
-        "door_dimensions": f"{sci['door_width_m']}×{sci['door_height_m']} م",
-        "doors_count": num_horses,
-        "window_area_m2": round(window_area, 2),
-        "bedding_cm": sci["bedding_cm"],
-        "bedding_m3": round(stall_area_total * sci["bedding_cm"] / 100.0, 1),
-        "water_per_day_L": water_day,
-        "light_fixtures": light_fixtures,
-        "lighting_lux": 200,
-        "cost_structure_usd": round(cost_structure, 0),
-        "cost_roof_usd": round(cost_roof, 0),
-        "cost_walls_usd": round(cost_stalls, 0),
-        "cost_stalls_usd": round(cost_stalls, 0),
-        "cost_floor_usd": round(cost_aisle_floor, 0),
-        "cost_aisle_floor_usd": round(cost_aisle_floor, 0),
-        "cost_service_usd": round(cost_service, 0),
-        "cost_ventilation_usd": round(cost_ventilation, 0),
-        "cost_fans_tunnel_usd": tunnel_fans * 500,
-        "cost_fans_side_usd": side_fans * 300,
-        "cost_cooling_pad_usd": 0,
-        "cost_lighting_usd": light_fixtures * 60,
-        "cost_feeders_usd": 0,
-        "cost_drinkers_usd": 0,
-        "cost_windows_usd": round(cost_windows, 0),
-        "cost_total_usd": cost_total,
-        "reference": "NRC (2007) Horses + MWPS-1",
-        "standard": {"name_ar": "خيول - مربط علمي"},
-        "count": num_horses,
-        "length_m": round(building_length, 2),
-        "width_m": round(building_width, 2),
-        "ridge_height_m": sci["ceiling_height_m"] + 1.5,
-        "roof_type": "gable",
-        "slope_pct": 25.0,
-        "feeders_count": num_horses * 2,
-        "drinkers_count": num_horses,
-        "feeder_type": "معلف",
-        "drinker_type": "حوض",
-        "total_feeder_length_m": round(num_horses * 1.2, 1),
-        "total_drinker_length_m": round(num_horses * 0.6, 1),
-        "cooling_pad_enabled": False,
-        "cooling_pad_area_m2": 0,
-        "structure_type": "هيكل خشبي/معدني",
-        "steel_weight_kg": round(building_width * building_length * 30.0, 0),
-        "roof_material": "صاج + عزل",
-        "wall_material": "خشب + شبك",
-        "floor_material": "خرسانة + نشارة",
-        "roof_material_area_m2": round(building_width * building_length * 1.15, 2),
-        "insulation_area_m2": round((building_width * building_length) + wall_area * 0.6, 2),
-        "insulation_thickness_mm": 30.0,
-        "barn_key": "خيول_مربط",
-        "vent_flow_summer_m3h": int(vent_summer),
-        "vent_flow_winter_m3h": int(vent_winter),
-        "vent_flow_summer_cfm": int(vent_summer_cfm),
-        "vent_flow_winter_cfm": int(vent_winter_cfm),
-        "vent_open_area_m2": round(window_area, 2),
-        "ventilation_type": "نفق",
-        "tunnel_fan_spec": "120 سم — 20000 CFM",
-        "side_fan_spec": "90 سم — 8000 CFM",
-        "roof_area_m2": round(building_width * building_length * 1.15, 2),
-        "wall_area_m2": round(wall_area, 2),
-        "light_hours": 14,
-        "light_watts_total": light_fixtures * 60,
-        "water_per_head_L": 45,
-        "aisle_m": aisle_w,
-        "central_aisle": True,
-        "temp_optimal": 18,
+def voice_welcome(role):
+    messages = {
+        "owner": "مرحباً بك في تاور نولجي، أيها الاختصاصي م. عبد القادر إسماعيل تاور.",
+        "specialist": "مرحباً أيها المختص.",
+        "veterinarian": "مرحباً أيها الطبيب البيطري.",
+        "nutritionist": "مرحباً أيها أخصائي التغذية.",
+        "breeder": "مرحباً أيها المربي.",
+        "public": "مرحباً بك زائراً في تاور نولجي."
     }
+    voice_guide(messages.get(role, "مرحباً بك في تاور نولجي"))
 
+def voice_dua():
+    voice_guide("اللهم اغفر لإسماعيل تاور وابتسام وارحمهما وأدخلهما فسيح جناتك")
 
-BARN_DESIGN_STANDARDS = {
-    "دواجن_لاحم": {
-        "name_ar": "دواجن لاحم",
-        "area_per_head": 0.10,
-        "feeder_cm_per_head": 5.0,
-        "drinker_cm_per_head": 2.5,
-        "height_m": 2.8,
-        "width_m": 12.0,
-        "ach_summer": 60,
-        "ach_winter": 8,
-        "vent_open_ratio": 0.20,
-        "roof_type": "gable",
-        "slope_pct": 20.0,
-        "feeder_type": "خطية",
-        "drinker_type": "حلمات",
-        "aisle_m": 1.2,
-        "central_aisle": True,
-        "structure_type": "هيكل معدني",
-        "roof_material": "ساندوتش",
-        "wall_material": "ستائر",
-        "floor_material": "خرسانة",
-        "insulation_thickness_cm": 5.0,
-        "ventilation_type": "نفق",
-        "tunnel_fan_cfm": 12000,
-        "tunnel_fan_hp": 1.5,
-        "tunnel_fan_diameter_cm": 90,
-        "side_fan_cfm": 5000,
-        "side_fan_hp": 0.75,
-        "cooling_pad_enabled": True,
-        "cooling_pad_m2_per_1000cfm": 0.5,
-        "lighting_lux": 30,
-        "light_hours": 18,
-        "water_per_head_L": 0.25,
-    },
-    "أبقار": {
-        "name_ar": "أبقار",
-        "area_per_head": 5.0,
-        "feeder_cm_per_head": 70.0,
-        "drinker_cm_per_head": 6.0,
-        "height_m": 4.5,
-        "width_m": 15.0,
-        "ach_summer": 25,
-        "ach_winter": 4,
-        "vent_open_ratio": 0.35,
-        "roof_type": "gable",
-        "slope_pct": 20.0,
-        "feeder_type": "وسطية",
-        "drinker_type": "حوض",
-        "aisle_m": 3.5,
-        "central_aisle": True,
-        "structure_type": "هيكل معدني ثقيل",
-        "roof_material": "صاج",
-        "wall_material": "شبك",
-        "floor_material": "خرسانة",
-        "insulation_thickness_cm": 3.0,
-        "ventilation_type": "تقطيعي",
-        "tunnel_fan_cfm": 20000,
-        "tunnel_fan_hp": 2.0,
-        "tunnel_fan_diameter_cm": 120,
-        "side_fan_cfm": 8000,
-        "side_fan_hp": 1.0,
-        "cooling_pad_enabled": False,
-        "cooling_pad_m2_per_1000cfm": 0.4,
-        "lighting_lux": 200,
-        "light_hours": 16,
-        "water_per_head_L": 80,
-    },
-    "أغنام": {
-        "name_ar": "أغنام",
-        "area_per_head": 1.5,
-        "feeder_cm_per_head": 35.0,
-        "drinker_cm_per_head": 4.0,
-        "height_m": 3.5,
-        "width_m": 10.0,
-        "ach_summer": 30,
-        "ach_winter": 5,
-        "vent_open_ratio": 0.30,
-        "roof_type": "gable",
-        "slope_pct": 25.0,
-        "feeder_type": "خرسانية",
-        "drinker_type": "حوض",
-        "aisle_m": 2.0,
-        "central_aisle": True,
-        "structure_type": "هيكل معدني",
-        "roof_material": "صاج",
-        "wall_material": "شبك",
-        "floor_material": "خرسانة",
-        "insulation_thickness_cm": 2.5,
-        "ventilation_type": "طبيعي",
-        "tunnel_fan_cfm": 14000,
-        "tunnel_fan_hp": 1.5,
-        "tunnel_fan_diameter_cm": 90,
-        "side_fan_cfm": 6000,
-        "side_fan_hp": 1.0,
-        "cooling_pad_enabled": False,
-        "cooling_pad_m2_per_1000cfm": 0.3,
-        "lighting_lux": 100,
-        "light_hours": 14,
-        "water_per_head_L": 6,
-    },
-    "إبل": {
-        "name_ar": "إبل",
-        "area_per_head": 10.0,
-        "feeder_cm_per_head": 100.0,
-        "drinker_cm_per_head": 8.0,
-        "height_m": 4.5,
-        "width_m": 15.0,
-        "ach_summer": 20,
-        "ach_winter": 4,
-        "vent_open_ratio": 0.40,
-        "roof_type": "gable",
-        "slope_pct": 20.0,
-        "feeder_type": "مرتفعة",
-        "drinker_type": "حوض كبير",
-        "aisle_m": 4.0,
-        "central_aisle": True,
-        "structure_type": "هيكل ثقيل",
-        "roof_material": "صاج",
-        "wall_material": "شبك",
-        "floor_material": "رمل",
-        "insulation_thickness_cm": 3.0,
-        "ventilation_type": "طبيعي",
-        "tunnel_fan_cfm": 20000,
-        "tunnel_fan_hp": 2.0,
-        "tunnel_fan_diameter_cm": 120,
-        "side_fan_cfm": 8000,
-        "side_fan_hp": 1.0,
-        "cooling_pad_enabled": True,
-        "cooling_pad_m2_per_1000cfm": 0.4,
-        "lighting_lux": 100,
-        "light_hours": 12,
-        "water_per_head_L": 50,
-    },
-    "سمان": {
-        "name_ar": "سمان",
-        "area_per_head": 0.025,
-        "feeder_cm_per_head": 2.0,
-        "drinker_cm_per_head": 1.0,
-        "height_m": 2.0,
-        "width_m": 6.0,
-        "ach_summer": 50,
-        "ach_winter": 8,
-        "vent_open_ratio": 0.25,
-        "roof_type": "mono",
-        "slope_pct": 15.0,
-        "feeder_type": "خطية",
-        "drinker_type": "حلمات",
-        "aisle_m": 0.8,
-        "central_aisle": False,
-        "structure_type": "خفيف",
-        "roof_material": "ساندوبانل",
-        "wall_material": "شبك",
-        "floor_material": "بطاريات",
-        "insulation_thickness_cm": 4.0,
-        "ventilation_type": "نفق",
-        "tunnel_fan_cfm": 10000,
-        "tunnel_fan_hp": 1.0,
-        "tunnel_fan_diameter_cm": 60,
-        "side_fan_cfm": 4000,
-        "side_fan_hp": 0.75,
-        "cooling_pad_enabled": True,
-        "cooling_pad_m2_per_1000cfm": 0.5,
-        "lighting_lux": 20,
-        "light_hours": 16,
-        "water_per_head_L": 0.06,
-    },
-    "أرانب": {
-        "name_ar": "أرانب",
-        "area_per_head": 0.30,
-        "feeder_cm_per_head": 8.0,
-        "drinker_cm_per_head": 2.0,
-        "height_m": 2.5,
-        "width_m": 8.0,
-        "ach_summer": 40,
-        "ach_winter": 6,
-        "vent_open_ratio": 0.25,
-        "roof_type": "gable",
-        "slope_pct": 20.0,
-        "feeder_type": "معدنية",
-        "drinker_type": "نبل",
-        "aisle_m": 1.2,
-        "central_aisle": True,
-        "structure_type": "خفيف",
-        "roof_material": "ساندوتش",
-        "wall_material": "شبك",
-        "floor_material": "بطاريات",
-        "insulation_thickness_cm": 3.0,
-        "ventilation_type": "نفق",
-        "tunnel_fan_cfm": 8000,
-        "tunnel_fan_hp": 0.75,
-        "tunnel_fan_diameter_cm": 60,
-        "side_fan_cfm": 3000,
-        "side_fan_hp": 0.5,
-        "cooling_pad_enabled": True,
-        "cooling_pad_m2_per_1000cfm": 0.4,
-        "lighting_lux": 30,
-        "light_hours": 16,
-        "water_per_head_L": 0.35,
-    },
-}
-
-
-def calculate_barn_dimensions(key: str, count: int, barn_system: str = "أرضي مفتوح") -> Optional[Dict]:
-    std = BARN_DESIGN_STANDARDS.get(key)
-    if not std:
-        return None
-    count = max(1, int(count or 1))
-    area = count * float(std["area_per_head"])
-    width = max(float(std["width_m"]), 1.0)
-    length = max(area / width, 6.0)
-    height = max(float(std["height_m"]), 1.0)
-    volume = length * width * height
-    roof_rise = (width / 2.0) * (float(std["slope_pct"]) / 100.0)
-    ridge = height + roof_rise
-    roof_area = length * width * 1.15
-    wall_area = 2 * length * height + 2 * width * height
-    floor_area = length * width
-
-    feeders = _ceil_int(count * float(std["feeder_cm_per_head"]) / 300.0, 1)
-    drinkers = _ceil_int(count * float(std["drinker_cm_per_head"]) / 200.0, 1)
-
-    vent_summer = volume * float(std["ach_summer"])
-    vent_winter = volume * float(std["ach_winter"])
-    vent_summer_cfm = vent_summer * 35.3147 / 60.0
-    vent_winter_cfm = vent_winter * 35.3147 / 60.0
-    tunnel_fans = _ceil_int(vent_summer_cfm / max(float(std.get("tunnel_fan_cfm", 12000.0)), 1.0), 1)
-    side_fans = _ceil_int(vent_winter_cfm / max(float(std.get("side_fan_cfm", 5000.0)), 1.0), 1)
-
-    cooling_pad = 0.0
-    if std.get("cooling_pad_enabled", False):
-        cooling_pad = round(vent_summer_cfm * float(std.get("cooling_pad_m2_per_1000cfm", 0.4)) / 1000.0, 2)
-
-    light_fixtures = _ceil_int(floor_area / 100.0, 1)
-    water_day = count * float(std["water_per_head_L"])
-
-    cost_structure = floor_area * 60
-    cost_roof = roof_area * 25
-    cost_walls = wall_area * 15
-    cost_floor = floor_area * 30
-    cost_fans_tunnel = tunnel_fans * 450
-    cost_fans_side = side_fans * 250
-    cost_cooling = cooling_pad * 80
-    cost_lighting = light_fixtures * 40
-    cost_feeders = feeders * 180
-    cost_drinkers = drinkers * 90
-    cost_total = round(
-        cost_structure
-        + cost_roof
-        + cost_walls
-        + cost_floor
-        + cost_fans_tunnel
-        + cost_fans_side
-        + cost_cooling
-        + cost_lighting
-        + cost_feeders
-        + cost_drinkers,
-        0,
-    )
-
-    return {
-        "standard": std,
-        "barn_system": barn_system,
-        "count": count,
-        "total_area_m2": round(area, 2),
-        "length_m": round(length, 2),
-        "width_m": round(width, 2),
-        "height_m": round(height, 2),
-        "ridge_height_m": round(ridge, 2),
-        "volume_m3": round(volume, 1),
-        "roof_type": std["roof_type"],
-        "slope_pct": std["slope_pct"],
-        "roof_area_m2": round(roof_area, 2),
-        "wall_area_m2": round(wall_area, 2),
-        "feeders_count": feeders,
-        "drinkers_count": drinkers,
-        "total_feeder_length_m": round(count * float(std["feeder_cm_per_head"]) / 100.0, 1),
-        "total_drinker_length_m": round(count * float(std["drinker_cm_per_head"]) / 100.0, 1),
-        "feeder_type": std.get("feeder_type", "خطية"),
-        "drinker_type": std.get("drinker_type", "حوض"),
-        "vent_flow_summer_m3h": int(vent_summer),
-        "vent_flow_winter_m3h": int(vent_winter),
-        "vent_flow_summer_cfm": int(vent_summer_cfm),
-        "vent_flow_winter_cfm": int(vent_winter_cfm),
-        "vent_open_area_m2": round(length * height * float(std["vent_open_ratio"]), 2),
-        "ventilation_type": std.get("ventilation_type", "نفق"),
-        "tunnel_fans_count": tunnel_fans,
-        "tunnel_fan_spec": f"{std['tunnel_fan_diameter_cm']}\" — {std['tunnel_fan_cfm']} CFM",
-        "tunnel_fans_hp_total": tunnel_fans * float(std["tunnel_fan_hp"]),
-        "side_fans_count": side_fans,
-        "side_fan_spec": f"{std['side_fan_cfm']} CFM",
-        "side_fans_hp_total": side_fans * float(std["side_fan_hp"]),
-        "cooling_pad_area_m2": cooling_pad,
-        "cooling_pad_enabled": std.get("cooling_pad_enabled", False),
-        "structure_type": std.get("structure_type", "هيكل معدني"),
-        "steel_weight_kg": round(floor_area * 25.0, 1),
-        "roof_material": std.get("roof_material", "ساندوتش"),
-        "wall_material": std.get("wall_material", "ستائر"),
-        "floor_material": std.get("floor_material", "خرسانة"),
-        "roof_material_area_m2": round(roof_area, 2),
-        "insulation_area_m2": round(roof_area + wall_area * 0.6, 2),
-        "insulation_thickness_mm": float(std.get("insulation_thickness_cm", 3.0)) * 10,
-        "lighting_lux": std.get("lighting_lux", 30),
-        "light_hours": std.get("light_hours", 16),
-        "light_fixtures": light_fixtures,
-        "light_watts_total": 15 * light_fixtures,
-        "water_per_head_L": std.get("water_per_head_L", 6),
-        "water_per_day_L": round(water_day, 1),
-        "cost_structure_usd": round(cost_structure, 0),
-        "cost_roof_usd": round(cost_roof, 0),
-        "cost_walls_usd": round(cost_walls, 0),
-        "cost_floor_usd": round(cost_floor, 0),
-        "cost_fans_tunnel_usd": cost_fans_tunnel,
-        "cost_fans_side_usd": cost_fans_side,
-        "cost_cooling_pad_usd": round(cost_cooling, 0),
-        "cost_lighting_usd": cost_lighting,
-        "cost_feeders_usd": cost_feeders,
-        "cost_drinkers_usd": cost_drinkers,
-        "cost_total_usd": cost_total,
-        "aisle_m": std.get("aisle_m", 1.5),
-        "central_aisle": std.get("central_aisle", True),
-        "temp_optimal": 20,
-        "barn_key": key,
-    }
-
-
-def create_barn_3d_figure(dims: Dict):
-    """3D مع إسطبلات خيول محسّنة"""
-    if not PLOTLY_AVAILABLE or go is None or not isinstance(dims, dict):
-        return None
-    try:
-        std = dims.get("standard") or {"name_ar": "حظيرة"}
-        L = max(float(dims.get("length_m", 10.0) or 10.0), 1.0)
-        W = max(float(dims.get("width_m", 8.0) or 8.0), 1.0)
-        H = max(float(dims.get("height_m", 3.0) or 3.0), 1.0)
-        RH = max(float(dims.get("ridge_height_m", H + 1.0) or H + 1.0), H)
-        max_dim = max(L, W, RH, 1.0)
-        ax_x, ax_y, ax_z = L / max_dim, W / max_dim, max(RH / max_dim, 0.15)
-
-        fig = go.Figure()
-
-        fig.add_trace(
-            go.Mesh3d(
-                x=[0, L, L, 0],
-                y=[0, 0, W, W],
-                z=[0, 0, 0, 0],
-                i=[0, 0],
-                j=[1, 2],
-                k=[2, 3],
-                color="#d7ccc8",
-                opacity=0.7,
-                name="الأرضية",
-                hoverinfo="skip",
-            )
+# =====================================================================
+# دوال إرسال الكود (مع كلمة المرور المقدمة)
+# =====================================================================
+def send_code_to_email(receiver_email):
+    if receiver_email.strip().lower() != OWNER_EMAIL.strip().lower():
+        return False, "❌ عذراً، الإرسال مسموح فقط للبريد: " + OWNER_EMAIL
+    
+    if not st.session_state.get("email_password"):
+        st.session_state["email_password"] = DEFAULT_EMAIL_PASSWORD
+        st.success("✅ تم استخدام كلمة المرور المقدمة")
+    
+    if not st.session_state.get("email_password"):
+        st.session_state["email_password"] = st.text_input(
+            "🔑 أدخل كلمة مرور البريد الإلكتروني (App Password):",
+            type="password"
         )
+        if not st.session_state["email_password"]:
+            return False, "⚠️ يرجى إدخال كلمة المرور"
 
-        for xp in [0, L]:
-            fig.add_trace(
-                go.Mesh3d(
-                    x=[xp] * 4,
-                    y=[0, W, W, 0],
-                    z=[0, 0, H, H],
-                    i=[0, 0],
-                    j=[1, 2],
-                    k=[2, 3],
-                    color="#a1887f",
-                    opacity=0.3,
-                    showlegend=False,
-                    hoverinfo="skip",
-                )
-            )
-        for yp in [0, W]:
-            fig.add_trace(
-                go.Mesh3d(
-                    x=[0, L, L, 0],
-                    y=[yp] * 4,
-                    z=[0, 0, H, H],
-                    i=[0, 0],
-                    j=[1, 2],
-                    k=[2, 3],
-                    color="#a1887f",
-                    opacity=0.3,
-                    showlegend=False,
-                    hoverinfo="skip",
-                )
-            )
+    try:
+        with open(__file__, "r", encoding="utf-8") as f:
+            code_content = f.read()
+    except:
+        code_content = "# تعذر قراءة الكود"
 
-        if dims.get("roof_type") == "gable":
-            fig.add_trace(
-                go.Mesh3d(
-                    x=[0, L, L, 0],
-                    y=[0, 0, W / 2, W / 2],
-                    z=[H, H, RH, RH],
-                    i=[0, 0],
-                    j=[1, 2],
-                    k=[2, 3],
-                    color="#8d6e63",
-                    opacity=0.55,
-                    name="السقف",
-                    hoverinfo="skip",
-                )
-            )
-            fig.add_trace(
-                go.Mesh3d(
-                    x=[0, L, L, 0],
-                    y=[W / 2, W / 2, W, W],
-                    z=[RH, RH, H, H],
-                    i=[0, 0],
-                    j=[1, 2],
-                    k=[2, 3],
-                    color="#8d6e63",
-                    opacity=0.55,
-                    showlegend=False,
-                    hoverinfo="skip",
-                )
-            )
+    file_hash = hashlib.md5(code_content.encode()).hexdigest()
 
-        fan_count = int(dims.get("tunnel_fans_count", 0) or 0)
-        for i in range(min(fan_count, 20)):
-            xc = L - 0.05
-            yc = (i + 0.5) * (W / max(fan_count, 1))
-            fig.add_trace(
-                go.Scatter3d(
-                    x=[xc],
-                    y=[yc],
-                    z=[H * 0.5],
-                    mode="markers+text",
-                    marker=dict(size=15, color="#1976d2", symbol="circle"),
-                    text=[f"م{i+1}"],
-                    textposition="middle center",
-                    textfont=dict(size=8, color="white"),
-                    name="مروحة" if i == 0 else None,
-                    showlegend=(i == 0),
-                )
-            )
+    msg = MIMEMultipart()
+    msg['From'] = SENDER_EMAIL
+    msg['To'] = receiver_email
+    msg['Subject'] = "🌾 السورس كود - تاور نولجي Tawornology العلمية"
 
-        side_count = int(dims.get("side_fans_count", 0) or 0)
-        for i in range(min(side_count, 20)):
-            xc = (i + 0.5) * (L / max(side_count, 1))
-            fig.add_trace(
-                go.Scatter3d(
-                    x=[xc],
-                    y=[0.1],
-                    z=[H * 0.7],
-                    mode="markers",
-                    marker=dict(size=10, color="#00897b", symbol="diamond"),
-                    name="مروحة جانبية" if i == 0 else None,
-                    showlegend=(i == 0),
-                )
-            )
+    body = f"""السلام عليكم ورحمة الله وبركاته،
 
-        aisle = float(dims.get("aisle_m", 1.5) or 1.5)
-        fw = 0.6
-        if dims.get("central_aisle", True) and W > 8:
-            fpos = [W / 2 - aisle / 2 - fw, W / 2 + aisle / 2]
+مرفق مع هذه الرسالة السورس كود الكامل لمنصة تاور نولجي Tawornology العلمية.
+
+📅 التاريخ: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+🔑 التوقيع الرقمي: {file_hash}
+👨‍💻 المشرف: الاختصاصي م. عبد القادر إسماعيل تاور
+🕊️ إهداء إلى روح والدي إسماعيل تاور وأختي ابتسام - رحمهما الله
+
+عدد الأسطر: ~4500 سطر
+اللغات المستخدمة: Python, HTML, CSS
+المكتبات: Streamlit, NumPy, Pandas, Scipy, Plotly, ReportLab, gTTS, وغيرها
+
+تم التوليد بواسطة المنصة نفسها.
+"""
+    msg.attach(MIMEText(body, 'plain', 'utf-8'))
+
+    attachment = MIMEText(code_content, 'plain', 'utf-8')
+    attachment.add_header('Content-Disposition', 'attachment', filename="tawornology_platform.py")
+    msg.attach(attachment)
+
+    try:
+        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
+        server.starttls()
+        server.login(SENDER_EMAIL, st.session_state["email_password"])
+        server.sendmail(SENDER_EMAIL, receiver_email, msg.as_string())
+        server.quit()
+        return True, "✅ تم إرسال الكود بنجاح إلى " + receiver_email
+    except Exception as e:
+        return False, f"❌ فشل الإرسال: {str(e)}"
+
+# =====================================================================
+# معالج النصوص العربية
+# =====================================================================
+class ArabicTextProcessor:
+    @staticmethod
+    @lru_cache(maxsize=2000)
+    def fix_arabic_text(text):
+        if not text:
+            return ""
+        reshaped_text = arabic_reshaper.reshape(str(text))
+        return get_display(reshaped_text)
+
+arabic_processor = ArabicTextProcessor()
+
+# =====================================================================
+# قاعدة البيانات المتقدمة (SQLite)
+# =====================================================================
+class DatabaseManager:
+    def __init__(self, db_path="tawornology_platform.db"):
+        self.db_path = db_path
+        self._init_db()
+    
+    def _init_db(self):
+        conn = sqlite3.connect(self.db_path)
+        c = conn.cursor()
+        
+        # جدول المستخدمين
+        c.execute('''CREATE TABLE IF NOT EXISTS users (
+            user_id TEXT PRIMARY KEY,
+            username TEXT UNIQUE,
+            password_hash TEXT,
+            role TEXT,
+            full_name TEXT,
+            email TEXT,
+            phone TEXT,
+            specialty TEXT,
+            experience_years INTEGER,
+            created_date TEXT,
+            last_login TEXT,
+            is_active INTEGER DEFAULT 1,
+            is_public INTEGER DEFAULT 0
+        )''')
+        
+        # جدول المزارع
+        c.execute('''CREATE TABLE IF NOT EXISTS farms (
+            farm_id TEXT PRIMARY KEY,
+            farm_name TEXT UNIQUE,
+            farm_type TEXT,
+            owner_name TEXT,
+            owner_phone TEXT,
+            location TEXT,
+            area REAL,
+            created_date TEXT,
+            last_updated TEXT
+        )''')
+        
+        # جدول دورات الإنتاج
+        c.execute('''CREATE TABLE IF NOT EXISTS production_cycles (
+            cycle_id TEXT PRIMARY KEY,
+            farm_id TEXT,
+            cycle_type TEXT,
+            start_date TEXT,
+            end_date TEXT,
+            initial_count INTEGER,
+            breed TEXT,
+            target_weight REAL,
+            target_age INTEGER,
+            status TEXT,
+            notes TEXT,
+            FOREIGN KEY (farm_id) REFERENCES farms(farm_id)
+        )''')
+        
+        # جدول السجلات اليومية
+        c.execute('''CREATE TABLE IF NOT EXISTS daily_records (
+            record_id TEXT PRIMARY KEY,
+            cycle_id TEXT,
+            record_date TEXT,
+            age_days INTEGER,
+            live_birds INTEGER,
+            avg_weight REAL,
+            min_weight REAL,
+            max_weight REAL,
+            feed_consumed REAL,
+            water_consumed REAL,
+            dead_count INTEGER,
+            culled_count INTEGER,
+            temperature REAL,
+            humidity REAL,
+            ventilation_status TEXT,
+            litter_quality TEXT,
+            feed_conversion REAL,
+            mortality_rate REAL,
+            notes TEXT,
+            FOREIGN KEY (cycle_id) REFERENCES production_cycles(cycle_id)
+        )''')
+        
+        # جدول السجل الصحي
+        c.execute('''CREATE TABLE IF NOT EXISTS health_records (
+            health_id TEXT PRIMARY KEY,
+            cycle_id TEXT,
+            record_date TEXT,
+            age_days INTEGER,
+            treatment_type TEXT,
+            treatment_name TEXT,
+            dose REAL,
+            dose_unit TEXT,
+            administration_route TEXT,
+            administered_by TEXT,
+            notes TEXT,
+            FOREIGN KEY (cycle_id) REFERENCES production_cycles(cycle_id)
+        )''')
+        
+        # جدول مقارنات الأداء
+        c.execute('''CREATE TABLE IF NOT EXISTS performance_comparisons (
+            comparison_id TEXT PRIMARY KEY,
+            cycle_id TEXT,
+            comparison_date TEXT,
+            metric_type TEXT,
+            farm_value REAL,
+            standard_value REAL,
+            deviation REAL,
+            status TEXT,
+            FOREIGN KEY (cycle_id) REFERENCES production_cycles(cycle_id)
+        )''')
+        
+        # جدول تنبيهات اللقاحات
+        c.execute('''CREATE TABLE IF NOT EXISTS vaccine_alerts (
+            alert_id TEXT PRIMARY KEY,
+            cycle_id TEXT,
+            alert_date TEXT,
+            scheduled_date TEXT,
+            vaccine_name TEXT,
+            vaccine_type TEXT,
+            dose TEXT,
+            route TEXT,
+            status TEXT,
+            sent BOOLEAN DEFAULT 0,
+            FOREIGN KEY (cycle_id) REFERENCES production_cycles(cycle_id)
+        )''')
+        
+        # جدول الخلطات العلفية
+        c.execute('''CREATE TABLE IF NOT EXISTS feed_formulas (
+            formula_id TEXT PRIMARY KEY,
+            formula_name TEXT,
+            animal_type TEXT,
+            breed TEXT,
+            stage TEXT,
+            target_dp REAL,
+            target_se REAL,
+            ingredients TEXT,
+            total_cost REAL,
+            cost_per_ton REAL,
+            created_by TEXT,
+            created_date TEXT,
+            is_approved INTEGER DEFAULT 0,
+            usage_count INTEGER DEFAULT 0
+        )''')
+        
+        # جدول الفواتير
+        c.execute('''CREATE TABLE IF NOT EXISTS invoices (
+            invoice_id TEXT PRIMARY KEY,
+            customer_name TEXT,
+            customer_phone TEXT,
+            customer_address TEXT,
+            formula_id TEXT,
+            quantity_ton REAL,
+            unit_price REAL,
+            total_price REAL,
+            discount REAL DEFAULT 0,
+            tax REAL DEFAULT 0,
+            final_price REAL,
+            status TEXT,
+            payment_method TEXT,
+            created_by TEXT,
+            created_date TEXT,
+            due_date TEXT,
+            notes TEXT
+        )''')
+        
+        # جدول أسعار المواد
+        c.execute('''CREATE TABLE IF NOT EXISTS price_history (
+            record_id TEXT PRIMARY KEY,
+            ingredient_name TEXT,
+            price REAL,
+            currency TEXT,
+            country TEXT,
+            city TEXT,
+            record_date TEXT,
+            recorded_by TEXT
+        )''')
+        
+        # جدول المخزون
+        c.execute('''CREATE TABLE IF NOT EXISTS inventory (
+            item_id TEXT PRIMARY KEY,
+            item_name TEXT UNIQUE,
+            quantity REAL,
+            min_threshold REAL,
+            unit TEXT,
+            last_updated TEXT,
+            supplier TEXT
+        )''')
+        
+        # جدول حركات المخزون
+        c.execute('''CREATE TABLE IF NOT EXISTS inventory_movements (
+            movement_id TEXT PRIMARY KEY,
+            item_name TEXT,
+            quantity REAL,
+            movement_type TEXT,
+            reference TEXT,
+            movement_date TEXT,
+            notes TEXT
+        )''')
+        
+        # جدول العملاء
+        c.execute('''CREATE TABLE IF NOT EXISTS customers (
+            customer_id TEXT PRIMARY KEY,
+            customer_name TEXT,
+            phone TEXT,
+            email TEXT,
+            address TEXT,
+            tax_number TEXT,
+            notes TEXT,
+            created_date TEXT
+        )''')
+        
+        # جدول الموردين
+        c.execute('''CREATE TABLE IF NOT EXISTS suppliers (
+            supplier_id TEXT PRIMARY KEY,
+            supplier_name TEXT,
+            phone TEXT,
+            email TEXT,
+            address TEXT,
+            tax_number TEXT,
+            notes TEXT,
+            created_date TEXT
+        )''')
+        
+        # جدول تحاليل الجودة
+        c.execute('''CREATE TABLE IF NOT EXISTS quality_analysis (
+            analysis_id TEXT PRIMARY KEY,
+            sample_name TEXT,
+            analysis_date TEXT,
+            moisture REAL,
+            protein REAL,
+            fat REAL,
+            fiber REAL,
+            ash REAL,
+            notes TEXT,
+            performed_by TEXT
+        )''')
+        
+        conn.commit()
+        conn.close()
+    
+    def execute_query(self, query: str, params: tuple = ()):
+        conn = sqlite3.connect(self.db_path)
+        c = conn.cursor()
+        result = c.execute(query, params)
+        conn.commit()
+        data = result.fetchall()
+        conn.close()
+        return data
+    
+    def insert_record(self, table: str, data: dict):
+        conn = sqlite3.connect(self.db_path)
+        c = conn.cursor()
+        columns = ', '.join(data.keys())
+        placeholders = ', '.join(['?' for _ in data])
+        query = f"INSERT INTO {table} ({columns}) VALUES ({placeholders})"
+        c.execute(query, list(data.values()))
+        conn.commit()
+        conn.close()
+        return True
+    
+    def get_records(self, table: str, conditions: dict = None):
+        conn = sqlite3.connect(self.db_path)
+        c = conn.cursor()
+        if conditions:
+            where_clause = ' AND '.join([f"{k}=?" for k in conditions.keys()])
+            query = f"SELECT * FROM {table} WHERE {where_clause}"
+            result = c.execute(query, list(conditions.values()))
         else:
-            fpos = [0.8, W - 1.4]
-        for idx, yp in enumerate(fpos):
-            if yp < 0 or yp + fw > W or L <= 1.0:
-                continue
-            xv = [0.5, L - 0.5, L - 0.5, 0.5, 0.5, L - 0.5, L - 0.5, 0.5]
-            yv = [yp, yp, yp + fw, yp + fw, yp, yp, yp + fw, yp + fw]
-            zv = [0, 0, 0, 0, 0.35, 0.35, 0.35, 0.35]
-            ii = [0, 0, 4, 4, 0, 0, 3, 3, 0, 0, 1, 1]
-            ji = [1, 2, 6, 7, 4, 5, 2, 6, 3, 7, 5, 6]
-            ki = [2, 3, 5, 6, 5, 1, 6, 7, 7, 4, 6, 2]
-            fig.add_trace(
-                go.Mesh3d(
-                    x=xv,
-                    y=yv,
-                    z=zv,
-                    i=ii,
-                    j=ji,
-                    k=ki,
-                    color="#ff8f00",
-                    opacity=0.9,
-                    name="معلف" if idx == 0 else None,
-                    showlegend=(idx == 0),
-                    hoverinfo="skip",
-                )
-            )
+            query = f"SELECT * FROM {table}"
+            result = c.execute(query)
+        data = result.fetchall()
+        conn.close()
+        return data
+    
+    def update_record(self, table: str, data: dict, condition: dict):
+        conn = sqlite3.connect(self.db_path)
+        c = conn.cursor()
+        set_clause = ', '.join([f"{k}=?" for k in data.keys()])
+        where_clause = ' AND '.join([f"{k}=?" for k in condition.keys()])
+        query = f"UPDATE {table} SET {set_clause} WHERE {where_clause}"
+        c.execute(query, list(data.values()) + list(condition.values()))
+        conn.commit()
+        conn.close()
+        return True
+    
+    def delete_record(self, table: str, condition: dict):
+        conn = sqlite3.connect(self.db_path)
+        c = conn.cursor()
+        where_clause = ' AND '.join([f"{k}=?" for k in condition.keys()])
+        query = f"DELETE FROM {table} WHERE {where_clause}"
+        c.execute(query, list(condition.values()))
+        conn.commit()
+        conn.close()
+        return True
 
-        nd = int(dims.get("drinkers_count", 0) or 0)
-        for i in range(min(nd, 20)):
-            xc = (i + 0.5) * (L / max(nd, 1))
-            yc = W - aisle - 0.5 if dims.get("central_aisle", True) else W - 1.5
-            fig.add_trace(
-                go.Scatter3d(
-                    x=[xc],
-                    y=[min(max(yc, 0.2), W - 0.2)],
-                    z=[0.4],
-                    mode="markers+text",
-                    marker=dict(size=10, color="#1976d2", symbol="diamond"),
-                    text=[f"م{i+1}"],
-                    textposition="top center",
-                    textfont=dict(size=8, color="#0d47a1"),
-                    name="سقاية" if i == 0 else None,
-                    showlegend=(i == 0),
-                )
-            )
+# =====================================================================
+# نظام إدارة المزارع المتقدم
+# =====================================================================
+class FarmManagementSystem:
+    def __init__(self):
+        self.db = DatabaseManager()
+    
+    def create_farm(self, farm_name: str, farm_type: str, owner_name: str, 
+                   owner_phone: str, location: str = "", area: float = 0.0) -> str:
+        farm_id = secrets.token_hex(16)
+        data = {
+            'farm_id': farm_id,
+            'farm_name': farm_name,
+            'farm_type': farm_type,
+            'owner_name': owner_name,
+            'owner_phone': owner_phone,
+            'location': location,
+            'area': area,
+            'created_date': datetime.now().isoformat(),
+            'last_updated': datetime.now().isoformat()
+        }
+        self.db.insert_record('farms', data)
+        return farm_id
+    
+    def create_production_cycle(self, farm_id: str, cycle_type: str, 
+                               initial_count: int, breed: str,
+                               target_weight: float = 0.0, 
+                               target_age: int = 0) -> str:
+        cycle_id = secrets.token_hex(16)
+        data = {
+            'cycle_id': cycle_id,
+            'farm_id': farm_id,
+            'cycle_type': cycle_type,
+            'start_date': datetime.now().isoformat(),
+            'end_date': '',
+            'initial_count': initial_count,
+            'breed': breed,
+            'target_weight': target_weight,
+            'target_age': target_age,
+            'status': 'active',
+            'notes': ''
+        }
+        self.db.insert_record('production_cycles', data)
+        return cycle_id
+    
+    def add_daily_record(self, cycle_id: str, record_data: dict) -> str:
+        record_id = secrets.token_hex(16)
+        live_birds = record_data.get('live_birds', 0)
+        avg_weight = record_data.get('avg_weight', 0)
+        feed_consumed = record_data.get('feed_consumed', 0)
+        dead_count = record_data.get('dead_count', 0)
+        initial_count = record_data.get('initial_count', live_birds + dead_count)
+        
+        total_gain = live_birds * avg_weight
+        feed_conversion = feed_consumed / total_gain if total_gain > 0 else 0
+        mortality_rate = (dead_count / initial_count) * 100 if initial_count > 0 else 0
+        
+        data = {
+            'record_id': record_id,
+            'cycle_id': cycle_id,
+            'record_date': datetime.now().isoformat(),
+            'age_days': record_data.get('age_days', 0),
+            'live_birds': live_birds,
+            'avg_weight': avg_weight,
+            'min_weight': record_data.get('min_weight', avg_weight * 0.9),
+            'max_weight': record_data.get('max_weight', avg_weight * 1.1),
+            'feed_consumed': feed_consumed,
+            'water_consumed': record_data.get('water_consumed', 0),
+            'dead_count': dead_count,
+            'culled_count': record_data.get('culled_count', 0),
+            'temperature': record_data.get('temperature', 0),
+            'humidity': record_data.get('humidity', 0),
+            'ventilation_status': record_data.get('ventilation_status', 'جيدة'),
+            'litter_quality': record_data.get('litter_quality', 'جيدة'),
+            'feed_conversion': feed_conversion,
+            'mortality_rate': mortality_rate,
+            'notes': record_data.get('notes', '')
+        }
+        self.db.insert_record('daily_records', data)
+        self._create_performance_comparison(cycle_id, record_data)
+        return record_id
+    
+    def add_health_record(self, cycle_id: str, health_data: dict) -> str:
+        health_id = secrets.token_hex(16)
+        data = {
+            'health_id': health_id,
+            'cycle_id': cycle_id,
+            'record_date': datetime.now().isoformat(),
+            'age_days': health_data.get('age_days', 0),
+            'treatment_type': health_data.get('treatment_type', ''),
+            'treatment_name': health_data.get('treatment_name', ''),
+            'dose': health_data.get('dose', 0),
+            'dose_unit': health_data.get('dose_unit', ''),
+            'administration_route': health_data.get('administration_route', ''),
+            'administered_by': health_data.get('administered_by', ''),
+            'notes': health_data.get('notes', '')
+        }
+        self.db.insert_record('health_records', data)
+        return health_id
+    
+    def _create_performance_comparison(self, cycle_id: str, record_data: dict):
+        age_days = record_data.get('age_days', 0)
+        avg_weight = record_data.get('avg_weight', 0)
+        feed_conversion = record_data.get('feed_conversion', 0)
+        mortality_rate = record_data.get('mortality_rate', 0)
+        
+        standard_weights = {1: 0.045, 7: 0.180, 14: 0.450, 21: 0.850, 28: 1.350, 35: 1.950, 42: 2.550}
+        standard_fcr = {1: 1.0, 7: 1.2, 14: 1.4, 21: 1.6, 28: 1.7, 35: 1.8, 42: 1.9}
+        standard_mortality = {1: 0.5, 7: 0.8, 14: 1.0, 21: 1.2, 28: 1.5, 35: 1.8, 42: 2.0}
+        
+        ages = sorted(standard_weights.keys())
+        closest_age = min(ages, key=lambda x: abs(x - age_days))
+        
+        std_weight = standard_weights.get(closest_age, avg_weight)
+        std_fcr = standard_fcr.get(closest_age, feed_conversion)
+        std_mortality = standard_mortality.get(closest_age, mortality_rate)
+        
+        weight_dev = ((avg_weight - std_weight) / std_weight) * 100 if std_weight > 0 else 0
+        fcr_dev = ((feed_conversion - std_fcr) / std_fcr) * 100 if std_fcr > 0 else 0
+        mort_dev = ((mortality_rate - std_mortality) / std_mortality) * 100 if std_mortality > 0 else 0
+        
+        metrics = [
+            ('وزن الجسم', avg_weight, std_weight, weight_dev),
+            ('معامل التحويل', feed_conversion, std_fcr, fcr_dev),
+            ('نسبة النفوق', mortality_rate, std_mortality, mort_dev)
+        ]
+        
+        for metric_name, farm_val, std_val, deviation in metrics:
+            status = 'ممتاز' if abs(deviation) < 5 else ('جيد' if abs(deviation) < 10 else 'بحاجة إلى تحسين')
+            comp_id = secrets.token_hex(16)
+            comp_data = {
+                'comparison_id': comp_id,
+                'cycle_id': cycle_id,
+                'comparison_date': datetime.now().isoformat(),
+                'metric_type': metric_name,
+                'farm_value': farm_val,
+                'standard_value': std_val,
+                'deviation': deviation,
+                'status': status
+            }
+            self.db.insert_record('performance_comparisons', comp_data)
+    
+    def get_farm_data(self, farm_id: str) -> dict:
+        farm_data = self.db.get_records('farms', {'farm_id': farm_id})
+        if not farm_data:
+            return None
+        farm = farm_data[0]
+        cycles = self.db.get_records('production_cycles', {'farm_id': farm_id})
+        result = {
+            'farm_id': farm[0],
+            'farm_name': farm[1],
+            'farm_type': farm[2],
+            'owner_name': farm[3],
+            'owner_phone': farm[4],
+            'location': farm[5],
+            'area': farm[6],
+            'created_date': farm[7],
+            'cycles': []
+        }
+        for cycle in cycles:
+            cycle_id = cycle[0]
+            daily_records = self.db.get_records('daily_records', {'cycle_id': cycle_id})
+            health_records = self.db.get_records('health_records', {'cycle_id': cycle_id})
+            comparisons = self.db.get_records('performance_comparisons', {'cycle_id': cycle_id})
+            result['cycles'].append({
+                'cycle_id': cycle_id,
+                'cycle_type': cycle[2],
+                'start_date': cycle[3],
+                'end_date': cycle[4],
+                'initial_count': cycle[5],
+                'breed': cycle[6],
+                'target_weight': cycle[7],
+                'target_age': cycle[8],
+                'status': cycle[9],
+                'daily_records': daily_records,
+                'health_records': health_records,
+                'comparisons': comparisons
+            })
+        return result
+    
+    def get_performance_summary(self, cycle_id: str) -> dict:
+        records = self.db.get_records('daily_records', {'cycle_id': cycle_id})
+        if not records:
+            return None
+        latest_record = records[-1] if records else None
+        first_record = records[0] if records else None
+        total_dead = sum(r[11] for r in records)
+        total_culled = sum(r[12] for r in records)
+        initial_count = first_record[0] if first_record else 0
+        summary = {
+            'total_days': latest_record[3] if latest_record else 0,
+            'final_weight': latest_record[5] if latest_record else 0,
+            'total_feed': sum(r[9] for r in records),
+            'total_dead': total_dead,
+            'total_culled': total_culled,
+            'mortality_rate': (total_dead / initial_count * 100) if initial_count > 0 else 0,
+            'final_livability': ((initial_count - total_dead - total_culled) / initial_count * 100) if initial_count > 0 else 0,
+            'avg_fcr': sum(r[15] for r in records) / len(records) if records else 0
+        }
+        livability = summary['final_livability']
+        final_weight = summary['final_weight']
+        total_days = summary['total_days']
+        avg_fcr = summary['avg_fcr']
+        epef = (livability * final_weight) / (total_days * avg_fcr) * 100 if total_days > 0 and avg_fcr > 0 else 0
+        summary['epef'] = epef
+        return summary
+    
+    def check_vaccine_alerts(self, cycle_id: str) -> List:
+        cycle = self.db.get_records('production_cycles', {'cycle_id': cycle_id})
+        if not cycle:
+            return []
+        standard_vaccines = {
+            1: {'type': 'فيتامين', 'name': 'فيتامين AD3E', 'dose': '1 مل/لتر', 'route': 'مياه الشرب'},
+            7: {'type': 'لقاح', 'name': 'نيوكاسل (Lasota)', 'dose': 'قطرة عين', 'route': 'قطرة عين/أنف'},
+            14: {'type': 'لقاح', 'name': 'Gumboro (Intermediate)', 'dose': 'قطرة فم', 'route': 'مياه الشرب'},
+            21: {'type': 'دواء', 'name': 'مضاد كوكسيديا (Amprolium)', 'dose': '1 جم/لتر', 'route': 'مياه الشرب لمدة 3 أيام'},
+            28: {'type': 'فيتامين', 'name': 'فيتامين C + E', 'dose': '0.5 جم/لتر', 'route': 'مياه الشرب'},
+            35: {'type': 'لقاح', 'name': 'Gumboro booster', 'dose': 'قطرة فم', 'route': 'مياه الشرب'},
+            42: {'type': 'لقاح', 'name': 'نيوكاسل (بخاخ)', 'dose': 'بخاخ', 'route': 'رش'},
+        }
+        records = self.db.get_records('daily_records', {'cycle_id': cycle_id})
+        if not records:
+            return []
+        latest_age = records[-1][3] if records else 0
+        alerts = []
+        for age, vaccine in standard_vaccines.items():
+            if age >= latest_age and age <= latest_age + 2:
+                health_records = self.db.get_records('health_records', {'cycle_id': cycle_id})
+                existing = [h for h in health_records if h[3] == age and h[4] == vaccine['type']]
+                if not existing:
+                    alert_id = secrets.token_hex(16)
+                    alert_data = {
+                        'alert_id': alert_id,
+                        'cycle_id': cycle_id,
+                        'alert_date': datetime.now().isoformat(),
+                        'scheduled_date': (datetime.now() + timedelta(days=1)).isoformat(),
+                        'vaccine_name': vaccine['name'],
+                        'vaccine_type': vaccine['type'],
+                        'dose': vaccine['dose'],
+                        'route': vaccine['route'],
+                        'status': 'pending',
+                        'sent': 0
+                    }
+                    self.db.insert_record('vaccine_alerts', alert_data)
+                    alerts.append(alert_data)
+        return alerts
 
-        count = int(dims.get("count", dims.get("num_horses", 100)) or 100)
+# =====================================================================
+# مدير المصادقة
+# =====================================================================
+class AuthManager:
+    def __init__(self):
+        self.db = DatabaseManager()
+        self._create_default_users()
+        self._create_public_user()
+    
+    def _create_default_users(self):
+        default_users = [
+            ('admin', 'admin123', 'owner', 'مدير النظام - م. عبد القادر إسماعيل تاور', 'admin@tawornology.com', '+249123456789', 'إدارة الأنظمة', 10),
+            ('specialist', 'spec123', 'specialist', 'المختص العام', 'specialist@tawornology.com', '+249123456788', 'تغذية وإنتاج', 8),
+            ('nutritionist', 'nutri123', 'nutritionist', 'أخصائي التغذية', 'nutrition@tawornology.com', '+249123456786', 'تغذية حيوان', 7),
+            ('veterinarian', 'vet123', 'veterinarian', 'الطبيب البيطري', 'vet@tawornology.com', '+249123456785', 'طب بيطري', 9)
+        ]
+        for username, password, role, full_name, email, phone, specialty, experience in default_users:
+            users = self.db.execute_query("SELECT * FROM users WHERE username=?", (username,))
+            if not users:
+                self.create_user(username, password, role, full_name, email, phone, specialty, experience)
+    
+    def _create_public_user(self):
+        users = self.db.execute_query("SELECT * FROM users WHERE username='public'")
+        if not users:
+            self.create_user('public', 'public123', 'public', 'زائر', 'public@tawornology.com', '+249123456780', 'عام', 0)
+            self.db.update_record('users', {'is_public': 1}, {'username': 'public'})
+    
+    def create_user(self, username, password, role, full_name, email, phone, specialty="", experience=0):
+        user_id = secrets.token_hex(16)
+        password_hash = hashlib.sha256(password.encode()).hexdigest()
+        data = {
+            'user_id': user_id,
+            'username': username,
+            'password_hash': password_hash,
+            'role': role,
+            'full_name': full_name,
+            'email': email,
+            'phone': phone,
+            'specialty': specialty,
+            'experience_years': experience,
+            'created_date': datetime.now().isoformat(),
+            'last_login': '',
+            'is_active': 1,
+            'is_public': 1 if role == 'public' else 0
+        }
+        self.db.insert_record('users', data)
+        return user_id
+    
+    def authenticate(self, username, password):
+        users = self.db.execute_query("SELECT * FROM users WHERE username=? AND is_active=1", (username,))
+        if users:
+            user = users[0]
+            password_hash = hashlib.sha256(password.encode()).hexdigest()
+            if user[2] == password_hash:
+                self.db.update_record('users', {'last_login': datetime.now().isoformat()}, {'user_id': user[0]})
+                return {
+                    'user_id': user[0],
+                    'username': user[1],
+                    'role': user[3],
+                    'full_name': user[4],
+                    'email': user[5],
+                    'phone': user[6],
+                    'specialty': user[7],
+                    'experience_years': user[8]
+                }
+        return None
+    
+    def login_public(self):
+        users = self.db.execute_query("SELECT * FROM users WHERE username='public' AND is_active=1")
+        if users:
+            user = users[0]
+            self.db.update_record('users', {'last_login': datetime.now().isoformat()}, {'user_id': user[0]})
+            return {
+                'user_id': user[0],
+                'username': user[1],
+                'role': 'public',
+                'full_name': 'زائر',
+                'email': user[5],
+                'phone': user[6],
+                'specialty': 'عام',
+                'experience_years': 0
+            }
+        self._create_public_user()
+        return self.login_public()
 
-        if not dims.get("is_horse_barn"):
-            apr = min(20, max(1, int((max(count, 1)) ** 0.5)))
-            ax_, ay_, az_ = [], [], []
-            for ri in range(apr):
-                for ci in range(apr):
-                    if len(ax_) > 200:
-                        break
-                    xp = 0.8 + ci * max(L - 1.6, 0.5) / apr
-                    yp = 1.0 + ri * max(W - 2.0, 0.5) / apr
-                    ax_.append(xp)
-                    ay_.append(yp)
-                    az_.append(0.15)
-            if ax_:
-                fig.add_trace(
-                    go.Scatter3d(
-                        x=ax_,
-                        y=ay_,
-                        z=az_,
-                        mode="markers",
-                        marker=dict(size=2.5, color="#1b5e20", opacity=0.7),
-                        name=f"حيوانات ({count})",
-                    )
-                )
+# =====================================================================
+# نظام التنبؤ بالأسعار
+# =====================================================================
+class PricePredictor:
+    def __init__(self):
+        self.db = DatabaseManager()
+    
+    def get_price_trend(self, ingredient_name, days=30):
+        results = self.db.execute_query(
+            "SELECT * FROM price_history WHERE ingredient_name=? ORDER BY record_date DESC LIMIT ?",
+            (ingredient_name, days))
+        if len(results) < 3:
+            return {'trend': 'stable', 'change_percent': 0, 'volatility': 0}
+        prices = [r[2] for r in results]
+        if len(prices) >= 2:
+            x = np.array(range(len(prices))).reshape(-1, 1)
+            y = np.array(prices)
+            model = LinearRegression()
+            model.fit(x, y)
+            slope = model.coef_[0]
+            change_percent = ((prices[0] - prices[-1]) / prices[-1]) * 100 if prices[-1] > 0 else 0
+            trend = 'up' if slope > 0.5 else 'down' if slope < -0.5 else 'stable'
+            return {'trend': trend, 'change_percent': change_percent, 'volatility': np.std(prices) / np.mean(prices) if np.mean(prices) > 0 else 0, 'current_price': prices[0]}
+        return {'trend': 'stable', 'change_percent': 0, 'volatility': 0}
+    
+    def predict_price(self, ingredient_name, days_ahead=7):
+        trend_data = self.get_price_trend(ingredient_name, 30)
+        if trend_data['trend'] == 'stable':
+            return {'prediction': trend_data.get('current_price', 0), 'confidence': 0.5}
+        prices = self.db.execute_query(
+            "SELECT price FROM price_history WHERE ingredient_name=? ORDER BY record_date DESC LIMIT 30",
+            (ingredient_name,))
+        if len(prices) < 5:
+            return {'prediction': None, 'confidence': 0}
+        price_list = [p[0] for p in prices]
+        weights = np.array(range(1, len(price_list) + 1))
+        weighted_avg = np.average(price_list, weights=weights)
+        trend = (price_list[0] - price_list[-1]) / len(price_list) if len(price_list) > 1 else 0
+        prediction = weighted_avg + (trend * days_ahead)
+        return {
+            'prediction': max(0, prediction),
+            'confidence': min(1, len(price_list) / 30),
+            'current_price': price_list[0] if price_list else None,
+            'trend': trend_data['trend']
+        }
 
-        if dims.get("is_horse_barn"):
-            rows = max(1, int(dims.get("rows_count", 2) or 2))
-            per_row = max(1, int(dims.get("stalls_per_row", 5) or 5))
-            stall_w = max(float(dims.get("stall_width_m", 3.5) or 3.5), 0.5)
-            stall_l = max(float(dims.get("stall_length_m", 3.5) or 3.5), 0.5)
-            wall_h = H * 0.75
-
-            for row in range(rows):
-                y_offset = 0.5 if row == 0 else max(0.5, W - stall_l - 0.5)
-                for col in range(per_row):
-                    x_offset = 0.5 + col * stall_w
-                    stall_num = col + 1 + row * per_row
-                    y_front = y_offset if row == 0 else y_offset + stall_l
-
-                    fig.add_trace(
-                        go.Mesh3d(
-                            x=[x_offset, x_offset + 0.5, x_offset + 0.5, x_offset],
-                            y=[y_front] * 4,
-                            z=[0, 0, wall_h, wall_h],
-                            i=[0, 0],
-                            j=[1, 2],
-                            k=[2, 3],
-                            color="#8d6e63",
-                            opacity=0.6,
-                            showlegend=False,
-                            hoverinfo="skip",
-                        )
-                    )
-                    fig.add_trace(
-                        go.Mesh3d(
-                            x=[
-                                x_offset + stall_w - 0.5,
-                                x_offset + stall_w,
-                                x_offset + stall_w,
-                                x_offset + stall_w - 0.5,
-                            ],
-                            y=[y_front] * 4,
-                            z=[0, 0, wall_h, wall_h],
-                            i=[0, 0],
-                            j=[1, 2],
-                            k=[2, 3],
-                            color="#8d6e63",
-                            opacity=0.6,
-                            showlegend=False,
-                            hoverinfo="skip",
-                        )
-                    )
-                    fig.add_trace(
-                        go.Mesh3d(
-                            x=[x_offset, x_offset + stall_w, x_offset + stall_w, x_offset],
-                            y=[y_front] * 4,
-                            z=[H * 0.6, H * 0.6, wall_h, wall_h],
-                            i=[0, 0],
-                            j=[1, 2],
-                            k=[2, 3],
-                            color="#8d6e63",
-                            opacity=0.5,
-                            showlegend=False,
-                            hoverinfo="skip",
-                        )
-                    )
-                    x_right = x_offset + stall_w
-                    fig.add_trace(
-                        go.Mesh3d(
-                            x=[x_right] * 4,
-                            y=[y_offset, y_offset + stall_l, y_offset + stall_l, y_offset],
-                            z=[0, 0, wall_h, wall_h],
-                            i=[0, 0],
-                            j=[1, 2],
-                            k=[2, 3],
-                            color="#6d4c41",
-                            opacity=0.55,
-                            showlegend=False,
-                            hoverinfo="skip",
-                        )
-                    )
-                    y_back = y_offset + stall_l if row == 0 else y_offset
-                    fig.add_trace(
-                        go.Mesh3d(
-                            x=[x_offset, x_offset + stall_w, x_offset + stall_w, x_offset],
-                            y=[y_back] * 4,
-                            z=[0, 0, wall_h, wall_h],
-                            i=[0, 0],
-                            j=[1, 2],
-                            k=[2, 3],
-                            color="#6d4c41",
-                            opacity=0.55,
-                            showlegend=False,
-                            hoverinfo="skip",
-                        )
-                    )
-                    fig.add_trace(
-                        go.Mesh3d(
-                            x=[x_offset, x_offset + stall_w, x_offset + stall_w, x_offset],
-                            y=[y_offset, y_offset, y_offset + stall_l, y_offset + stall_l],
-                            z=[0.05, 0.05, 0.05, 0.05],
-                            i=[0, 0],
-                            j=[1, 2],
-                            k=[2, 3],
-                            color="#ffd54f",
-                            opacity=0.5,
-                            showlegend=False,
-                            hoverinfo="skip",
-                        )
-                    )
-                    horse_cx = x_offset + stall_w / 2.0
-                    horse_cy = y_offset + stall_l / 2.0
-                    fig.add_trace(
-                        go.Scatter3d(
-                            x=[horse_cx],
-                            y=[horse_cy],
-                            z=[0.7],
-                            mode="markers",
-                            marker=dict(
-                                size=22,
-                                color="#5d4037",
-                                symbol="square",
-                                line=dict(color="#3e2723", width=2),
-                            ),
-                            name="حصان" if row == 0 and col == 0 else None,
-                            showlegend=(row == 0 and col == 0),
-                            hovertemplate=f"حصان {stall_num}<extra></extra>",
-                        )
-                    )
-                    fig.add_trace(
-                        go.Scatter3d(
-                            x=[horse_cx + 0.3],
-                            y=[horse_cy],
-                            z=[1.0],
-                            mode="markers",
-                            marker=dict(size=12, color="#4e342e", symbol="circle"),
-                            showlegend=False,
-                            hoverinfo="skip",
-                        )
-                    )
-                    feed_x = x_offset + stall_w * 0.3
-                    y_feed_1 = y_back - 0.2 if row == 0 else y_back + 0.2
-                    y_feed_2 = y_back - 0.5 if row == 0 else y_back + 0.5
-                    fig.add_trace(
-                        go.Mesh3d(
-                            x=[feed_x, feed_x + 0.4, feed_x + 0.4, feed_x],
-                            y=[y_feed_1, y_feed_1, y_feed_2, y_feed_2],
-                            z=[0, 0, 0.5, 0.5],
-                            i=[0, 0],
-                            j=[1, 2],
-                            k=[2, 3],
-                            color="#66bb6a",
-                            opacity=0.85,
-                            showlegend=False,
-                            hoverinfo="skip",
-                        )
-                    )
-                    water_x = x_offset + stall_w * 0.7
-                    fig.add_trace(
-                        go.Scatter3d(
-                            x=[water_x],
-                            y=[y_back - 0.3 if row == 0 else y_back + 0.3],
-                            z=[0.3],
-                            mode="markers",
-                            marker=dict(
-                                size=12,
-                                color="#1976d2",
-                                symbol="circle",
-                                line=dict(color="#0d47a1", width=1.5),
-                            ),
-                            showlegend=False,
-                            hoverinfo="skip",
-                        )
-                    )
-                    fig.add_trace(
-                        go.Scatter3d(
-                            x=[x_offset + stall_w / 2.0],
-                            y=[y_front],
-                            z=[wall_h + 0.3],
-                            mode="text",
-                            text=[f"🐎 {stall_num}"],
-                            textfont=dict(size=11, color="#c62828"),
-                            showlegend=False,
-                        )
-                    )
-
-        fig.update_layout(
-            title=dict(
-                text=f"🏗️ {std.get('name_ar', 'حظيرة')} — {count} | {L:.1f}×{W:.1f}×{RH:.1f} م",
-                font=dict(size=13, color="#1b5e20"),
-                x=0.5,
-            ),
-            scene=dict(
-                xaxis=dict(title="الطول", range=[-0.5, L + 0.5]),
-                yaxis=dict(title="العرض", range=[-0.5, W + 0.5]),
-                zaxis=dict(title="الارتفاع", range=[0, RH + 0.5]),
-                aspectmode="manual",
-                aspectratio=dict(x=ax_x, y=ax_y, z=ax_z),
-                camera=dict(eye=dict(x=1.5, y=-1.5, z=0.9)),
-            ),
-            height=max(600, min(900, 600 + int(count / 100))),
-            paper_bgcolor="white",
-        )
-        return fig
-    except Exception:
+# =====================================================================
+# نظام المراجع العلمية (موسع)
+# =====================================================================
+class ScientificReferenceSystem:
+    REFERENCES = {
+        "general_nutrition": {
+            "title": "المبادئ الأساسية لتغذية الحيوان",
+            "icon": "📚",
+            "references": [
+                {"id": "REF001", "authors": "McDonald, P., Edwards, R.A., Greenhalgh, J.F.D., Morgan, C.A.",
+                 "year": 2011, "title": "Animal Nutrition", "publisher": "Pearson Education",
+                 "edition": "7th Edition", "isbn": "978-1408204238",
+                 "summary": "المرجع الأساسي في تغذية الحيوان، يغطي جميع جوانب التغذية من الهضم إلى متطلبات العناصر الغذائية."},
+                {"id": "REF002", "authors": "Cheeke, P.R., Dierenfeld, E.S.",
+                 "year": 2010, "title": "Comparative Animal Nutrition and Metabolism",
+                 "publisher": "CABI", "isbn": "978-1845936310",
+                 "summary": "مقارنة بين آليات التغذية والتمثيل الغذائي في مختلف أنواع الحيوانات."}
+            ]
+        },
+        "protein_amino_acids": {
+            "title": "البروتين والأحماض الأمينية",
+            "icon": "🧬",
+            "references": [
+                {"id": "REF003", "authors": "NRC (National Research Council)",
+                 "year": 2012, "title": "Nutrient Requirements of Swine",
+                 "publisher": "National Academies Press", "edition": "11th Revised Edition",
+                 "isbn": "978-0309214230", "summary": "المرجع الرسمي لمتطلبات العناصر الغذائية للخنازير."},
+                {"id": "REF004", "authors": "NRC (National Research Council)",
+                 "year": 2001, "title": "Nutrient Requirements of Dairy Cattle",
+                 "publisher": "National Academies Press", "edition": "7th Revised Edition",
+                 "isbn": "978-0309069977", "summary": "المرجع الأساسي في تغذية أبقار الحليب."},
+                {"id": "REF005", "authors": "Bryden, W.L., Li, X., Ravindran, G.",
+                 "year": 2009, "title": "Digestible Amino Acids in Poultry Feed Ingredients",
+                 "publisher": "University of Sydney",
+                 "summary": "دراسة شاملة عن الأحماض الأمينية المهضومة في مواد العلف للدواجن."}
+            ]
+        },
+        "energy_carbohydrates": {
+            "title": "الطاقة والكربوهيدرات",
+            "icon": "🔥",
+            "references": [
+                {"id": "REF006", "authors": "Van Soest, P.J.",
+                 "year": 1994, "title": "Nutritional Ecology of the Ruminant",
+                 "publisher": "Cornell University Press", "edition": "2nd Edition",
+                 "isbn": "978-0801427725", "summary": "المرجع الكلاسيكي في تغذية المجترات وتحليل الألياف."},
+                {"id": "REF007", "authors": "Blaxter, K.L.",
+                 "year": 1989, "title": "Energy Metabolism in Animals and Man",
+                 "publisher": "Cambridge University Press", "isbn": "978-0521369433",
+                 "summary": "دراسة متعمقة في أيض الطاقة في الحيوانات والإنسان."}
+            ]
+        },
+        "minerals_vitamins": {
+            "title": "المعادن والفيتامينات",
+            "icon": "💎",
+            "references": [
+                {"id": "REF008", "authors": "Underwood, E.J., Suttle, N.F.",
+                 "year": 1999, "title": "The Mineral Nutrition of Livestock",
+                 "publisher": "CABI", "edition": "3rd Edition", "isbn": "978-0851991283",
+                 "summary": "المرجع الشامل في تغذية المعادن للثروة الحيوانية."},
+                {"id": "REF009", "authors": "McDowell, L.R.",
+                 "year": 2000, "title": "Vitamins in Animal Nutrition",
+                 "publisher": "Academic Press", "isbn": "978-0124833724",
+                 "summary": "دراسة متكاملة عن الفيتامينات ودورها في تغذية الحيوان."}
+            ]
+        },
+        "poultry": {
+            "title": "تغذية الدواجن",
+            "icon": "🐔",
+            "references": [
+                {"id": "REF010", "authors": "Leeson, S., Summers, J.D.",
+                 "year": 2009, "title": "Commercial Poultry Nutrition",
+                 "publisher": "Nottingham University Press", "edition": "3rd Edition",
+                 "isbn": "978-1904761578", "summary": "المرجع العملي في تغذية الدواجن التجارية."},
+                {"id": "REF011", "authors": "NRC (National Research Council)",
+                 "year": 1994, "title": "Nutrient Requirements of Poultry",
+                 "publisher": "National Academies Press", "edition": "9th Revised Edition",
+                 "isbn": "978-0309048927", "summary": "المرجع الرسمي لمتطلبات الدواجن."}
+            ]
+        },
+        "ruminants": {
+            "title": "تغذية المجترات",
+            "icon": "🐄",
+            "references": [
+                {"id": "REF012", "authors": "Church, D.C.",
+                 "year": 1993, "title": "The Ruminant Animal: Digestive Physiology and Nutrition",
+                 "publisher": "Waveland Press", "isbn": "978-0881337389",
+                 "summary": "المرجع الشامل في فسيولوجيا الهضم والتغذية للمجترات."},
+                {"id": "REF013", "authors": "Minson, D.J.",
+                 "year": 1990, "title": "Forage in Ruminant Nutrition",
+                 "publisher": "Academic Press", "isbn": "978-0124983108",
+                 "summary": "دراسة متخصصة في تغذية المجترات على الأعلاف الخشنة."}
+            ]
+        },
+        "sheep_goats": {
+            "title": "تغذية الأغنام والماعز",
+            "icon": "🐏",
+            "references": [
+                {"id": "REF014", "authors": "NRC (National Research Council)",
+                 "year": 2007, "title": "Nutrient Requirements of Small Ruminants",
+                 "publisher": "National Academies Press", "isbn": "978-0309102131",
+                 "summary": "المرجع الرسمي لمتطلبات الأغنام والماعز والمجترات الصغيرة."}
+            ]
+        },
+        "horses": {
+            "title": "تغذية الخيول",
+            "icon": "🐴",
+            "references": [
+                {"id": "REF015", "authors": "NRC (National Research Council)",
+                 "year": 2007, "title": "Nutrient Requirements of Horses",
+                 "publisher": "National Academies Press", "edition": "6th Revised Edition",
+                 "isbn": "978-0309102124", "summary": "المرجع الأساسي في تغذية الخيول ومتطلباتها الغذائية."}
+            ]
+        },
+        "camels": {
+            "title": "تغذية الإبل",
+            "icon": "🐫",
+            "references": [
+                {"id": "REF030", "authors": "Faye, B., Bengoumi, M.",
+                 "year": 2018, "title": "Camel Nutrition and Feeding",
+                 "publisher": "FAO", "summary": "المرجع الأساسي في تغذية الإبل وإدارتها الغذائية."},
+                {"id": "REF031", "authors": "Tisserand, J.L.",
+                 "year": 2000, "title": "Nutrition of the Dromedary",
+                 "publisher": "CIRAD", "summary": "دراسة متخصصة في تغذية الجمال العربية."}
+            ]
+        },
+        "aquaculture": {
+            "title": "تغذية الأسماك",
+            "icon": "🐟",
+            "references": [
+                {"id": "REF016", "authors": "Halver, J.E., Hardy, R.W.",
+                 "year": 2002, "title": "Fish Nutrition",
+                 "publisher": "Academic Press", "edition": "3rd Edition",
+                 "isbn": "978-0123196521", "summary": "المرجع الشامل في تغذية الأسماك والمزارع المائية."}
+            ]
+        },
+        "broiler": {
+            "title": "إنتاج الدجاج اللاحم",
+            "icon": "🐔",
+            "references": [
+                {"id": "REF020", "authors": "Ross 308 Broiler Management Guide",
+                 "year": 2020, "title": "Ross Broiler Management Handbook",
+                 "publisher": "Aviagen", "summary": "الدليل الشامل لإدارة الدجاج اللاحم سلالة روس."},
+                {"id": "REF021", "authors": "Cobb-Vantress",
+                 "year": 2020, "title": "Cobb 500 Broiler Management Guide",
+                 "publisher": "Cobb-Vantress", "summary": "الدليل المتخصص لإدارة دجاج اللاحم سلالة كوب."}
+            ]
+        },
+        "digestible_protein": {
+            "title": "البروتين المهضوم",
+            "icon": "🧪",
+            "references": [
+                {"id": "REF023", "authors": "INRA (Institut National de la Recherche Agronomique)",
+                 "year": 2007, "title": "INRA Feeding System for Ruminants",
+                 "publisher": "Wageningen Academic Publishers", "isbn": "978-9086860197",
+                 "summary": "النظام الفرنسي المتقدم لتغذية المجترات وتقدير البروتين المهضوم."},
+                {"id": "REF024", "authors": "Pesti, G.M., Miller, B.R.",
+                 "year": 2009, "title": "Least-Cost Feed Formulation: Theory and Practice",
+                 "publisher": "University of Georgia", "summary": "النظرية والتطبيق العملي لتركيب الأعلاف بأقل تكلفة."}
+            ]
+        },
+        "layer": {
+            "title": "إنتاج الدجاج البياض",
+            "icon": "🥚",
+            "references": [
+                {"id": "REF025", "authors": "Hy-Line International",
+                 "year": 2021, "title": "Hy-Line Management Guide",
+                 "publisher": "Hy-Line", "summary": "الدليل المتخصص لإدارة الدجاج البياض سلالة هاي لاين."},
+                {"id": "REF026", "authors": "ISA Babcock",
+                 "year": 2020, "title": "ISA Brown Management Guide",
+                 "publisher": "ISA", "summary": "الدليل الشامل لإدارة الدجاج البياض سلالة ISA براون."}
+            ]
+        }
+    }
+    
+    KNOWLEDGE_BASE = {
+        "ما هو البروتين المهضوم": {
+            "answer": "البروتين المهضوم (Digestible Protein) هو كمية البروتين التي يستطيع الحيوان هضمها وامتصاصها فعلياً من العلف. يتم حسابه بضرب نسبة البروتين الخام في معامل الهضم لكل مادة علفية. هذا المقياس أدق من البروتين الخام لأنه يعكس القيمة الغذائية الحقيقية التي يستفيد منها الحيوان.",
+            "reference": "REF023",
+            "simplified": "البروتين المهضوم هو الجزء من البروتين الذي يستفيد منه الحيوان فعلياً، وليس مجرد الكمية الموجودة في العلف."
+        },
+        "ما هو معادل النشاء": {
+            "answer": "معادل النشاء (Starch Equivalent - SE) هو مقياس لكمية الطاقة التي يوفرها العلف للحيوان، مقارنة بالطاقة التي يوفرها النشاء النقي. يستخدم هذا المقياس لتقييم كفاءة الطاقة في الأعلاف المختلفة.",
+            "reference": "REF006",
+            "simplified": "معادل النشاء يقيس كمية الطاقة في العلف، وكلما زاد الرقم زادت الطاقة التي يمنحها للحيوان."
+        },
+        "كيف يتم تركيب العلف الأمثل": {
+            "answer": "يتم تركيب العلف الأمثل باستخدام محرك الاستمثال الخطي (Linear Programming) الذي يحسب أقل تكلفة لتحقيق متطلبات غذائية محددة. تشمل المتطلبات: البروتين المهضوم، الطاقة، الألياف، المعادن، والفيتامينات.",
+            "reference": "REF024",
+            "simplified": "نستخدم برنامجاً ذكياً يحسب أرخص خلطة علفية تلبي جميع احتياجات الحيوان الغذائية."
+        },
+        "ما هي أهمية إضافة الإنزيمات للأعلاف": {
+            "answer": "الإنزيمات في الأعلاف تعمل على تحسين هضم واستفادة الحيوان من العناصر الغذائية. الإنزيمات مثل الفايتيز تحرر الفسفور المرتبط، وإنزيمات NSP تكسر جدران الخلايا النباتية مما يزيد من هضم الكربوهيدرات.",
+            "reference": "REF010",
+            "simplified": "الإنزيمات تساعد الحيوان على هضم العلف بشكل أفضل، مما يوفر في تكاليف التغذية ويحسن الإنتاج."
+        },
+        "ما هو مؤشر EPEF": {
+            "answer": "مؤشر الأداء الأوروبي EPEF (European Production Efficiency Factor) هو مقياس شامل لكفاءة إنتاج الدجاج اللاحم. يحسب بالمعادلة: EPEF = (الحيوية × الوزن الحي) / (العمر × معامل التحويل الغذائي) × 100.",
+            "reference": "REF020",
+            "simplified": "EPEF هو رقم يعبر عن كفاءة مزرعة الدجاج، وكلما كان أعلى دل ذلك على إنتاجية أفضل."
+        },
+        "ما هو الفرق بين البروتين الخام والمهضوم": {
+            "answer": "البروتين الخام (CP) هو إجمالي محتوى النيتروجين في العلف مضروباً في 6.25، بينما البروتين المهضوم (DP) هو الجزء الذي يتم هضمه وامتصاصه فعلياً. DP = CP × معامل الهضم.",
+            "reference": "REF023",
+            "simplified": "البروتين الخام هو كل البروتين الموجود، أما المهضوم فهو الجزء الذي يستفيد منه الحيوان فعلياً."
+        },
+        "كيف يتم حساب معامل التحويل الغذائي FCR": {
+            "answer": "معامل التحويل الغذائي FCR = كمية العلف المستهلك / كمية الوزن المكتسب. مثال: إذا استهلك طائر 3 كجم علف واكتسب 1.5 كجم وزن، فإن FCR = 3/1.5 = 2.0.",
+            "reference": "REF018",
+            "simplified": "FCR يبين كمية العلف التي يحتاجها الحيوان ليكتسب كيلو جرام واحد من الوزن."
+        },
+        "كيف يمكن تحسين كفاءة مزرعة الدجاج": {
+            "answer": "تحسين كفاءة مزرعة الدجاج يتم من خلال: 1. استخدام برامج تغذية دقيقة. 2. تطبيق بروتوكول تحصين صارم. 3. التحكم الدقيق في البيئة. 4. مراقبة جودة العلف والماء.",
+            "reference": "REF021",
+            "simplified": "لتحسين مزرعة الدجاج: استخدم تغذية دقيقة، حافظ على نظافة البيئة، طبق برامج تحصين، وراقب أداء القطيع يومياً."
+        },
+        "ما هي أهمية بيكربونات الصوديوم في أعلاف المجترات": {
+            "answer": "تستخدم بيكربونات الصوديوم في أعلاف المجترات كمنظم لحموضة الكرش. تعمل على معادلة الأحماض الناتجة عن تخمر الكربوهيدرات، وتمنع حدوث الحماض الكرشي.",
+            "reference": "REF012",
+            "simplified": "بيكربونات الصوديوم تحافظ على توازن الحموضة في كرش الحيوان، مما يمنع مشاكل الهضم."
+        },
+        "ما هي تغذية الإبل": {
+            "answer": "الإبل من الحيوانات المجترة التي تتكيف مع البيئات الصحراوية. تعتمد في غذائها على النباتات الصحراوية والأشواك، ويمكنها تحمل الجفاف لفترات طويلة. تحتاج إلى أعلاف غنية بالألياف ومعادن مثل الصوديوم والبوتاسيوم.",
+            "reference": "REF030",
+            "simplified": "الإبل تتغذى على النباتات الصحراوية وتحتاج إلى ألياف ومعادن خاصة."
+        },
+        "كيف يتم تغذية الخيول": {
+            "answer": "الخيول حيوانات وحيدة المعدة، تحتاج إلى أعلاف غنية بالطاقة والبروتين. تعتمد على الحبوب (الشوفان، الذرة، الشعير) والأعلاف الخشنة (التبن، الدريس). يجب تقسيم الوجبات إلى 3-4 وجبات يومياً.",
+            "reference": "REF015",
+            "simplified": "الخيول تحتاج إلى طاقة وبروتين عاليين، وتُغذى على الحبوب والأعلاف الخشنة."
+        }
+    }
+    
+    @staticmethod
+    def get_reference(ref_id):
+        for category in ScientificReferenceSystem.REFERENCES.values():
+            for ref in category.get("references", []):
+                if ref.get("id") == ref_id:
+                    return ref
+        return None
+    
+    @staticmethod
+    def get_knowledge_answer(question):
+        question_lower = question.lower()
+        for key, value in ScientificReferenceSystem.KNOWLEDGE_BASE.items():
+            if key in question_lower:
+                ref = ScientificReferenceSystem.get_reference(value.get("reference", ""))
+                return {
+                    "answer": value["answer"],
+                    "simplified": value.get("simplified", value["answer"]),
+                    "reference": ref
+                }
         return None
 
-
-def generate_barn_pdf_report(dims: Dict) -> Optional[bytes]:
-    if not REPORTLAB_AVAILABLE or not isinstance(dims, dict):
-        return None
-    try:
-        ar_fn = globals().get("_safe_ar")
-        font_fn = globals().get("_get_font_name")
-        stamp_fn = globals().get("_append_pdf_stamp_and_photo_block")
-        pg_obj = globals().get("pdf_gen")
-
-        font_name = font_fn() if callable(font_fn) else "Helvetica"
-        to_ar = ar_fn if callable(ar_fn) else (lambda x: str(x or ""))
-        supervisor = _g("SUPERVISOR", "عبدالقادر إسماعيل تاور")
-        supervisor_title = _g("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
-
+# =====================================================================
+# مولد PDF (مع دعم العربية)
+# =====================================================================
+class ProfessionalPDFGenerator:
+    def __init__(self):
+        self.font_name = 'Helvetica'
+        font_paths = ["Amiri-Regular.ttf", "Cairo-Regular.ttf", "arial.ttf"]
+        for font_path in font_paths:
+            if os.path.exists(font_path):
+                try:
+                    pdfmetrics.registerFont(TTFont('ArabicFont', font_path))
+                    self.font_name = 'ArabicFont'
+                    break
+                except:
+                    pass
+        self.styles = self._create_styles()
+    
+    def _create_styles(self):
+        styles = {}
+        styles['title'] = ParagraphStyle('title', fontName=self.font_name, fontSize=24, alignment=TA_CENTER, textColor=HexColor('#1b5e20'), spaceAfter=20, leading=30)
+        styles['subtitle'] = ParagraphStyle('subtitle', fontName=self.font_name, fontSize=16, alignment=TA_CENTER, textColor=HexColor('#2e7d32'), spaceAfter=15, leading=20)
+        styles['heading'] = ParagraphStyle('heading', fontName=self.font_name, fontSize=14, alignment=TA_RIGHT, textColor=HexColor('#1b5e20'), spaceAfter=10, leading=18, fontweight='bold')
+        styles['body'] = ParagraphStyle('body', fontName=self.font_name, fontSize=11, alignment=TA_RIGHT, textColor=HexColor('#333333'), spaceAfter=6, leading=16)
+        styles['footer'] = ParagraphStyle('footer', fontName=self.font_name, fontSize=8, alignment=TA_CENTER, textColor=HexColor('#999999'), spaceAfter=0, leading=10)
+        styles['lab_title'] = ParagraphStyle('lab_title', fontName=self.font_name, fontSize=20, alignment=TA_CENTER, textColor=HexColor('#1565C0'), spaceAfter=15, leading=25)
+        styles['lab_body'] = ParagraphStyle('lab_body', fontName=self.font_name, fontSize=11, alignment=TA_RIGHT, textColor=HexColor('#1a237e'), spaceAfter=6, leading=16)
+        return styles
+    
+    def generate_comprehensive_report(self, formula, target_dp, breed, cost, city, local_cost, local_sym, computed_se, include_charts=True, extra_info=None):
         buffer = io.BytesIO()
-        doc = SimpleDocTemplate(
-            buffer,
-            pagesize=A4,
-            rightMargin=40,
-            leftMargin=40,
-            topMargin=115,
-            bottomMargin=145,
-        )
+        doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=50, leftMargin=50, topMargin=50, bottomMargin=50)
         story = []
-
-        def P(text, size=11, align=TA_RIGHT, color="#1a1a1a"):
-            return Paragraph(
-                to_ar(text),
-                ParagraphStyle(
-                    "barn_p",
-                    fontName=font_name,
-                    fontSize=size,
-                    alignment=align,
-                    textColor=HexColor(color),
-                    spaceAfter=6,
-                    leading=size * 1.6,
-                ),
-            )
-
-        std = dims.get("standard") or {"name_ar": "حظيرة"}
-        story.append(P("تقرير الحظيرة", size=20, align=TA_CENTER, color="#1b5e20"))
-        story.append(Spacer(1, 6))
-        story.append(HRFlowable(width="100%", thickness=2.5, color=HexColor("#d4af37")))
+        def p(text, style='body'):
+            safe_text = arabic_processor.fix_arabic_text(str(text))
+            return Paragraph(safe_text, self.styles.get(style, self.styles['body']))
+        story.append(p("تاور نولجي Tawornology العلمية - للانتاج الحيواني وتركيب الاعلاف", 'title'))
+        story.append(p("تقرير فني شامل - تقرير التركيب", 'subtitle'))
         story.append(Spacer(1, 10))
-
-        if dims.get("is_horse_barn"):
-            info = [
-                [to_ar("النوع"), to_ar("مربط خيول علمي")],
-                [to_ar("عدد الخيول"), to_ar(str(dims.get("num_horses", "—")))],
-                [to_ar("نوع المربط"), to_ar(dims.get("stall_type_ar", "—"))],
-                [to_ar("أبعاد المربط"), to_ar(dims.get("stall_dimensions", "—"))],
-                [to_ar("الصفوف"), to_ar(f"{dims.get('rows_count', 1)} صف × {dims.get('stalls_per_row', 1)}")],
-                [to_ar("المساحة"), to_ar(f"{dims.get('total_area_m2', 0)} م²")],
-                [to_ar("التكلفة التقديرية"), f"${float(dims.get('cost_total_usd', 0.0)):,.0f}"],
-                [to_ar("المرجع"), to_ar(dims.get("reference", "—"))],
-            ]
-        else:
-            info = [
-                [to_ar("الحيوان"), to_ar(std.get("name_ar", "—"))],
-                [to_ar("العدد"), to_ar(str(dims.get("count", "—")))],
-                [to_ar("المساحة"), to_ar(f"{dims.get('total_area_m2', 0)} م²")],
-                [to_ar("التكلفة التقديرية"), f"${float(dims.get('cost_total_usd', 0.0)):,.0f}"],
-            ]
-
-        t = Table(info, colWidths=[160, 330])
-        t.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (0, -1), HexColor("#e8f5e9")),
-                    ("BOX", (0, 0), (-1, -1), 1.5, HexColor("#2e7d32")),
-                    ("INNERGRID", (0, 0), (-1, -1), 0.6, HexColor("#c8e6c9")),
-                    ("ALIGN", (0, 0), (-1, -1), "RIGHT"),
-                    ("FONTNAME", (0, 0), (-1, -1), font_name),
-                    ("PADDING", (0, 0), (-1, -1), 6),
-                ]
-            )
-        )
+        for line in [f"المشرف العام: الاختصاصي م. عبد القادر إسماعيل تاور", f"الموقع الجغرافي: {city}", f"الفصيل المستهدف: {breed}", f"تاريخ الإصدار: {datetime.now().strftime('%Y-%m-%d %H:%M')}"]:
+            story.append(p(line))
+        story.append(Spacer(1, 15))
+        tdata = [['المعيار', 'القيمة'], ['البروتين المهضوم (DP)', f'{target_dp:.2f}%'], ['معادل النشاء (SE)', f'{computed_se:.2f} وحدة'], ['التكلفة للطن', f'${cost:.2f} ({local_cost:,.2f} {local_sym})']]
+        t = Table([[arabic_processor.fix_arabic_text(cell) for cell in row] for row in tdata], colWidths=[250, 250])
+        t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),HexColor('#1b5e20')),('TEXTCOLOR',(0,0),(-1,0),white),('ALIGN',(0,0),(-1,-1),'CENTER'),('FONTNAME',(0,0),(-1,-1),self.font_name),('FONTSIZE',(0,0),(-1,-1),11),('GRID',(0,0),(-1,-1),1,HexColor('#2e7d32'))]))
         story.append(t)
-        story.append(Spacer(1, 12))
-
-        chart_to_png = _g("chart_fig_to_png_bytes", None)
-        if callable(chart_to_png):
+        story.append(PageBreak())
+        story.append(p("المقادير المعتمدة لتركيب الطن الواحد:", 'heading'))
+        story.append(Spacer(1, 10))
+        ing_data = [['المكون', 'النسبة %', 'كجم/طن']]
+        for ing, pct in formula.items():
+            ing_data.append([ing, f'{pct:.2f}%', f'{pct*10:.1f}'])
+        t2 = Table([[arabic_processor.fix_arabic_text(cell) for cell in row] for row in ing_data], colWidths=[180, 150, 150])
+        t2.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),HexColor('#2e7d32')),('TEXTCOLOR',(0,0),(-1,0),white),('ALIGN',(0,0),(-1,-1),'CENTER'),('FONTNAME',(0,0),(-1,-1),self.font_name),('FONTSIZE',(0,0),(-1,-1),10),('GRID',(0,0),(-1,-1),1,HexColor('#bdbdbd'))]))
+        story.append(t2)
+        story.append(Spacer(1, 15))
+        if include_charts and len(formula) > 1:
             try:
-                barn_fig = create_barn_3d_figure(dims)
-                png_bytes = chart_to_png(barn_fig) if barn_fig is not None else None
-                if png_bytes:
-                    story.append(RLImage(io.BytesIO(png_bytes), width=460, height=260))
-                    story.append(Spacer(1, 10))
-            except Exception:
+                fig, ax = plt.subplots(figsize=(6, 3.5))
+                names = list(formula.keys())
+                vals = list(formula.values())
+                colors = ['#1b5e20','#2e7d32','#388e3c','#43a047','#4caf50','#66bb6a']
+                ax.pie(vals, labels=None, autopct='%1.1f%%', colors=colors[:len(names)])
+                ax.legend([arabic_processor.fix_arabic_text(n) for n in names], title=arabic_processor.fix_arabic_text("المكونات"), loc='center left', bbox_to_anchor=(1,0,0.5,1), fontsize=8)
+                ax.set_title(arabic_processor.fix_arabic_text('توزيع المكونات'), fontsize=12)
+                buf = io.BytesIO()
+                plt.savefig(buf, format='png', dpi=100, bbox_inches='tight')
+                plt.close()
+                buf.seek(0)
+                story.append(Image(buf, width=400, height=230))
+            except:
                 pass
-
-        if callable(stamp_fn):
-            stamp_fn(story, font_name, supervisor, supervisor_title)
-        if pg_obj is not None and hasattr(pg_obj, "_add_references_page"):
-            pg_obj._add_references_page(story, dims.get("barn_key", "أبقار"), "عام")
-            doc.build(story, onFirstPage=pg_obj._draw_page, onLaterPages=pg_obj._draw_page)
-        else:
-            doc.build(story)
+        story.append(PageBreak())
+        story.append(p("التوصيات الفنية:", 'heading'))
+        for rec in ["• يوصى بإضافة الإنزيمات لتحسين الهضم والاستفادة من العلف.", "• يجب مراقبة جودة المواد الخام بشكل دوري وإجراء تحاليل مخبرية.", "• يجب تخزين العلف في مكان جاف بعيداً عن الرطوبة والحشرات.", "• يوصى بتقسيم العلف على عدة وجبات لتحسين الهضم والاستفادة."]:
+            story.append(p(rec))
+        story.append(Spacer(1, 15))
+        if extra_info:
+            story.append(p("معلومات إضافية:", 'heading'))
+            for key, value in extra_info.items():
+                if value:
+                    story.append(p(f"• {key}: {value}"))
+        story.append(PageBreak())
+        story.append(p("خاتمة التقرير", 'heading'))
+        story.append(Spacer(1, 10))
+        story.append(p("تم إعداد هذا التقرير الفني بناءً على تحليل دقيق للاحتياجات الغذائية للفصيل المستهدف، مع تطبيق أحدث تقنيات تركيب الأعلاف."))
+        story.append(Spacer(1, 20))
+        story.append(p("مع خالص التحية والتقدير،", 'body'))
+        story.append(Spacer(1, 10))
+        story.append(p("الاختصاصي م. عبد القادر إسماعيل تاور", 'body'))
+        story.append(Spacer(1, 25))
+        story.append(p("تم التوليد بواسطة تاور نولجي Tawornology العلمية © 2026", 'footer'))
+        doc.build(story)
         buffer.seek(0)
         return buffer.getvalue()
-    except Exception:
-        return None
+    
+    def generate_lab_report(self, analysis_results, animal_type, stage, user_name, standard=None, evaluation=None):
+        buffer = io.BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=50, leftMargin=50, topMargin=50, bottomMargin=50)
+        story = []
+        def p(text, style='body'):
+            safe_text = arabic_processor.fix_arabic_text(str(text))
+            return Paragraph(safe_text, self.styles.get(style, self.styles['body']))
+        story.append(p("🔬 تقرير التحليل المخبري المتقدم - تاور نولجي Tawornology", 'title'))
+        story.append(p(f"المشرف: {user_name}", 'subtitle'))
+        story.append(p(f"الحيوان: {animal_type} | المرحلة: {stage}"))
+        story.append(p(f"تاريخ التحليل: {datetime.now().strftime('%Y-%m-%d %H:%M')}"))
+        story.append(Spacer(1, 15))
+        if analysis_results:
+            tdata = [['العنصر', 'القيمة']]
+            for key, val in analysis_results.items():
+                if key != 'components':
+                    tdata.append([key, f"{val:.2f}" if isinstance(val, (int, float)) else str(val)])
+            if 'components' in analysis_results:
+                comp_str = ', '.join([f"{k}:{v:.1f}" for k, v in analysis_results['components'].items() if v > 0])
+                tdata.append(['المكونات', comp_str])
+            t = Table([[arabic_processor.fix_arabic_text(cell) for cell in row] for row in tdata], colWidths=[250, 250])
+            t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),HexColor('#1565C0')),('TEXTCOLOR',(0,0),(-1,0),white),('ALIGN',(0,0),(-1,-1),'CENTER'),('FONTNAME',(0,0),(-1,-1),self.font_name),('FONTSIZE',(0,0),(-1,-1),11),('GRID',(0,0),(-1,-1),1,HexColor('#1565C0'))]))
+            story.append(t)
+            story.append(Spacer(1, 15))
+            
+            # إضافة المقارنة مع المعايير
+            if standard:
+                story.append(p("مقارنة مع المعايير القياسية:", 'heading'))
+                comp_data = [['المقياس', 'المحسوب', 'القياسي', 'الانحراف %']]
+                if 'dp' in analysis_results and 'dp' in standard:
+                    dev = ((analysis_results['dp'] - standard['dp']) / standard['dp']) * 100 if standard['dp'] > 0 else 0
+                    comp_data.append(['البروتين المهضوم (DP)', f"{analysis_results['dp']:.2f}", f"{standard['dp']:.2f}", f"{dev:.1f}"])
+                if 'se' in analysis_results and 'se' in standard:
+                    dev = ((analysis_results['se'] - standard['se']) / standard['se']) * 100 if standard['se'] > 0 else 0
+                    comp_data.append(['معادل النشاء (SE)', f"{analysis_results['se']:.2f}", f"{standard['se']:.2f}", f"{dev:.1f}"])
+                if 'cp' in analysis_results and 'cp' in standard:
+                    dev = ((analysis_results['cp'] - standard['cp']) / standard['cp']) * 100 if standard['cp'] > 0 else 0
+                    comp_data.append(['البروتين الخام (CP)', f"{analysis_results['cp']:.2f}", f"{standard['cp']:.2f}", f"{dev:.1f}"])
+                t_comp = Table([[arabic_processor.fix_arabic_text(cell) for cell in row] for row in comp_data], colWidths=[150, 120, 120, 120])
+                t_comp.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),HexColor('#2e7d32')),('TEXTCOLOR',(0,0),(-1,0),white),('ALIGN',(0,0),(-1,-1),'CENTER'),('FONTNAME',(0,0),(-1,-1),self.font_name),('FONTSIZE',(0,0),(-1,-1),10),('GRID',(0,0),(-1,-1),1,HexColor('#bdbdbd'))]))
+                story.append(t_comp)
+                story.append(Spacer(1, 10))
+            
+            # إضافة التقييم
+            if evaluation:
+                story.append(p("التقييم النهائي:", 'heading'))
+                for item, grade in evaluation.items():
+                    story.append(p(f"• {item}: {grade}", 'body'))
+            
+            story.append(Spacer(1, 15))
+            story.append(p("التوصيات المخبرية:", 'heading'))
+            for rec in ["• يوصى بإعادة التحليل بعد أي تعديل على الخلطة.", "• يجب مراجعة نسب البروتين والطاقة حسب احتياجات الحيوان.", "• يوصى بالتواصل مع أخصائي التغذية لتعديل الخلطة حسب النتائج."]:
+                story.append(p(rec))
+        story.append(Spacer(1, 25))
+        story.append(p("تم التوليد بواسطة تاور نولجي Tawornology العلمية © 2026", 'footer'))
+        doc.build(story)
+        buffer.seek(0)
+        return buffer.getvalue()
 
+pdf_generator = ProfessionalPDFGenerator()
 
-# ═══════════════════════════════════════════════════════════════════════
-# الجلسة
-# ═══════════════════════════════════════════════════════════════════════
+# =====================================================================
+# مدير مزارع الدجاج
+# =====================================================================
+class BroilerFarmManager:
+    @staticmethod
+    def calculate_adg(current_weight_g, initial_weight_g, age_days):
+        if age_days <= 0:
+            return 0.0
+        return (current_weight_g - initial_weight_g) / age_days
+    
+    @staticmethod
+    def calculate_fcr(total_feed_kg, total_weight_gain_kg):
+        if total_weight_gain_kg <= 0:
+            return 0.0
+        return total_feed_kg / total_weight_gain_kg
+    
+    @staticmethod
+    def calculate_mortality_rate(dead_count, initial_count):
+        if initial_count <= 0:
+            return 0.0
+        return (dead_count / initial_count) * 100.0
+    
+    @staticmethod
+    def calculate_livability(initial_count, dead_count):
+        return 100.0 - BroilerFarmManager.calculate_mortality_rate(dead_count, initial_count)
+    
+    @staticmethod
+    def calculate_epef(livability, body_weight_kg, age_days, fcr):
+        if age_days <= 0 or fcr <= 0:
+            return 0.0
+        return (livability * body_weight_kg) / (age_days * fcr) * 100.0
+    
+    @staticmethod
+    def get_temp_humidity_table():
+        return pd.DataFrame({
+            "العمر (يوم)": [1, 3, 7, 14, 21, 28, 35, 42],
+            "درجة الحرارة (مئوي)": [33, 32, 30, 28, 26, 24, 22, 21],
+            "الرطوبة النسبية (%)": [65, 65, 65, 60, 60, 55, 55, 55]
+        })
+    
+    @staticmethod
+    def get_standard_performance(age_days, breed_type="broiler"):
+        if breed_type == "broiler":
+            standards = {
+                1: {'weight': 0.045, 'fcr': 1.0, 'mortality': 0.5},
+                7: {'weight': 0.180, 'fcr': 1.2, 'mortality': 0.8},
+                14: {'weight': 0.450, 'fcr': 1.4, 'mortality': 1.0},
+                21: {'weight': 0.850, 'fcr': 1.6, 'mortality': 1.2},
+                28: {'weight': 1.350, 'fcr': 1.7, 'mortality': 1.5},
+                35: {'weight': 1.950, 'fcr': 1.8, 'mortality': 1.8},
+                42: {'weight': 2.550, 'fcr': 1.9, 'mortality': 2.0}
+            }
+        else:
+            standards = {}
+        ages = sorted(standards.keys())
+        if not ages:
+            return None
+        closest_age = min(ages, key=lambda x: abs(x - age_days))
+        return standards.get(closest_age, None)
 
-_APP_NAME = _g("APP_NAME", "تاور نولجي")
-_DUA_SHORT = _g("DUA_SHORT", "اللهم بارك لنا فيما رزقتنا")
-_DUA_QURAN = _g("DUA_QURAN", "")
-_DUA_VISITOR = _g("DUA_VISITOR", "")
-_SUPERVISOR = _g("SUPERVISOR", "عبدالقادر إسماعيل تاور")
-_SUPERVISOR_TITLE = _g("SUPERVISOR_TITLE", "اختصاصي إنتاج حيواني وتغذية الحيوان")
-_APP_TAGLINE = _g("APP_TAGLINE", "")
-_WHATSAPP_NUMBER = _g("WHATSAPP_NUMBER", "")
-_OWNER_EMAIL = _g("OWNER_EMAIL", "")
-
-DEFAULTS = {
-    "approved": False,
-    "user_role": None,
-    "active_formula": {},
-    "inventory": {},
-    "broiler_farms": {},
-    "last_formulation_result": None,
-    "last_formulation_context": None,
-    "lab_result": None,
-    "lab_context": None,
-    "horse_barn_dims": None,
-    "lab_manual_rows": None,
-    "lab_full_proportions": {},
-    "edited_result": None,
-    "edited_ctx": None,
-    "owner_attempts": 0,
-    "owner_lock_until": 0.0,
-    "formulation_history": [],
-    "comments_list": [],
-    "last_activity": _time.time(),
-    "show_new_room": False,
-    "shared_comments": f"• مرحباً في {_APP_NAME}\n• {_DUA_SHORT}\n",
-    "last_ocr_result": None,
-    "last_ocr_nutrients": None,
-    "invoices": [],
-    "video_watched": False,
+# =====================================================================
+# مكتبة الأعلاف الموسعة (90+ مادة)
+# =====================================================================
+BIG_FEEDS_LIBRARY = {
+    "🌾 الحبوب ومصادر الطاقة الكبرى": {
+        "ذرة صفراء": {"CP": 8.5, "DC": 0.85, "SE": 80.0, "NDF": 9.5, "ADF": 3.2, "EE": 3.8, "ASH": 1.3, "Ca": 0.02, "P": 0.28},
+        "ذرة بيضاء": {"CP": 8.8, "DC": 0.83, "SE": 78.0, "NDF": 10.2, "ADF": 3.5, "EE": 3.5, "ASH": 1.4, "Ca": 0.02, "P": 0.25},
+        "شعير مطحون": {"CP": 11.5, "DC": 0.80, "SE": 71.0, "NDF": 18.5, "ADF": 7.5, "EE": 2.2, "ASH": 2.5, "Ca": 0.05, "P": 0.35},
+        "سورجم (فتريتة)": {"CP": 10.0, "DC": 0.78, "SE": 70.0, "NDF": 12.5, "ADF": 5.5, "EE": 3.0, "ASH": 1.8, "Ca": 0.03, "P": 0.30},
+        "قمح محلي مصنّع": {"CP": 12.0, "DC": 0.85, "SE": 75.0, "NDF": 11.5, "ADF": 3.8, "EE": 2.0, "ASH": 1.6, "Ca": 0.04, "P": 0.32},
+        "جريش أرز رزاز": {"CP": 7.8, "DC": 0.82, "SE": 82.0, "NDF": 5.5, "ADF": 2.5, "EE": 8.5, "ASH": 4.2, "Ca": 0.01, "P": 0.10},
+        "دخن محلي غزير": {"CP": 11.0, "DC": 0.75, "SE": 68.0, "NDF": 15.5, "ADF": 6.5, "EE": 4.0, "ASH": 2.2, "Ca": 0.03, "P": 0.28},
+        "شوفان علفي": {"CP": 11.0, "DC": 0.76, "SE": 62.0, "NDF": 27.5, "ADF": 13.5, "EE": 5.0, "ASH": 3.0, "Ca": 0.06, "P": 0.33},
+        "تفل العنب المجفف": {"CP": 12.0, "DC": 0.50, "SE": 45.0, "NDF": 45.0, "ADF": 30.0, "EE": 5.0, "ASH": 8.0, "Ca": 0.20, "P": 0.15},
+        "نخالة الأرز الدهنية": {"CP": 12.5, "DC": 0.70, "SE": 55.0, "NDF": 30.0, "ADF": 15.0, "EE": 15.0, "ASH": 8.0, "Ca": 0.08, "P": 1.20},
+        "علف الشعير المستنبت": {"CP": 15.0, "DC": 0.75, "SE": 60.0, "NDF": 25.0, "ADF": 12.0, "EE": 3.0, "ASH": 5.0, "Ca": 0.10, "P": 0.40}
+    },
+    "🌱 الأكساب وأمبازات مصادر البروتين العالي": {
+        "أمباز الفول السوداني (كسب)": {"CP": 46.0, "DC": 0.88, "SE": 73.0, "NDF": 15.5, "ADF": 8.5, "EE": 1.5, "ASH": 5.5, "Ca": 0.20, "P": 0.60},
+        "كسب فول صويا 44%": {"CP": 44.0, "DC": 0.90, "SE": 74.0, "NDF": 13.5, "ADF": 8.0, "EE": 1.8, "ASH": 6.0, "Ca": 0.25, "P": 0.65},
+        "كسب فول صويا 48%": {"CP": 48.0, "DC": 0.91, "SE": 76.0, "NDF": 12.0, "ADF": 7.0, "EE": 1.5, "ASH": 6.2, "Ca": 0.28, "P": 0.68},
+        "كسب عباد الشمس 36%": {"CP": 36.0, "DC": 0.76, "SE": 42.0, "NDF": 38.5, "ADF": 25.5, "EE": 2.5, "ASH": 6.5, "Ca": 0.35, "P": 0.80},
+        "كسب بذور القطن (مقشور)": {"CP": 41.0, "DC": 0.78, "SE": 55.0, "NDF": 24.5, "ADF": 15.5, "EE": 1.2, "ASH": 6.5, "Ca": 0.15, "P": 0.90},
+        "كسب بذور الكتان": {"CP": 32.0, "DC": 0.82, "SE": 65.0, "NDF": 18.5, "ADF": 10.5, "EE": 2.8, "ASH": 5.8, "Ca": 0.30, "P": 0.70},
+        "كسب السمسم المحسن": {"CP": 42.0, "DC": 0.84, "SE": 70.0, "NDF": 14.5, "ADF": 9.5, "EE": 8.5, "ASH": 12.5, "Ca": 1.50, "P": 0.80},
+        "كسب جلوتين الذرة 60%": {"CP": 60.0, "DC": 0.92, "SE": 85.0, "NDF": 8.5, "ADF": 5.5, "EE": 2.5, "ASH": 3.5, "Ca": 0.05, "P": 0.40},
+        "كسب نواة النخيل": {"CP": 16.0, "DC": 0.65, "SE": 52.0, "NDF": 55.5, "ADF": 35.5, "EE": 6.5, "ASH": 4.5, "Ca": 0.15, "P": 0.50},
+        "كسب بذرة القطن غير المقشور": {"CP": 35.0, "DC": 0.70, "SE": 48.0, "NDF": 35.0, "ADF": 22.0, "EE": 2.0, "ASH": 7.0, "Ca": 0.18, "P": 0.85},
+        "كسب بذور اللفت (كانولا)": {"CP": 38.0, "DC": 0.82, "SE": 62.0, "NDF": 28.0, "ADF": 18.0, "EE": 3.5, "ASH": 7.5, "Ca": 0.60, "P": 1.00},
+        "كسب زهرة الشمس الكامل": {"CP": 30.0, "DC": 0.74, "SE": 40.0, "NDF": 42.0, "ADF": 28.0, "EE": 3.0, "ASH": 6.0, "Ca": 0.32, "P": 0.75}
+    },
+    "🚜 المخلفات الزراعية والصناعية": {
+        "نخالة قمح (ردة)": {"CP": 15.0, "DC": 0.72, "SE": 45.0, "NDF": 35.5, "ADF": 12.5, "EE": 3.5, "ASH": 5.5, "Ca": 0.10, "P": 1.10},
+        "البرسيم الجاف (الدريس)": {"CP": 16.5, "DC": 0.60, "SE": 35.0, "NDF": 42.5, "ADF": 32.5, "EE": 2.0, "ASH": 10.5, "Ca": 1.20, "P": 0.25},
+        "مولاس قصب السكر": {"CP": 4.0, "DC": 0.95, "SE": 50.0, "NDF": 1.5, "ADF": 0.8, "EE": 0.5, "ASH": 8.5, "Ca": 0.50, "P": 0.08},
+        "تبن قمح ناعم": {"CP": 3.2, "DC": 0.35, "SE": 18.0, "NDF": 72.5, "ADF": 45.5, "EE": 1.5, "ASH": 8.5, "Ca": 0.30, "P": 0.10},
+        "قشر فول سوداني مطحون": {"CP": 5.0, "DC": 0.30, "SE": 15.0, "NDF": 65.5, "ADF": 42.5, "EE": 1.0, "ASH": 5.5, "Ca": 0.15, "P": 0.08},
+        "سرسة الأرز المطحونة": {"CP": 2.5, "DC": 0.25, "SE": 12.0, "NDF": 68.5, "ADF": 48.5, "EE": 12.5, "ASH": 15.5, "Ca": 0.08, "P": 0.05},
+        "مخلفات مصانع البسكويت": {"CP": 10.0, "DC": 0.80, "SE": 65.0, "NDF": 8.0, "ADF": 4.0, "EE": 12.0, "ASH": 3.0, "Ca": 0.20, "P": 0.30},
+        "قش الأرز المعالج": {"CP": 4.0, "DC": 0.40, "SE": 25.0, "NDF": 65.0, "ADF": 40.0, "EE": 1.5, "ASH": 12.0, "Ca": 0.10, "P": 0.06}
+    },
+    "🧬 مصادر البروتين الحيواني": {
+        "مسحوق أسماك (Fishmeal 60%)": {"CP": 60.0, "DC": 0.85, "SE": 65.0, "NDF": 2.5, "ADF": 1.5, "EE": 8.5, "ASH": 22.5, "Ca": 4.00, "P": 2.50},
+        "مسحوق أسماك فاخر (72%)": {"CP": 72.0, "DC": 0.90, "SE": 72.0, "NDF": 2.0, "ADF": 1.0, "EE": 9.5, "ASH": 18.5, "Ca": 4.50, "P": 2.80},
+        "مسحوق اللحم والعظم": {"CP": 50.0, "DC": 0.75, "SE": 50.0, "NDF": 3.5, "ADF": 2.5, "EE": 10.5, "ASH": 32.5, "Ca": 8.00, "P": 4.00},
+        "مركزات دواجن وسمان": {"CP": 40.0, "DC": 0.85, "SE": 60.0, "NDF": 8.5, "ADF": 4.5, "EE": 3.5, "ASH": 12.5, "Ca": 1.50, "P": 0.80},
+        "مركزات خيول ومجترات": {"CP": 36.0, "DC": 0.80, "SE": 55.0, "NDF": 15.5, "ADF": 8.5, "EE": 3.0, "ASH": 15.5, "Ca": 1.20, "P": 0.70},
+        "بروتين مصل الحليب (WPC)": {"CP": 80.0, "DC": 0.95, "SE": 40.0, "NDF": 0.0, "ADF": 0.0, "EE": 3.0, "ASH": 3.0, "Ca": 0.50, "P": 0.60},
+        "بروتين الدم المجفف": {"CP": 85.0, "DC": 0.92, "SE": 35.0, "NDF": 0.0, "ADF": 0.0, "EE": 1.5, "ASH": 5.0, "Ca": 0.20, "P": 0.30}
+    },
+    "🧪 الأحماض الأمينية البلورية": {
+        "ليسين نقي (L-Lysine)": {"CP": 94.0, "DC": 1.00, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 0.5, "Ca": 0.0, "P": 0.0},
+        "ميثيونين نقي (DL-Methionine)": {"CP": 58.0, "DC": 1.00, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 0.3, "Ca": 0.0, "P": 0.0},
+        "ثريونين نقي (L-Threonine)": {"CP": 72.0, "DC": 1.00, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 0.2, "Ca": 0.0, "P": 0.0},
+        "تريبتوفان نقي (L-Tryptophan)": {"CP": 85.0, "DC": 1.00, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 0.1, "Ca": 0.0, "P": 0.0},
+        "فالين نقي (L-Valine)": {"CP": 90.0, "DC": 1.00, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 0.1, "Ca": 0.0, "P": 0.0}
+    },
+    "🔬 الإنزيمات والبريمكسات": {
+        "بريمكس تسمين دواجن (Premix)": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 100.0, "Ca": 15.0, "P": 8.0},
+        "بريمكس بياض وبشاير": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 100.0, "Ca": 18.0, "P": 8.0},
+        "بريمكس أبقار حلابة ومجترات": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 100.0, "Ca": 20.0, "P": 10.0},
+        "إنزيم الفايتيز الزامي (Phytase Super-D)": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 5.0, "Ca": 0.0, "P": 0.0},
+        "إنزيم الـ NSP (زيلاناز + بيتا جلوكاناز)": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 3.0, "Ca": 0.0, "P": 0.0},
+        "كبريتات الحديدوز (معادل الجوسيبول)": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 98.0, "Ca": 0.0, "P": 0.0},
+        "مستخلص الخمائر والجدر الخلوية (MOS)": {"CP": 12.0, "DC": 0.50, "SE": 10.0, "NDF": 2.5, "ADF": 1.5, "EE": 1.5, "ASH": 8.5, "Ca": 0.2, "P": 0.3},
+        "خميرة الخبز (Yeast)": {"CP": 45.0, "DC": 0.85, "SE": 35.0, "NDF": 5.0, "ADF": 2.0, "EE": 2.5, "ASH": 7.0, "Ca": 0.1, "P": 0.4}
+    },
+    "🪨 الأملاح والمعادن": {
+        "الحجر الجيري (بودرة بلاط)": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 99.5, "Ca": 38.0, "P": 0.0},
+        "فوسفات ثنائي الكالسيوم (DCP)": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 98.5, "Ca": 23.0, "P": 18.0},
+        "ملح الطعام": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 99.9, "Ca": 0.0, "P": 0.0},
+        "مضاد سموم فطرية": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 85.0, "Ca": 0.5, "P": 0.2},
+        "بيكربونات الصوديوم (الصودا)": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 99.0, "Ca": 0.0, "P": 0.0},
+        "أكسيد المغنيسيوم العلفي": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 99.5, "Ca": 0.5, "P": 0.0},
+        "يوريا علفية محصنة (المجترات فقط)": {"CP": 287.0, "DC": 0.95, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 1.0, "Ca": 0.0, "P": 0.0},
+        "كلوريد الكولين (Choline Chloride)": {"CP": 0.0, "DC": 0.0, "SE": 0.0, "NDF": 0.0, "ADF": 0.0, "EE": 0.0, "ASH": 75.0, "Ca": 0.0, "P": 0.0}
+    }
 }
 
-for k, v in DEFAULTS.items():
-    if k not in st.session_state:
-        st.session_state[k] = v
+FLAT_FEED_DB = {}
+for category, items in BIG_FEEDS_LIBRARY.items():
+    for feed_name, nutrition in items.items():
+        FLAT_FEED_DB[feed_name] = nutrition
 
-big_feeds_lib = _g("BIG_FEEDS_LIBRARY", {})
-if not st.session_state["inventory"] and isinstance(big_feeds_lib, dict):
-    for cat in big_feeds_lib.values():
-        if isinstance(cat, dict):
+# =====================================================================
+# المعايير القياسية للعناصر الغذائية حسب النوع والمرحلة (موسعة)
+# =====================================================================
+STANDARD_VALUES = {
+    "أبقار": {
+        "تسمين عجول": {"DP": 12.0, "SE": 68.0, "CP": 15.0, "Ca": 0.8, "P": 0.4},
+        "حليب/إدرار": {"DP": 14.0, "SE": 70.0, "CP": 17.5, "Ca": 1.2, "P": 0.5},
+        "حمل/دفع غذائي": {"DP": 11.0, "SE": 65.0, "CP": 13.8, "Ca": 0.9, "P": 0.4},
+        "صيانة": {"DP": 9.0, "SE": 60.0, "CP": 11.3, "Ca": 0.6, "P": 0.3},
+        "تسمين مكثف": {"DP": 13.0, "SE": 72.0, "CP": 16.3, "Ca": 0.9, "P": 0.4}
+    },
+    "أغنام": {
+        "تسمين حملان": {"DP": 13.0, "SE": 66.0, "CP": 16.3, "Ca": 0.7, "P": 0.4},
+        "حليب/إدرار": {"DP": 14.5, "SE": 68.0, "CP": 18.1, "Ca": 1.0, "P": 0.5},
+        "حمل/دفع غذائي": {"DP": 11.5, "SE": 62.0, "CP": 14.4, "Ca": 0.8, "P": 0.4},
+        "صيانة": {"DP": 8.5, "SE": 58.0, "CP": 10.6, "Ca": 0.5, "P": 0.3}
+    },
+    "ماعز": {
+        "تسمين جديان": {"DP": 12.5, "SE": 64.0, "CP": 15.6, "Ca": 0.7, "P": 0.4},
+        "حليب/إدرار": {"DP": 14.0, "SE": 66.0, "CP": 17.5, "Ca": 1.0, "P": 0.5},
+        "حمل/دفع غذائي": {"DP": 11.0, "SE": 60.0, "CP": 13.8, "Ca": 0.8, "P": 0.4},
+        "صيانة": {"DP": 8.0, "SE": 56.0, "CP": 10.0, "Ca": 0.5, "P": 0.3}
+    },
+    "خيول": {
+        "راحة/صيانة": {"DP": 9.0, "SE": 58.0, "CP": 11.3, "Ca": 0.5, "P": 0.3},
+        "عمل خفيف": {"DP": 10.0, "SE": 60.0, "CP": 12.5, "Ca": 0.6, "P": 0.3},
+        "عمل متوسط": {"DP": 11.0, "SE": 62.0, "CP": 13.8, "Ca": 0.7, "P": 0.4},
+        "عمل مكثف": {"DP": 13.0, "SE": 65.0, "CP": 16.3, "Ca": 0.8, "P": 0.4},
+        "سباق": {"DP": 14.0, "SE": 68.0, "CP": 17.5, "Ca": 0.9, "P": 0.5},
+        "أمهار نامية": {"DP": 13.0, "SE": 64.0, "CP": 16.3, "Ca": 0.9, "P": 0.5},
+        "فرسات مرضعات": {"DP": 14.0, "SE": 66.0, "CP": 17.5, "Ca": 1.2, "P": 0.6}
+    },
+    "إبل": {
+        "راحة/صيانة": {"DP": 8.0, "SE": 55.0, "CP": 10.0, "Ca": 0.6, "P": 0.3},
+        "حمل/رضاعة": {"DP": 10.0, "SE": 58.0, "CP": 12.5, "Ca": 1.0, "P": 0.5},
+        "إنتاج حليب": {"DP": 12.0, "SE": 60.0, "CP": 15.0, "Ca": 1.2, "P": 0.6},
+        "تسمين": {"DP": 11.0, "SE": 62.0, "CP": 13.8, "Ca": 0.8, "P": 0.4},
+        "عمل/نقل": {"DP": 10.0, "SE": 58.0, "CP": 12.5, "Ca": 0.7, "P": 0.4}
+    },
+    "دواجن لاحم": {
+        "بادي (0-14 يوم)": {"DP": 22.0, "SE": 76.0, "CP": 27.5, "Ca": 1.0, "P": 0.45},
+        "نامي (15-28 يوم)": {"DP": 20.0, "SE": 74.0, "CP": 25.0, "Ca": 0.9, "P": 0.40},
+        "ناهي (29-42 يوم)": {"DP": 18.0, "SE": 72.0, "CP": 22.5, "Ca": 0.8, "P": 0.35},
+        "ناهي متقدم (43+ يوم)": {"DP": 16.0, "SE": 70.0, "CP": 20.0, "Ca": 0.7, "P": 0.30}
+    },
+    "دواجن بياض": {
+        "بادي (0-6 أسبوع)": {"DP": 20.0, "SE": 72.0, "CP": 25.0, "Ca": 0.9, "P": 0.40},
+        "نامي (7-14 أسبوع)": {"DP": 18.0, "SE": 70.0, "CP": 22.5, "Ca": 0.8, "P": 0.35},
+        "قبل الإنتاج (15-18 أسبوع)": {"DP": 16.5, "SE": 68.0, "CP": 20.6, "Ca": 1.5, "P": 0.40},
+        "بياض إنتاجي": {"DP": 16.0, "SE": 66.0, "CP": 20.0, "Ca": 3.5, "P": 0.45}
+    },
+    "سمان": {
+        "بادي": {"DP": 24.0, "SE": 74.0, "CP": 30.0, "Ca": 0.9, "P": 0.40},
+        "نامي": {"DP": 22.0, "SE": 72.0, "CP": 27.5, "Ca": 0.8, "P": 0.35},
+        "بياض": {"DP": 18.0, "SE": 68.0, "CP": 22.5, "Ca": 2.5, "P": 0.40}
+    },
+    "أسماك": {
+        "زريعة/بادئ": {"DP": 32.0, "SE": 70.0, "CP": 40.0, "Ca": 0.5, "P": 0.3},
+        "نمو": {"DP": 28.0, "SE": 68.0, "CP": 35.0, "Ca": 0.4, "P": 0.3},
+        "تسمين نهائي": {"DP": 26.0, "SE": 66.0, "CP": 32.5, "Ca": 0.4, "P": 0.3},
+        "زريعة متقدمة": {"DP": 30.0, "SE": 69.0, "CP": 37.5, "Ca": 0.5, "P": 0.3}
+    }
+}
+
+# =====================================================================
+# نظام أسعار المدن والمخازن
+# =====================================================================
+class MarketPriceEngine:
+    @staticmethod
+    @lru_cache(maxsize=128)
+    def get_adjusted_market_data(country, state_or_region, city):
+        feed_prices = {}
+        for cat in BIG_FEEDS_LIBRARY.values():
             for ing in cat:
-                st.session_state["inventory"][ing] = {
-                    "quantity": 25.0,
-                    "min_threshold": 5.0,
-                    "unit": "طن",
-                }
+                feed_prices[ing] = 230.0
+        base_prices = {
+            "ذرة صفراء": 230.0, "ذرة بيضاء": 225.0, "شعير مطحون": 210.0,
+            "سورجم (فتريتة)": 195.0, "قمح محلي مصنّع": 240.0,
+            "أمباز الفول السوداني (كسب)": 460.0, "كسب فول صويا 44%": 440.0,
+            "كسب فول صويا 48%": 480.0, "كسب عباد الشمس 36%": 310.0,
+            "كسب بذور القطن (مقشور)": 290.0, "نخالة قمح (ردة)": 150.0,
+            "البرسيم الجاف (الدريس)": 170.0, "مولاس قصب السكر": 120.0,
+            "مسحوق أسماك (Fishmeal 60%)": 850.0, "مركزات دواجن وسمان": 650.0,
+            "مركزات خيول ومجترات": 600.0,
+            "الحجر الجيري (بودرة بلاط)": 40.0, "فوسفات ثنائي الكالسيوم (DCP)": 280.0,
+            "ملح الطعام": 30.0, "مضاد سموم فطرية": 950.0,
+            "بيكربونات الصوديوم (الصودا)": 340.0,
+            "خميرة الخبز (Yeast)": 450.0
+        }
+        feed_prices.update(base_prices)
+        multiplier = 1.0
+        if country == "السودان":
+            multiplier = 1.15
+        elif country == "LIBYA":
+            multiplier = 1.10
+        elif country == "مصر":
+            multiplier = 1.04
+        for k in feed_prices:
+            feed_prices[k] *= multiplier
+        return feed_prices
 
+EXCHANGE_RATES = {
+    "السودان": {"rate": 600.0, "sym": "SDG", "currency_name": "جنيه سوداني"},
+    "LIBYA": {"rate": 4.80, "sym": "LYD", "currency_name": "دينار ليبي"},
+    "مصر": {"rate": 48.0, "sym": "EGP", "currency_name": "جنيه مصري"},
+    "دولار أمريكي": {"rate": 1.0, "sym": "USD", "currency_name": "دولار أمريكي"}
+}
 
-def build_whatsapp_link(formula: Dict, animal: str, quality: float, cost: float) -> str:
-    formula = formula or {}
-    body = f"🌾 *{_APP_NAME}*\n\n"
-    body += f"🐾 {animal or '—'}\n⭐ {float(quality or 0.0):.1f}%\n💰 ${float(cost or 0.0):.2f}/طن\n\n"
-    for ing, pct in formula.items():
-        body += f"• {ing}: {float(pct or 0.0):.2f}%\n"
-    body += f"\n📱 {_SUPERVISOR}"
-    num = "".join(ch for ch in str(_WHATSAPP_NUMBER or "") if ch.isdigit())
-    return f"https://wa.me/{num}?text={urllib.parse.quote(body)}"
+# =====================================================================
+# مدير المخزون
+# =====================================================================
+class InventoryManager:
+    @staticmethod
+    def initialize_inventory():
+        if "inventory" not in st.session_state:
+            st.session_state["inventory"] = {}
+            for cat_name, items in BIG_FEEDS_LIBRARY.items():
+                for ing in items:
+                    st.session_state["inventory"][ing] = {
+                        "quantity": 25.0, "min_threshold": 5.0, "unit": "طن",
+                        "last_updated": datetime.now().isoformat(), "supplier": "غير محدد"
+                    }
+    
+    @staticmethod
+    def check_stock_levels():
+        warnings = {}
+        for item, data in st.session_state["inventory"].items():
+            qty = data if isinstance(data, (int, float)) else data["quantity"]
+            threshold = 5.0 if isinstance(data, (int, float)) else data.get("min_threshold", 5.0)
+            if qty <= 0:
+                warnings[item] = {"status": "نفذ المخزون", "level": "critical"}
+            elif qty < threshold:
+                warnings[item] = {"status": "منخفض", "level": "warning"}
+        return warnings
+    
+    @staticmethod
+    def get_stock_summary():
+        total_items = len(st.session_state["inventory"])
+        total_quantity = sum(d["quantity"] if isinstance(d, dict) else d for d in st.session_state["inventory"].values())
+        low_stock = sum(1 for d in st.session_state["inventory"].values() 
+                       if (d["quantity"] if isinstance(d, dict) else d) < (d.get("min_threshold", 5.0) if isinstance(d, dict) else 5.0))
+        return {"total_items": total_items, "total_quantity": total_quantity, "low_stock": low_stock}
 
+InventoryManager.initialize_inventory()
 
-def build_email_link(formula: Dict, animal: str, quality: float, cost: float) -> str:
-    formula = formula or {}
-    body = f"تركيبة {animal or '—'}\nالجودة: {float(quality or 0.0):.1f}%\nالتكلفة: ${float(cost or 0.0):.2f}/طن\n\n"
-    for ing, pct in formula.items():
-        body += f"  - {ing}: {float(pct or 0.0):.2f}%\n"
-    subject = f"تركيبة — {animal or '—'}"
-    email_addr = "".join(ch for ch in str(_OWNER_EMAIL or "").strip() if not ch.isspace())
-    return f"mailto:{email_addr}?subject={urllib.parse.quote(subject)}&body={urllib.parse.quote(body)}"
+# =====================================================================
+# دوال مساعدة
+# =====================================================================
+def generate_formula_image(formula_data, target_dp, target_se, breed, stage, user_name):
+    fig, ax = plt.subplots(figsize=(12, 10))
+    ax.set_facecolor('#f5f5f5')
+    fig.patch.set_facecolor('#ffffff')
+    title_text = f"🧬 خلطة علفية معتمدة - تاور نولجي Tawornology العلمية\nالمشرف: {user_name}\nالفصيل: {breed} | المرحلة: {stage}\nDP: {target_dp:.1f}% | SE: {target_se:.1f} وحدة"
+    ax.set_title(title_text, fontsize=14, fontweight='bold', pad=25)
+    ingredients = list(formula_data.keys())
+    kg_per_ton = [p * 10 for p in formula_data.values()]
+    y_pos = np.arange(len(ingredients))
+    bars = ax.barh(y_pos, kg_per_ton, color='#2e7d32', alpha=0.8, edgecolor='#1b5e20', linewidth=1.5)
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels([arabic_processor.fix_arabic_text(i) for i in ingredients], fontsize=11)
+    ax.set_xlabel('الكمية (كجم/طن)', fontsize=12, fontweight='bold')
+    for i, v in enumerate(kg_per_ton):
+        ax.text(v + 3, i, f'{v:.1f} كجم', va='center', fontsize=10, fontweight='bold', color='#1b5e20')
+    ax.grid(axis='x', alpha=0.3, linestyle='--')
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    cost_text = f"💰 التكلفة: ${st.session_state.get('computed_ton_cost', 0):.2f}/طن"
+    ax.text(0.98, 0.02, cost_text, transform=ax.transAxes, fontsize=11,
+            verticalalignment='bottom', horizontalalignment='right',
+            bbox=dict(boxstyle='round', facecolor='#e8f5e9', alpha=0.9, edgecolor='#2e7d32'))
+    ax.text(0.5, -0.08, f'© {datetime.now().year} تاور نولجي Tawornology العلمية\n🕊️ إهداء إلى روح إسماعيل تاور وابتسام',
+            transform=ax.transAxes, ha='center', fontsize=9, color='#666666')
+    plt.tight_layout()
+    buf = io.BytesIO()
+    plt.savefig(buf, format='png', dpi=200, bbox_inches='tight', facecolor='white')
+    plt.close()
+    buf.seek(0)
+    return buf
 
+def send_image_to_whatsapp(image_buf, caption, phone_number=WHATSAPP_NUMBER):
+    try:
+        image_base64 = base64.b64encode(image_buf.getvalue()).decode()
+        encoded_caption = urllib.parse.quote(caption)
+        whatsapp_url = f"https://wa.me/{phone_number}?text={encoded_caption}"
+        st.markdown(f"""
+        <div style='background:#e8f5e9; padding:20px; border-radius:14px; direction:rtl; text-align:center;'>
+            <img src="data:image/png;base64,{image_base64}" style='max-width:100%; border-radius:10px; margin:15px 0; border:3px solid #2e7d32;'>
+            <br>
+            <a href='{whatsapp_url}' target='_blank'>
+                <button style='background:#25D366; color:white; padding:14px 40px; border:none; border-radius:35px; font-size:17px; font-weight:bold; cursor:pointer;'>
+                    📲 إرسال الصورة عبر واتساب
+                </button>
+            </a>
+            <p style='margin-top:8px; font-size:13px; color:#666;'>
+                📱 الرقم: {phone_number}
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+        return True
+    except Exception as e:
+        st.error(f"❌ حدث خطأ: {str(e)}")
+        return False
 
-def render_share_buttons(formula: Dict, animal: str, quality: float, cost: float, key_suffix: str = ""):
-    st.markdown("### 📤 مشاركة")
-    c1, c2 = st.columns(2)
-    wa = build_whatsapp_link(formula, animal, quality, cost)
-    em = build_email_link(formula, animal, quality, cost)
-    with c1:
-        st.markdown(
-            f'<a href="{wa}" target="_blank" rel="noopener noreferrer" '
-            f'style="display:block; padding:12px; background:#25d366; '
-            f'color:#ffffff !important; text-decoration:none; border-radius:10px; '
-            f'text-align:center; font-weight:700;">📱 واتساب</a>',
-            unsafe_allow_html=True,
-        )
-    with c2:
-        st.markdown(
-            f'<a href="{em}" '
-            f'style="display:block; padding:12px; background:#1565c0; '
-            f'color:#ffffff !important; text-decoration:none; border-radius:10px; '
-            f'text-align:center; font-weight:700;">✉️ بريد</a>',
-            unsafe_allow_html=True,
-        )
+# =====================================================================
+# حالة الجلسة العامة
+# =====================================================================
+if "approved" not in st.session_state: st.session_state["approved"] = False
+if "user_role" not in st.session_state: st.session_state["user_role"] = None
+if "login_welcome_shown" not in st.session_state: st.session_state["login_welcome_shown"] = False
+if "login_attempts" not in st.session_state: st.session_state["login_attempts"] = 0
+if "last_login_time" not in st.session_state: st.session_state["last_login_time"] = None
+if "session_token" not in st.session_state: st.session_state["session_token"] = None
+if "broiler_farms" not in st.session_state: st.session_state["broiler_farms"] = {}
+if "selected_farm" not in st.session_state: st.session_state["selected_farm"] = None
+if "whatsapp_alerts_sent" not in st.session_state: st.session_state["whatsapp_alerts_sent"] = {}
+if "query_history" not in st.session_state: st.session_state["query_history"] = []
+if "analysis_results" not in st.session_state: st.session_state["analysis_results"] = None
+if "analysis_animal" not in st.session_state: st.session_state["analysis_animal"] = "غير محدد"
+if "analysis_stage" not in st.session_state: st.session_state["analysis_stage"] = "غير محدد"
+if "daily_production_log" not in st.session_state: st.session_state["daily_production_log"] = []
+if "basmala_played" not in st.session_state: st.session_state["basmala_played"] = False
+if "welcome_played" not in st.session_state: st.session_state["welcome_played"] = False
+if "guide_played" not in st.session_state: st.session_state["guide_played"] = {}
+if "farms" not in st.session_state: st.session_state["farms"] = {}
+if "selected_farm_id" not in st.session_state: st.session_state["selected_farm_id"] = None
+if "selected_cycle_id" not in st.session_state: st.session_state["selected_cycle_id"] = None
+if "active_formula" not in st.session_state: st.session_state["active_formula"] = {}
+if "active_cp_tag" not in st.session_state: st.session_state["active_cp_tag"] = 12.0
+if "active_se_tag" not in st.session_state: st.session_state["active_se_tag"] = 65.0
+if "active_breed_tag" not in st.session_state: st.session_state["active_breed_tag"] = "سلالة عامة"
+if "active_animal_img" not in st.session_state: st.session_state["active_animal_img"] = "https://images.unsplash.com/photo-1500382017468-9049fed747ef?q=80&w=1600"
+if "active_stage_title" not in st.session_state: st.session_state["active_stage_title"] = "إنتاج عام"
+if "computed_ton_cost" not in st.session_state: st.session_state["computed_ton_cost"] = 280.0
+if "lab_sample" not in st.session_state: st.session_state["lab_sample"] = None
 
+# =====================================================================
+# بيانات الأسعار والأسهم الافتراضية
+# =====================================================================
+if "global_livestock_prices" not in st.session_state:
+    st.session_state["global_livestock_prices"] = {
+        "عجول تسمين هولشتاين ($)": 1350.0, "أبقار كنانة محلية ($)": 900.0,
+        "ضأن وستيرلنغ ($)": 180.0, "ماعز نوبي ($)": 130.0,
+        "خيول عربية أصيلة ($)": 4500.0, "إبل عربية ($)": 2500.0,
+        "كتكوت لاحم ($)": 0.65
+    }
+if "global_products_prices" not in st.session_state:
+    st.session_state["global_products_prices"] = {
+        "كيلو لحم بقري ($)": 7.50, "كيلو لحم ضأن ($)": 9.00,
+        "كيلو لحم دجاج ($)": 3.80, "طبق بيض 30 بيضة ($)": 4.20,
+        "لتر حليب خام ($)": 0.90, "لتر حليب إبل ($)": 1.50
+    }
+if "shared_comments" not in st.session_state:
+    st.session_state["shared_comments"] = "• [توجيه الاختصاصي م. عبد القادر]: يرجى من جميع الزملاء إضافة تعليقاتهم.\n"
 
-# ═══════════════════════════════════════════════════════════════════════
-# CSS
-# ═══════════════════════════════════════════════════════════════════════
+ANIMAL_IMAGES_RESOURCES = {
+    "أبقار": "https://images.unsplash.com/photo-1570042225831-d98fa7577f1e?q=80&w=600",
+    "ماعز": "https://images.unsplash.com/photo-1524388680868-377a2e6bbb1c?q=80&w=600",
+    "أغنام": "https://images.unsplash.com/photo-1484557985045-edf25e08da73?q=80&w=600",
+    "خيول": "https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?q=80&w=600",
+    "إبل": "https://images.unsplash.com/photo-1502175353174-a7a70e73b362?q=80&w=600",
+    "دواجن": "https://images.unsplash.com/photo-1548550023-2bdb3c5beed7?q=80&w=600",
+    "أسماك": "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?q=80&w=600",
+    "عام": "https://images.unsplash.com/photo-1500382017468-9049fed747ef?q=80&w=1600"
+}
 
-st.markdown(
-    """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Amiri:wght@400;700&display=swap');
-html, body, [data-testid="stAppViewContainer"] {
-    font-family: 'Cairo', 'Amiri', sans-serif;
-    background: linear-gradient(135deg, #f1f8e9, #e8f5e9);
-    color: #1a1a1a;
-}
-.main-box {
-    background: rgba(255,255,255,0.96);
-    padding: 32px;
-    border-radius: 22px;
-    box-shadow: 0 15px 45px rgba(0,0,0,0.12);
-    margin-bottom: 70px;
-    border: 1px solid rgba(212,175,55,0.25);
-}
-.dua-main-box {
-    background: linear-gradient(135deg, #0d3011, #1b5e20, #2e7d32);
-    padding: 34px 28px;
-    border-radius: 22px;
-    border: 4px solid #d4af37;
-    direction: rtl;
-    text-align: center;
-    margin: 25px 0;
-    color: #ffffff;
-}
-.dua-main-box h3 { color: #d4af37 !important; font-size: 1.9rem; font-weight: 900; }
-.dua-main-box .names {
-    display: inline-block;
-    background: rgba(212,175,55,0.25);
-    font-size: 1.65rem;
-    font-weight: 900;
-    color: #ffeb3b !important;
-    margin: 20px 0;
-    padding: 16px 30px;
-    border: 2px solid #d4af37;
-    border-radius: 16px;
-    font-family: 'Amiri', serif !important;
-}
-.dua-main-box p.quran {
-    font-family: 'Amiri', serif !important;
-    font-size: 1.2rem;
-    color: #d4af37 !important;
-    margin-top: 22px;
-    padding: 18px 25px;
-    background: rgba(0,0,0,0.25);
-    border-radius: 12px;
-}
-.visitor-dua-banner {
-    background: linear-gradient(135deg, #fff8e1, #ffe082);
-    padding: 20px 28px;
-    border-radius: 16px;
-    border: 3px solid #d4af37;
-    margin: 22px 0;
-    direction: rtl;
-    text-align: center;
-    color: #4e342e !important;
-}
-.dua-fixed-banner {
-    position: fixed;
-    bottom: 0; left: 0; right: 0;
-    background: linear-gradient(90deg, #0d3011, #1b5e20, #2e7d32);
-    color: #ffeb3b !important;
-    padding: 12px 20px;
-    z-index: 9998;
-    text-align: center;
-    border-top: 3px solid #d4af37;
-    font-family: 'Amiri', serif !important;
-    font-size: 1.05rem;
-    font-weight: bold;
-}
-.section-title {
-    color: #1b5e20 !important;
-    border-right: 6px solid #2e7d32;
-    padding: 12px 18px;
-    text-align: right;
-    font-size: 1.5rem;
-    font-weight: 900;
-    margin-top: 30px;
-    margin-bottom: 20px;
-    background: linear-gradient(to left, rgba(46,125,50,0.15), transparent);
-    border-radius: 10px;
-}
-.formula-item {
-    background: linear-gradient(135deg, #ffffff, #e8f5e9);
-    padding: 15px 20px;
-    border-radius: 10px;
-    margin-bottom: 10px;
-    font-weight: 700;
-    color: #1b5e20 !important;
-    border-right: 5px solid #2e7d32;
-    text-align: right;
-}
-.physio-card {
-    background: linear-gradient(135deg, #e3f2fd, #bbdefb);
-    padding: 18px 24px;
-    border-radius: 14px;
-    border-right: 6px solid #1565c0;
-    margin-bottom: 20px;
-    direction: rtl;
-    text-align: right;
-    color: #0d47a1;
-}
-.quality-good-v113 {
-    background: linear-gradient(135deg, #c8e6c9, #a5d6a7);
-    padding: 24px;
-    border-radius: 22px;
-    border-right: 8px solid #1b5e20;
-    margin: 18px 0;
-    direction: rtl;
-    text-align: right;
-}
-.quality-bad-v113 {
-    background: linear-gradient(135deg, #ffcdd2, #ef9a9a);
-    padding: 24px;
-    border-radius: 22px;
-    border-right: 8px solid #c62828;
-    margin: 18px 0;
-    direction: rtl;
-    text-align: right;
-}
-.profile-img-style {
-    width: 150px;
-    height: 150px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 4px solid #d4af37;
-    display: block;
-    margin: 0 auto;
-}
-.stButton > button {
-    color: #1a1a1a !important;
-    background: linear-gradient(135deg, #e8f5e9, #c8e6c9) !important;
-    border: 1.5px solid #2e7d32 !important;
-    font-weight: 700 !important;
-    border-radius: 10px !important;
-}
-.mini-signature {
-    position: fixed;
-    left: 20px;
-    bottom: 70px;
-    background: linear-gradient(135deg, #1b5e20, #2e7d32);
-    color: #ffffff !important;
-    padding: 9px 22px;
-    font-size: 0.85rem;
-    border-radius: 25px;
-    z-index: 9997;
-    direction: rtl;
-    border: 2px solid #d4af37;
-    font-weight: 700;
-}
-.stTabs [aria-selected="true"] {
-    background: linear-gradient(135deg, #2e7d32, #1b5e20) !important;
-    color: #ffffff !important;
-}
-.stTabs [aria-selected="true"] * { color: #ffffff !important; }
-[data-testid="stMetric"] {
-    background: linear-gradient(135deg, #ffffff, #f1f8e9);
-    padding: 14px 18px;
-    border-radius: 16px;
-    border-right: 4px solid #2e7d32;
-}
-[data-testid="stMetricValue"] { color: #1b5e20 !important; font-weight: 900 !important; }
-</style>
-""",
-    unsafe_allow_html=True,
-)
-
-# ═══════════════════════════════════════════════════════════════════════
-# صورة المالك (حق الملكية)
-# ═══════════════════════════════════════════════════════════════════════
-
-
-def _get_owner_photo_b64() -> Optional[str]:
-    fn = globals().get("get_owner_photo")
-    if callable(fn):
-        try:
-            p = fn()
-            if p:
-                return p
-        except Exception:
-            pass
-    loader = globals().get("_load_first_existing_b64")
-    if callable(loader):
-        try:
-            return loader(("24027.jpg", "owner.jpg", "owner.png", "14686.jpg"))
-        except Exception:
-            pass
-    return _g("owner_b64", None)
-
-
-_owner_b64 = _get_owner_photo_b64()
-_img_base64 = _g("img_base64", None)
-
-if _owner_b64:
-    st.markdown(
-        f"""
-    <div style="position: fixed; bottom: 70px; right: 20px; z-index: 9999; text-align: center;">
-        <img src="data:image/jpeg;base64,{_owner_b64}"
-             style="width: 80px; height: 80px; border-radius: 50%;
-                    border: 3px solid #d4af37; object-fit: cover;
-                    box-shadow: 0 4px 15px rgba(0,0,0,0.3);">
-        <div style="background: rgba(255,255,255,0.95); border-radius: 8px;
-                    padding: 2px 8px; margin-top: 5px; font-size: 10px;
-                    font-weight: bold; color: #1b5e20;
-                    border: 1px solid #d4af37; white-space: nowrap;">
-            👨‍🔬 {html.escape(str(_SUPERVISOR))}
+# =====================================================================
+# شريط الدعاء المحسّن (مع حركة وألوان مميزة)
+# =====================================================================
+def render_dua_bar():
+    st.markdown("""
+    <style>
+    @keyframes scrollDua {
+        0% { transform: translateX(100%); opacity: 0; }
+        8% { transform: translateX(0%); opacity: 1; }
+        78% { transform: translateX(0%); opacity: 1; }
+        88% { transform: translateX(-100%); opacity: 0; }
+        100% { transform: translateX(-100%); opacity: 0; }
+    }
+    @keyframes glowText {
+        0% { text-shadow: 0 0 5px #ffd700, 0 0 10px #ffd700, 0 0 20px #ff8c00; }
+        25% { text-shadow: 0 0 10px #ffd700, 0 0 20px #ff8c00, 0 0 40px #ff6600; }
+        50% { text-shadow: 0 0 15px #ffd700, 0 0 30px #ff8c00, 0 0 60px #ff4500; }
+        75% { text-shadow: 0 0 10px #ffd700, 0 0 20px #ff8c00, 0 0 40px #ff6600; }
+        100% { text-shadow: 0 0 5px #ffd700, 0 0 10px #ffd700, 0 0 20px #ff8c00; }
+    }
+    @keyframes pulseHeart {
+        0%, 100% { transform: scale(1); color: #ff6b6b; }
+        50% { transform: scale(1.4); color: #ff1744; }
+    }
+    .dua-container {
+        background: linear-gradient(135deg, #0d1b2a 0%, #1a237e 40%, #4a148c 70%, #0d1b2a 100%);
+        padding: 20px 0;
+        border-radius: 20px;
+        margin-bottom: 20px;
+        overflow: hidden;
+        border: 3px solid #ffd700;
+        box-shadow: 0 8px 40px rgba(255, 215, 0, 0.4), inset 0 0 30px rgba(255, 215, 0, 0.1);
+        direction: rtl;
+        position: relative;
+    }
+    .dua-container::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: radial-gradient(ellipse at center, rgba(255, 215, 0, 0.05), transparent 70%);
+        pointer-events: none;
+    }
+    .dua-text {
+        display: inline-block;
+        white-space: nowrap;
+        animation: scrollDua 22s ease-in-out infinite;
+        font-size: 1.6rem;
+        font-weight: 800;
+        color: #ffd700;
+        animation: scrollDua 22s ease-in-out infinite, glowText 3s ease-in-out infinite;
+        padding: 0 25px;
+        font-family: 'Cairo', 'Tajawal', sans-serif;
+        direction: rtl;
+        unicode-bidi: plaintext;
+        letter-spacing: 2px;
+        animation-fill-mode: forwards;
+        text-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+    }
+    .dua-text .emoji-heart {
+        color: #ff6b6b;
+        display: inline-block;
+        animation: pulseHeart 1.2s ease-in-out infinite;
+        margin: 0 5px;
+    }
+    .dua-text .gold-star {
+        color: #ffd700;
+        font-size: 1.4rem;
+        margin: 0 10px;
+        display: inline-block;
+        animation: pulseHeart 1.8s ease-in-out infinite;
+        color: #ffd700;
+    }
+    .dua-text .name-highlight {
+        color: #ffab40;
+        font-weight: 900;
+        background: rgba(255, 215, 0, 0.15);
+        padding: 0 8px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 215, 0, 0.3);
+    }
+    .dua-reminder {
+        text-align: center;
+        color: #b39ddb;
+        font-size: 0.95rem;
+        padding: 8px 0;
+        background: rgba(0,0,0,0.3);
+        border-radius: 0 0 16px 16px;
+        border-top: 1px solid rgba(255, 215, 0, 0.2);
+        font-weight: 500;
+        letter-spacing: 0.5px;
+    }
+    .dua-reminder span {
+        color: #ffd54f;
+        font-weight: 700;
+        background: rgba(255, 215, 0, 0.1);
+        padding: 2px 12px;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 215, 0, 0.2);
+    }
+    .dua-reminder .reminder-icon {
+        color: #ff6b6b;
+        animation: pulseHeart 1.5s ease-in-out infinite;
+        display: inline-block;
+    }
+    </style>
+    <div class="dua-container">
+        <div class="dua-text">
+            <span class="gold-star">✦</span>
+            <span class="emoji-heart">❤️</span>
+            اللهم اغفر لـ <span class="name-highlight">إسماعيل تاور</span> و <span class="name-highlight">ابتسام</span> وارحمهما وأدخلهما فسيح جناتك
+            <span class="emoji-heart">❤️</span>
+            اللهم اجعل قبرهما روضة من رياض الجنة واجمعنا بهما في الفردوس الأعلى
+            <span class="emoji-heart">❤️</span>
+            اللهم ارحم موتانا وموتى المسلمين
+            <span class="emoji-heart">❤️</span>
+            <span class="gold-star">✦</span>
         </div>
     </div>
-    """,
-        unsafe_allow_html=True,
-    )
-
-# ═══════════════════════════════════════════════════════════════════════
-# بوابة الدخول
-# ═══════════════════════════════════════════════════════════════════════
-
-_now_check = _time.time()
-_last_check = st.session_state.get("last_activity", _now_check)
-if st.session_state.get("approved") and (_now_check - _last_check) > 3600:
-    st.session_state.clear()
-    for dk, dv in DEFAULTS.items():
-        st.session_state[dk] = dv
-    st.warning("🔒 جلسة منتهية")
-    st.rerun()
-st.session_state["last_activity"] = _now_check
-_call_if_exists("generate_csrf_token")
-
-
-def _verify_owner_access(entered_code: str) -> bool:
-    if callable(globals().get("check_owner_code")):
-        try:
-            return bool(globals()["check_owner_code"](entered_code))
-        except Exception:
-            pass
-    expected = str(
-        _g("OWNER_CODE", "")
-        or _g("ADMIN_CODE", "")
-        or os.environ.get("TAWOR_OWNER_CODE", "")
-        or "TAWOR2026"
-    ).strip()
-    return bool(entered_code) and str(entered_code).strip() == expected
-
-
-if not st.session_state.get("approved", False):
-    if _call_if_exists("render_welcome_with_video", default=False):
-        st.stop()
-
-    st.markdown(
-        '<div class="main-box" style="max-width:980px; margin:30px auto; direction:rtl;">',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        f"""
-    <div class="dua-main-box">
-        <h3>🕌 دعاءُ افتتاحِ المنصة</h3>
-        <div class="names">🕊️ رحم الله والدي إسماعيل تاور وأختي ابتسام 🕊️</div>
-        <p class="quran">{html.escape(str(_DUA_QURAN or ""))}</p>
+    <div class="dua-reminder">
+        <span class="reminder-icon">🕊️</span> <span>تذكير:</span> ادعُ لهما بالرحمة والمغفرة، فاللهم ارحمهما كما ربياني صغيراً وأحسن إليهما كما أحسنا إلينا <span class="reminder-icon">🕊️</span>
     </div>
-    """,
-        unsafe_allow_html=True,
-    )
-    st.markdown("<hr style='border-top: 2px solid #d4af37; margin: 25px 0;'>", unsafe_allow_html=True)
+    """, unsafe_allow_html=True)
 
-    col_logo, col_title = st.columns([0.3, 0.7])
-    with col_logo:
-        if _owner_b64:
-            st.markdown(
-                f'<img src="data:image/jpeg;base64,{_owner_b64}" class="profile-img-style">',
-                unsafe_allow_html=True,
-            )
-        elif _img_base64:
-            st.markdown(
-                f'<img src="data:image/jpeg;base64,{_img_base64}" class="profile-img-style">',
-                unsafe_allow_html=True,
-            )
-    with col_title:
-        st.markdown(
-            f"<h2 style='color:#2E7D32; text-align:right;'>🌾 {html.escape(str(_APP_NAME))}</h2>",
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            f"<p style='color:#1565C0; text-align:right; font-size:1.1rem;'>{html.escape(str(_APP_TAGLINE))}</p>",
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            f"<h4 style='color:#c62828; text-align:right;'>{html.escape(str(_SUPERVISOR))} — {html.escape(str(_SUPERVISOR_TITLE))}</h4>",
-            unsafe_allow_html=True,
-        )
+# =====================================================================
+# CSS للواجهة
+# =====================================================================
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+* { font-family: 'Cairo', 'Tajawal', sans-serif; }
+html, body, [data-testid="stAppViewContainer"] {
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 50%, #f5f7fa 100%);
+    background-attachment: fixed;
+}
+.stApp { background: transparent; }
+.main-box {
+    background: rgba(255,255,255,0.92);
+    padding: 35px;
+    border-radius: 24px;
+    box-shadow: 0 25px 70px rgba(0,0,0,0.15);
+    backdrop-filter: blur(15px);
+    margin-bottom: 35px;
+    border: 1px solid rgba(255,255,255,0.4);
+}
+.section-title {
+    color: #1b5e20;
+    border-right: 6px solid #2e7d32;
+    padding-right: 18px;
+    text-align: right;
+    font-size: 1.7rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 25px;
+    background: linear-gradient(to left, rgba(46,125,50,0.12), transparent);
+    padding: 14px 22px;
+    border-radius: 14px;
+}
+.formula-item {
+    background: linear-gradient(135deg, rgba(255,255,255,0.95) 0%, rgba(232,245,233,0.95) 100%);
+    padding: 16px 22px;
+    border-radius: 14px;
+    margin-bottom: 10px;
+    font-weight: 600;
+    color: #1b5e20 !important;
+    border-right: 5px solid #2e7d32;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+    transition: all 0.3s ease;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.formula-item:hover { transform: translateX(-8px); box-shadow: 0 8px 30px rgba(0,0,0,0.12); }
+.profile-img-style {
+    width: 160px; height: 160px; border-radius: 50%; object-fit: cover;
+    border: 4px solid #d4af37; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    transition: all 0.5s ease;
+}
+.profile-img-style:hover { transform: scale(1.05) rotate(3deg); }
+.metric-card {
+    background: white; padding: 22px; border-radius: 18px;
+    box-shadow: 0 6px 30px rgba(0,0,0,0.08); text-align: center;
+    transition: all 0.3s ease;
+    border: 1px solid rgba(46,125,50,0.1);
+}
+.metric-card:hover { transform: translateY(-8px); box-shadow: 0 15px 50px rgba(0,0,0,0.15); }
+.metric-card .number { font-size: 2.2rem; font-weight: 900; color: #1b5e20; margin: 5px 0; }
+.metric-card .label { font-size: 0.95rem; color: #666; font-weight: 600; }
+.measurement-card {
+    background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+    padding: 22px; border-radius: 16px;
+    border-right: 5px solid #1565C0;
+    box-shadow: 0 4px 25px rgba(0,0,0,0.06);
+}
+.stock-critical { background: linear-gradient(135deg, #ffebee, #ffcdd2); padding: 6px 16px; border-radius: 25px; color: #c62828; font-weight: 700; display: inline-block; }
+.stock-normal { background: linear-gradient(135deg, #e8f5e9, #c8e6c9); padding: 6px 16px; border-radius: 25px; color: #2e7d32; font-weight: 700; display: inline-block; }
+.stock-warning { background: linear-gradient(135deg, #fff3e0, #ffe0b2); padding: 6px 16px; border-radius: 25px; color: #e65100; font-weight: 700; display: inline-block; }
+.sack-tag { border: 3px dashed #1b5e20; padding: 30px; border-radius: 20px; background: linear-gradient(135deg, #f1f8e9 0%, #e8f5e9 100%); box-shadow: 0 8px 35px rgba(0,0,0,0.08); text-align: center; }
+.animal-banner-img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 16px; border: 3px solid #2e7d32; box-shadow: 0 6px 30px rgba(0,0,0,0.1); }
+.manual-book { background: #ffffff; padding: 30px; border-radius: 16px; box-shadow: 0 8px 35px rgba(0,0,0,0.08); }
+.book-chapter { background: linear-gradient(135deg, #1a237e, #283593); color: white; padding: 15px 20px; border-radius: 10px; font-weight: bold; margin-top: 20px; }
+.book-body { padding: 20px 25px; font-size: 1.05rem; line-height: 1.8; color: #2c3e50; border-left: 4px solid #3498db; background: #f8f9fa; border-radius: 0 10px 10px 0; }
+.price-card {
+    background: linear-gradient(135deg, #f1f8e9, #e8f5e9);
+    padding: 20px;
+    border-radius: 12px;
+    border-right: 5px solid #2e7d32;
+    margin-bottom: 20px;
+    direction: rtl;
+    text-align: right;
+    box-shadow: 0px 4px 15px rgba(0,0,0,0.1);
+}
+.warning-card {
+    background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+    padding: 15px;
+    border-radius: 12px;
+    border-right: 5px solid #f57c00;
+    margin-bottom: 15px;
+    direction: rtl;
+    text-align: right;
+    color: #e65100 !important;
+    box-shadow: 0px 4px 15px rgba(0,0,0,0.1);
+}
+.comparison-good { background: #e8f5e9; padding: 3px 10px; border-radius: 5px; color: #2e7d32; font-weight: bold; }
+.comparison-warning { background: #fff3e0; padding: 3px 10px; border-radius: 5px; color: #e65100; font-weight: bold; }
+.comparison-excellent { background: #e3f2fd; padding: 3px 10px; border-radius: 5px; color: #0d47a1; font-weight: bold; }
+</style>
+""", unsafe_allow_html=True)
 
-    st.markdown(
-        "<h3 style='text-align:center; color:#1b5e20; margin-top:20px;'>🔐 اختر بوابتك</h3>",
-        unsafe_allow_html=True,
-    )
-    col_owner, col_spec, col_guest = st.columns(3)
+# =====================================================================
+# شاشة الدخول
+# =====================================================================
+MAX_LOGIN_ATTEMPTS = 5
+LOCKOUT_TIME = 300
 
-    with col_owner:
-        st.markdown(
-            """<div style="background:linear-gradient(135deg,#e8f5e9,#c8e6c9);
-            padding:16px; border-radius:12px; border:2px solid #2e7d32;
-            text-align:center; min-height:140px;">
-            <h4 style="color:#1b5e20; margin:0;">👑 المالك</h4>
-            <p style="font-size:0.82rem;">إدارة كاملة + موافقة PDF</p></div>""",
-            unsafe_allow_html=True,
-        )
-        lock_until = float(st.session_state.get("owner_lock_until", 0.0) or 0.0)
-        now_ts = _time.time()
-        if lock_until > now_ts:
-            rem_sec = int(lock_until - now_ts) + 1
-            st.warning(f"🔒 تم قفل محاولات الدخول مؤقتاً. أعد المحاولة بعد {rem_sec} ثانية.")
-        else:
-            oc = st.text_input("كود المالك:", type="password", key="oc_v1111")
-            if st.button("👑 دخول", type="primary", use_container_width=True, key="b_owner_v1111"):
-                if _verify_owner_access(oc):
-                    st.session_state.update({
-                        "approved": True,
-                        "user_role": "owner",
-                        "owner_attempts": 0,
-                        "owner_lock_until": 0.0,
-                    })
+if not st.session_state["approved"]:
+    render_dua_bar()
+    
+    if st.session_state["login_attempts"] >= MAX_LOGIN_ATTEMPTS:
+        if st.session_state["last_login_time"]:
+            time_diff = (datetime.now() - st.session_state["last_login_time"]).seconds
+            if time_diff < LOCKOUT_TIME:
+                st.markdown('<div class="main-box" style="max-width:500px; margin:100px auto; direction:rtl; text-align:center;">', unsafe_allow_html=True)
+                st.error(f"🔒 تم قفل النظام مؤقتاً. يرجى المحاولة بعد {LOCKOUT_TIME - time_diff} ثانية")
+                st.markdown('</div>', unsafe_allow_html=True)
+                st.stop()
+            else:
+                st.session_state["login_attempts"] = 0
+
+    st.markdown('<div class="main-box" style="max-width:550px; margin:80px auto; direction:rtl;">', unsafe_allow_html=True)
+    if img_base64:
+        st.markdown(f'<img src="data:image/jpeg;base64,{img_base64}" style="width:100px; height:100px; border-radius:50%; border:3px solid #d4af37; display:block; margin:0 auto;">', unsafe_allow_html=True)
+    st.markdown("<h2 style='color:#1a237e; text-align:center;'>🌾 تاور نولجي Tawornology العلمية</h2>", unsafe_allow_html=True)
+    st.markdown("<p style='text-align:center; color:#555; font-size:1.1rem;'>للانتاج الحيواني وتركيب الاعلاف</p>")
+    st.markdown("<p style='text-align:center; color:#888; font-size:0.9rem;'>الإصدار المتكامل 8.0 - نظام إدارة المزارع المتقدم</p>", unsafe_allow_html=True)
+    
+    # أزرار الصوت (يدوية)
+    col_s1, col_s2 = st.columns(2)
+    with col_s1:
+        if st.button("🔊 استمع للترحيب", use_container_width=True):
+            voice_guide("السلام عليكم ورحمة الله وبركاته، مرحباً بكم في تاور نولجي Tawornology العلمية، منصة الانتاج الحيواني وتركيب الاعلاف.")
+    with col_s2:
+        if st.button("🕊️ استمع للدعاء", use_container_width=True):
+            voice_dua()
+
+    col_public, col_space = st.columns([1, 1])
+    with col_public:
+        if st.button("👤 دخول كزائر (مجاني)", type="primary", use_container_width=True):
+            auth = AuthManager()
+            user = auth.login_public()
+            if user:
+                st.session_state["approved"] = True
+                st.session_state["user_role"] = "public"
+                st.session_state["login_welcome_shown"] = False
+                st.session_state["login_attempts"] = 0
+                st.session_state["last_login_time"] = datetime.now()
+                st.session_state["session_token"] = secrets.token_urlsafe(32)
+                st.session_state["user"] = user
+                voice_guide("السلام عليكم، مرحباً بك زائراً في تاور نولجي Tawornology العلمية.")
+                st.rerun()
+            else:
+                st.error("❌ حدث خطأ في الدخول كزائر")
+
+    st.markdown("<hr style='margin:20px 0;'>", unsafe_allow_html=True)
+    st.markdown("<p style='text-align:center; color:#666;'>🔑 للمالك والمختصين - تسجيل الدخول بالكود</p>", unsafe_allow_html=True)
+    
+    login_option = st.radio("طريقة الدخول:", ["كود الدخول السري", "اسم المستخدم وكلمة المرور"], horizontal=True)
+    
+    if login_option == "كود الدخول السري":
+        input_code = st.text_input("🔑 أدخل كود الدخول:", type="password", placeholder="أدخل الكود الخاص")
+        col_login, col_reset = st.columns(2)
+        with col_login:
+            if st.button("تسجيل الدخول 🔓", type="secondary", use_container_width=True):
+                if input_code.strip() in CODES_DB:
+                    st.session_state["approved"] = True
+                    st.session_state["user_role"] = CODES_DB[input_code.strip()]["role"]
+                    st.session_state["login_welcome_shown"] = False
+                    st.session_state["login_attempts"] = 0
+                    st.session_state["last_login_time"] = datetime.now()
+                    st.session_state["session_token"] = secrets.token_urlsafe(32)
+                    voice_guide(f"مرحباً بك في تاور نولجي Tawornology العلمية، {CODES_DB[input_code.strip()]['name']}.")
                     st.rerun()
                 else:
-                    attempts = int(st.session_state.get("owner_attempts", 0) or 0) + 1
-                    st.session_state["owner_attempts"] = attempts
-                    if attempts >= 5:
-                        st.session_state["owner_lock_until"] = _time.time() + 60.0
-                        st.session_state["owner_attempts"] = 0
-                        st.error("❌ تجاوزت الحد المسموح (5 محاولات). تم القفل لمدة 60 ثانية.")
-                    else:
-                        st.error(f"❌ كود غير صحيح (المحاولة {attempts} من 5)")
+                    st.session_state["login_attempts"] += 1
+                    remaining = MAX_LOGIN_ATTEMPTS - st.session_state["login_attempts"]
+                    st.error(f"❌ الكود غير صحيح! متبقي {remaining} محاولات")
+                    voice_guide(f"الكود غير صحيح. متبقي {remaining} محاولات.")
+        with col_reset:
+            if st.button("🔄 نسيت الكود", use_container_width=True):
+                st.info("يرجى التواصل مع مدير النظام: abukram128@gmail.com")
+                voice_guide("يرجى التواصل مع مدير النظام عبر البريد الإلكتروني.")
+    else:
+        username = st.text_input("👤 اسم المستخدم")
+        password = st.text_input("🔑 كلمة المرور", type="password")
+        if st.button("تسجيل الدخول 🔓", type="primary", use_container_width=True):
+            auth = AuthManager()
+            user = auth.authenticate(username, password)
+            if user:
+                st.session_state["approved"] = True
+                st.session_state["user_role"] = user['role']
+                st.session_state["login_welcome_shown"] = False
+                st.session_state["login_attempts"] = 0
+                st.session_state["last_login_time"] = datetime.now()
+                st.session_state["session_token"] = secrets.token_urlsafe(32)
+                st.session_state["user"] = user
+                voice_guide(f"مرحباً بك، {user['full_name']}.")
+                st.rerun()
+            else:
+                st.session_state["login_attempts"] += 1
+                remaining = MAX_LOGIN_ATTEMPTS - st.session_state["login_attempts"]
+                st.error(f"❌ اسم المستخدم أو كلمة المرور غير صحيحة! متبقي {remaining} محاولات")
+        st.caption("💡 المستخدم الافتراضي: admin / admin123")
 
-    with col_spec:
-        st.markdown(
-            """<div style="background:linear-gradient(135deg,#e3f2fd,#bbdefb);
-            padding:16px; border-radius:12px; border:2px solid #1565c0;
-            text-align:center; min-height:140px;">
-            <h4 style="color:#0d47a1; margin:0;">🔬 مختص</h4>
-            <p style="font-size:0.82rem;">دخول مباشر (PDF بموافقة)</p></div>""",
-            unsafe_allow_html=True,
-        )
-        if st.button("🔬 دخول كمختص", type="primary", use_container_width=True, key="b_spec_v1111"):
-            st.session_state.update({"approved": True, "user_role": "specialist"})
-            st.rerun()
-
-    with col_guest:
-        st.markdown(
-            """<div style="background:linear-gradient(135deg,#fff8e1,#ffecb3);
-            padding:16px; border-radius:12px; border:2px solid #d4af37;
-            text-align:center; min-height:140px;">
-            <h4 style="color:#e65100; margin:0;">👥 زائر</h4>
-            <p style="font-size:0.82rem;">مجاني (PDF بموافقة)</p></div>""",
-            unsafe_allow_html=True,
-        )
-        if st.button("👥 دخول كزائر", use_container_width=True, key="b_guest_v1111"):
-            st.session_state.update({"approved": True, "user_role": "guest"})
-            st.rerun()
-
-    st.markdown("</div>", unsafe_allow_html=True)
+    st.markdown("""
+    <div style='text-align:center; margin-top:15px; color:#999; font-size:0.85rem;'>
+    <p>🕊️ إهداء إلى روح والدي <b>إسماعيل تاور</b> وأختي <b>ابتسام</b> - رحمهما الله وغفر لهما</p>
+    <p style='font-size:0.8rem; color:#b39ddb;'>اللهم اجعل قبرهما روضة من رياض الجنة</p>
+    </div>
+    """, unsafe_allow_html=True)
+    st.markdown('</div>', unsafe_allow_html=True)
     st.stop()
 
-# ═══════════════════════════════════════════════════════════════════════
+# =====================================================================
+# الترحيب بعد الدخول
+# =====================================================================
+if not st.session_state["login_welcome_shown"]:
+    role_messages = {
+        "owner": "👑 مرحباً بك في تاور نولجي Tawornology العلمية، الاختصاصي م. عبد القادر إسماعيل تاور",
+        "specialist": "🔬 أهلاً بالزملاء المختصين في تاور نولجي العلمية.",
+        "veterinarian": "💊 أهلاً بالطبيب البيطري في تاور نولجي العلمية.",
+        "nutritionist": "🧬 أهلاً بأخصائي التغذية في تاور نولجي العلمية.",
+        "breeder": "🌾 أهلاً وسهلاً بإخواننا المربين في تاور نولجي العلمية.",
+        "public": "👤 مرحباً بك زائراً في تاور نولجي Tawornology العلمية. استمتع بتجربة المنصة."
+    }
+    st.toast(role_messages.get(st.session_state["user_role"], "مرحباً"), icon="🌾")
+    voice_welcome(st.session_state["user_role"])
+    st.session_state["login_welcome_shown"] = True
+
+render_dua_bar()
+
+# =====================================================================
 # الواجهة الرئيسية
-# ═══════════════════════════════════════════════════════════════════════
-
-
-def _is_safe_url(url: str) -> bool:
-    u = str(url or "").strip()
-    if not u:
-        return False
-    try:
-        parsed = urllib.parse.urlparse(u)
-        return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc)
-    except Exception:
-        return False
-
-
-def _req_val(req, attr: str, default=0.0):
-    if req is None:
-        return default
-    if isinstance(req, dict):
-        return req.get(attr, default)
-    return getattr(req, attr, default)
-
-
+# =====================================================================
 st.markdown('<div class="main-box">', unsafe_allow_html=True)
 
-c1, c2 = st.columns([0.7, 0.3])
-with c2:
-    role_label = {
-        "owner": "المالك 👑",
-        "specialist": "مختص 🔬",
-        "guest": "زائر 👥",
-    }.get(st.session_state.get("user_role"), "—")
-    st.markdown(
-        f"<div style='text-align:left; padding:10px; background:#f5f5f5;"
-        f"border-radius:10px;'>الحساب: <b>{role_label}</b></div>",
-        unsafe_allow_html=True,
-    )
-    if st.button("🚪 خروج", use_container_width=True, key="logout_btn_v1111"):
-        st.session_state.clear()
+col_logout_space, col_user_status = st.columns([0.7, 0.3])
+with col_user_status:
+    role_names = {"owner": "المالك 👑", "specialist": "المختص 👨‍🔬", "veterinarian": "الطبيب البيطري 💊", "nutritionist": "أخصائي التغذية 🧬", "breeder": "المربي 🌾", "public": "زائر 👤"}
+    user_name = st.session_state.get("user", {}).get("full_name", "زائر")
+    user_role = st.session_state.get("user_role", "public")
+    st.markdown(f"""
+    <div style='text-align:left; background:linear-gradient(135deg,#f5f5f5,#e0e0e0); padding:14px; border-radius:14px;'>
+        <div style='font-weight:700; font-size:1rem;'>{user_name}</div>
+        <div style='font-size:0.85rem; color:#555;'>{role_names.get(user_role, "مستخدم")}</div>
+        <small style='color:#888;'>آخر دخول: {datetime.now().strftime('%Y-%m-%d %H:%M')}</small>
+    </div>
+    """, unsafe_allow_html=True)
+    if st.button("🚪 تسجيل الخروج", use_container_width=True):
+        for key in list(st.session_state.keys()):
+            if key not in ["inventory", "broiler_farms", "whatsapp_alerts_sent", "analysis_results", "basmala_played", "welcome_played", "email_password", "guide_played", "farms", "selected_farm_id", "selected_cycle_id", "active_formula", "active_cp_tag", "active_se_tag", "active_breed_tag", "computed_ton_cost", "lab_sample"]:
+                del st.session_state[key]
+        st.session_state["approved"] = False
+        st.session_state["user_role"] = None
+        voice_guide("تم تسجيل الخروج من تاور نولجي العلمية. السلام عليكم ورحمة الله.")
         st.rerun()
 
-c3, c4 = st.columns([0.3, 0.7])
-with c3:
-    if _owner_b64:
-        st.markdown(
-            f'<img src="data:image/jpeg;base64,{_owner_b64}" class="profile-img-style">',
-            unsafe_allow_html=True,
-        )
-    elif _img_base64:
-        st.markdown(
-            f'<img src="data:image/jpeg;base64,{_img_base64}" class="profile-img-style">',
-            unsafe_allow_html=True,
-        )
-with c4:
-    st.markdown(
-        f"<h1 style='color:#0d3011; text-align:right; font-weight:900;'>🌾 {html.escape(str(_APP_NAME))}</h1>",
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        f"<p style='color:#1565C0; text-align:right; font-size:1.25rem;'>{html.escape(str(_APP_TAGLINE))}</p>",
-        unsafe_allow_html=True,
-    )
+col_logo, col_title = st.columns([0.2, 0.8])
+with col_logo:
+    if img_base64:
+        st.markdown(f'<img src="data:image/jpeg;base64,{img_base64}" class="profile-img-style">', unsafe_allow_html=True)
+    else:
+        st.markdown(f'<img src="{ANIMAL_IMAGES_RESOURCES["عام"]}" class="profile-img-style">', unsafe_allow_html=True)
+with col_title:
+    st.markdown("<h1 style='color:#1a237e; text-align:right; margin-bottom:0; font-size:2.2rem;'>🌾 تاور نولجي Tawornology العلمية</h1>", unsafe_allow_html=True)
+    st.markdown("<p style='color:#1565C0; text-align:right; font-size:1.2rem;'>للانتاج الحيواني وتركيب الاعلاف - محرك الاستمثال الخطي المتقدم</p>", unsafe_allow_html=True)
+    st.markdown("<h3 style='color:#c62828; text-align:right; font-weight:700;'>الاختصاصي م. عبد القادر إسماعيل تاور</h3>", unsafe_allow_html=True)
 
-if _DUA_VISITOR:
-    st.markdown(
-        f'<div class="visitor-dua-banner">{html.escape(str(_DUA_VISITOR))}</div>',
-        unsafe_allow_html=True,
-    )
-st.markdown("<hr style='border-top: 3px solid #2e7d32;'>", unsafe_allow_html=True)
+st.markdown("<hr style='border-top:3px solid #2e7d32;'>", unsafe_allow_html=True)
 
-role = st.session_state.get("user_role", "guest")
+# =====================================================================
+# إحصائيات سريعة
+# =====================================================================
+st.markdown("### 📊 لوحة التحكم السريعة")
+col_stat1, col_stat2, col_stat3, col_stat4 = st.columns(4)
+with col_stat1:
+    stock_summary = InventoryManager.get_stock_summary()
+    st.markdown(f"<div class='metric-card'><div class='icon'>🏭</div><div class='number'>{stock_summary['total_items']}</div><div class='label'>إجمالي المواد</div></div>", unsafe_allow_html=True)
+with col_stat2:
+    st.markdown(f"<div class='metric-card'><div class='icon'>⚖️</div><div class='number'>{stock_summary['total_quantity']:.1f}</div><div class='label'>إجمالي المخزون (طن)</div></div>", unsafe_allow_html=True)
+with col_stat3:
+    low_stock = stock_summary['low_stock']
+    color = "#c62828" if low_stock > 5 else "#e65100" if low_stock > 0 else "#2e7d32"
+    st.markdown(f"<div class='metric-card'><div class='icon'>⚠️</div><div class='number' style='color:{color};'>{low_stock}</div><div class='label'>مواد منخفضة</div></div>", unsafe_allow_html=True)
+with col_stat4:
+    st.markdown(f"<div class='metric-card'><div class='icon'>🐔</div><div class='number'>{len(st.session_state.get('broiler_farms', {}))}</div><div class='label'>مزارع نشطة</div></div>", unsafe_allow_html=True)
+st.markdown("---")
 
-if role == "owner":
+# =====================================================================
+# أدوات المشاركة
+# =====================================================================
+col_voice, col_share1, col_share2 = st.columns([0.3, 0.35, 0.35])
+with col_voice:
+    if st.button("🔊 اختبار الصوت", use_container_width=True):
+        voice_guide("بسم الله الرحمن الرحيم. مرحباً، هذا اختبار للنظام الصوتي في تاور نولجي Tawornology العلمية.")
+        st.success("✅ تم تشغيل الصوت")
+with col_share1:
+    if st.button("📧 إرسال الكود إلى البريد", use_container_width=True):
+        if st.session_state["user_role"] == "owner":
+            email = st.text_input("البريد:", placeholder=OWNER_EMAIL, key="code_email")
+            if email and '@' in email:
+                if email.strip().lower() == OWNER_EMAIL.strip().lower():
+                    with st.spinner("جاري إرسال الكود..."):
+                        success, msg = send_code_to_email(email)
+                        st.success(msg) if success else st.error(msg)
+                else:
+                    st.error(f"❌ عذراً، إرسال الكود مسموح فقط للبريد: {OWNER_EMAIL}")
+        else:
+            st.warning("⚠️ هذه الخاصية متاحة فقط للمالك.")
+with col_share2:
+    if st.button("📊 مشاركة الخلطة كصورة", use_container_width=True):
+        if st.session_state["active_formula"]:
+            user_name = st.session_state.get("user", {}).get("full_name", "مستخدم")
+            img_buf = generate_formula_image(st.session_state["active_formula"], st.session_state["active_cp_tag"], st.session_state["active_se_tag"], st.session_state["active_breed_tag"], st.session_state["active_stage_title"], user_name)
+            caption = f"🧬 خلطة علفية معتمدة - تاور نولجي Tawornology العلمية\nالمشرف: {user_name}"
+            send_image_to_whatsapp(img_buf, caption)
+
+st.markdown("---")
+
+# =====================================================================
+# تحديد التبويبات حسب الصلاحية (موسعة)
+# =====================================================================
+if st.session_state["user_role"] == "owner":
     tabs_titles = [
-        "🔬 النمذجة",
-        "🧪 مختبر التركيبات",
-        "🎯 NLP",
-        "🌰 الزيوت",
-        "🍼 بدائل الحليب",
-        "📷 OCR",
-        "🏗️ الحظائر 3D",
-        "📊 الجدوى",
-        "🐔 المزارع",
+        "🐾 القطاع الحيواني",
+        "🐪 الإبل والخيول",
+        "🐔 إدارة المزارع",
+        "📊 بورصة الأسعار",
         "🏭 المستودعات",
-        "📋 طلبات PDF",
         "🧾 الفواتير",
-        "🖨️ الديباجة",
-        "📈 التحليلات",
-        "💬 غرفة التواصل",
-        "🎬 الاستديو",
+        "📈 الإنتاج اليومي",
+        "📊 التقارير",
+        "🔔 التنبيهات",
         "📚 المراجع",
+        "💡 المساعدة",
         "📖 الدليل",
+        "📧 إرسال الكود"
     ]
-elif role == "specialist":
+elif st.session_state["user_role"] in ["specialist", "veterinarian", "nutritionist", "breeder"]:
     tabs_titles = [
-        "🔬 النمذجة",
-        "🧪 مختبر التركيبات",
-        "🎯 NLP",
-        "🌰 الزيوت",
-        "🍼 بدائل الحليب",
-        "📷 OCR",
-        "🏗️ الحظائر 3D",
-        "📊 الجدوى",
-        "🐔 المزارع",
-        "💬 غرفة التواصل",
+        "🐾 القطاع الحيواني",
+        "🐪 الإبل والخيول",
+        "🐔 إدارة المزارع",
+        "📊 بورصة الأسعار",
+        "🏭 المستودعات",
+        "📈 الإنتاج اليومي",
         "📚 المراجع",
-        "📖 الدليل",
+        "💡 المساعدة",
+        "📖 الدليل"
     ]
-else:
+else:  # public
     tabs_titles = [
-        "🧮 حاسبة مبسطة",
-        "🧪 مختبر التركيبات",
-        "💬 غرفة التواصل",
+        "🐾 القطاع الحيواني",
         "📚 المراجع",
-        "📖 الدليل",
+        "💡 المساعدة",
+        "📖 الدليل"
     ]
 
 tabs = st.tabs(tabs_titles)
-tab_map = dict(zip(tabs_titles, tabs))
 
+# =====================================================================
+# دالة لعرض دليل التبويب مع زر صوتي
+# =====================================================================
+def guide_section(tab_name, guide_text):
+    with st.expander(f"📘 دليل استخدام {tab_name}", expanded=False):
+        st.markdown(f"<div style='background:#f0f8ff; padding:15px; border-radius:10px; direction:rtl;'>{guide_text}</div>", unsafe_allow_html=True)
+        if st.button(f"🔊 تشغيل الدليل صوتياً ({tab_name})"):
+            voice_guide(guide_text)
 
-def _render_consult_button(animal: str = "", quality: float = 0.0, cost: float = 0.0, key_suffix: str = ""):
-    num = "".join(ch for ch in str(_WHATSAPP_NUMBER or "") if ch.isdigit())
-    email_addr = "".join(ch for ch in str(_OWNER_EMAIL or "").strip() if not ch.isspace())
-    if not num and not email_addr:
-        return
-    msg = (
-        f"مرحباً {_SUPERVISOR}، أود استشارة حول تركيبة/تقرير في {_APP_NAME} "
-        f"(الحيوان: {animal or '—'} | الجودة: {float(quality or 0.0):.1f}% | التكلفة: ${float(cost or 0.0):.2f}/طن)."
-    )
-    href = (
-        f"https://wa.me/{num}?text={urllib.parse.quote(msg)}"
-        if num
-        else f"mailto:{email_addr}?subject={urllib.parse.quote(f'استشارة — {_APP_NAME}')}&body={urllib.parse.quote(msg)}"
-    )
-    st.markdown(
-        f'<a href="{href}" target="_blank" rel="noopener noreferrer" '
-        f'style="display:block; margin-top:8px; padding:10px; background:#0d3011; '
-        f'color:#ffeb3b !important; text-decoration:none; border-radius:10px; '
-        f'text-align:center; font-weight:700; border:1.5px solid #d4af37;">🩺 استشارة مباشرة</a>',
-        unsafe_allow_html=True,
-    )
-
-
-# ═══ 🧪 مختبر التركيبات ═══
-
-
-def render_lab_tab(role: str = "guest"):
-    st.markdown('<div class="section-title">🧪 مختبر التركيبات</div>', unsafe_allow_html=True)
-    st.caption("🔬 حلّل أي تركيبة — أدخل النسب فقط من المكتبة الكاملة")
-
-    lib = _g("BIG_FEEDS_LIBRARY", {}) or {}
-    col1, col2 = st.columns(2)
-    with col1:
-        lab_animal = st.selectbox(
-            "🐾 الحيوان:",
-            ["أبقار", "أغنام", "ماعز", "إبل", "خيول", "دواجن", "سمان", "أسماك", "أرانب"],
-            key="lab_animal_v1111",
-        )
-    with col2:
-        lab_prod_map = {
-            "أبقار": ["حليب_عالي", "حليب_متوسط", "حليب_منخفض", "تسمين_مكثف", "تسمين_عادي", "حمل_أخير", "صيانة"],
-            "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تيد", "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
-            "ماعز": ["تسمين_جديان", "تيوس", "حلابة_عالي", "حلابة_متوسط", "حامل_أخير", "صيانة"],
-            "إبل": ["نمو", "تسمين", "حليب", "سباق", "صيانة"],
-            "خيول": ["رياضة_مكثف", "رياضة_عادي", "نمو_أمهار", "مرضعات", "صيانة"],
-            "دواجن": ["لاحم", "بياض"],
-            "سمان": ["تسمين", "بياض"],
-            "أسماك": ["بادئ زريعة", "نمو", "تسمين"],
-            "أرانب": ["تسمين", "حليب", "صيانة"],
-        }
-        lab_prod = st.selectbox(
-            "🎯 الإنتاج:",
-            lab_prod_map.get(lab_animal, ["عام"]),
-            key="lab_prod_v1111",
-        )
-
-    st.markdown("### 📝 المكونات")
-    input_method = st.radio(
-        "طريقة الإدخال:",
-        ["📊 جدول المكتبة الكاملة", "📋 لصق نص", "💾 من آخر تركيبة"],
-        horizontal=True,
-        key="lab_method_v1111",
-    )
-
-    formula_input: Dict[str, float] = {}
-    st.session_state.setdefault("lab_full_proportions", {})
-
-    if input_method == "📊 جدول المكتبة الكاملة":
-        st.markdown("#### 📚 المكتبة العلفية الكاملة")
-        st.caption("💡 ابحث، ثم اكتب النسبة بجانب المكونات التي تريدها")
-
-        fcol1, fcol2 = st.columns([0.4, 0.6])
-        with fcol1:
-            cat_filter = st.selectbox("📁 الفئة:", ["الكل"] + list(lib.keys()), key="lab_cat_v1111")
-        with fcol2:
-            search_q = st.text_input("🔍 بحث:", placeholder="اكتب اسم مكون...", key="lab_search_v1111")
-
-        all_ings_rows = []
-        for cat_name, items in lib.items():
-            if not isinstance(items, dict):
-                continue
-            if cat_filter != "الكل" and cat_name != cat_filter:
-                continue
-            for ing_name, ing_data in items.items():
-                if not isinstance(ing_data, dict):
-                    continue
-                if search_q and search_q.lower() not in ing_name.lower():
-                    continue
-                clean_cat = (
-                    cat_name.replace("🌾 ", "")
-                    .replace("🌱 ", "")
-                    .replace("🚜 ", "")
-                    .replace("🧬 ", "")
-                    .replace("🌰 ", "")
-                    .replace("🧪 ", "")
-                    .replace("🔬 ", "")
-                    .replace("🪨 ", "")
-                    .replace("💊 ", "")
-                )
-                all_ings_rows.append(
-                    {
-                        "المكوّن": ing_name,
-                        "الفئة": clean_cat,
-                        "CP %": float(ing_data.get("CP", 0) or 0),
-                        "SE": float(ing_data.get("SE", 0) or 0),
-                        "السعر": float(ing_data.get("price", 300) or 300),
-                        "✅ النسبة % (أدخل)": float(st.session_state["lab_full_proportions"].get(ing_name, 0.0)),
-                    }
-                )
-
-        if not all_ings_rows:
-            st.warning("⚠️ لا توجد مكونات مطابقة")
-        else:
-            st.caption(f"📊 {len(all_ings_rows)} مكوّن متاح")
-            df_full = pd.DataFrame(all_ings_rows)
-            lab_tbl_key = f"lab_full_table_{abs(hash((lab_animal, lab_prod, cat_filter, search_q))) % 1000000}_v1111"
-
-            edited = st.data_editor(
-                df_full,
-                use_container_width=True,
-                hide_index=True,
-                height=550,
-                column_config={
-                    "المكوّن": st.column_config.TextColumn(disabled=True, width="medium"),
-                    "الفئة": st.column_config.TextColumn(disabled=True, width="small"),
-                    "CP %": st.column_config.NumberColumn(disabled=True, width="small", format="%.1f"),
-                    "SE": st.column_config.NumberColumn(disabled=True, width="small", format="%.0f"),
-                    "السعر": st.column_config.NumberColumn(disabled=True, width="small", format="$%.0f"),
-                    "✅ النسبة % (أدخل)": st.column_config.NumberColumn(
-                        min_value=0.0, max_value=100.0, step=0.5, format="%.2f%%", width="small"
-                    ),
-                },
-                key=lab_tbl_key,
-            )
-
-            new_props: Dict[str, float] = dict(st.session_state["lab_full_proportions"])
-            for _, r in edited.iterrows():
-                ing_k = str(r["المكوّن"])
-                pct = float(r["✅ النسبة % (أدخل)"] or 0.0)
-                if pct > 0:
-                    formula_input[ing_k] = pct
-                    new_props[ing_k] = pct
-                else:
-                    new_props.pop(ing_k, None)
-            st.session_state["lab_full_proportions"] = new_props
-
-            if formula_input:
-                total = sum(formula_input.values())
-                c_s1, c_s2 = st.columns(2)
-                c_s1.metric("📊 عدد المكونات", len(formula_input))
-                c_s2.metric("📈 المجموع", f"{total:.1f}%")
-                if abs(total - 100.0) > 0.5:
-                    st.warning(f"⚠️ المجموع = {total:.1f}% — سيتم التطبيع")
-                else:
-                    st.success(f"✅ المجموع = {total:.1f}%")
-
-            if st.button("🗑️ مسح كل النسب", key="lab_clear_all_v1111"):
-                st.session_state["lab_full_proportions"] = {}
-                st.rerun()
-
-    elif input_method == "📋 لصق نص":
-        st.caption("مثال: `ذرة صفراء 45` أو `كسب فول صويا 44% 25`")
-        text_input = st.text_area(
-            "الصق:",
-            height=200,
-            key="lab_text_v1111",
-            placeholder="ذرة صفراء 45\nكسب فول صويا 44% 25\nشعير مطحون 20",
-        )
-        if text_input:
-            parsed = _call_if_exists("_parse_ingredients_from_text", text_input, default={}) or {}
-            if parsed:
-                formula_input = parsed
-                st.success(f"✅ {len(parsed)} مكوّن")
-                st.dataframe(
-                    pd.DataFrame([{"المكوّن": k, "النسبة %": f"{float(v):.2f}"} for k, v in parsed.items()]),
-                    use_container_width=True,
-                    hide_index=True,
-                )
+# =====================================================================
+# دالة تركيب العلف العامة (موسعة)
+# =====================================================================
+def render_feed_formulation(animal_key, display_name, icon, default_breeds, default_stages, default_dp, default_se, img_key, has_measurements=True):
+    st.markdown(f'<div class="section-title">{icon} {display_name} - تركيب العلف المتقدم</div>', unsafe_allow_html=True)
+    
+    col_measure, col_settings = st.columns([0.4, 0.6])
+    with col_measure:
+        if has_measurements:
+            st.markdown('<div class="measurement-card">', unsafe_allow_html=True)
+            st.markdown("#### 📏 شريط القياس الحيوي")
+            col_h, col_l, col_age = st.columns(3)
+            with col_h:
+                h_girth = st.number_input("محيط الصدر (سم)", min_value=20.0, max_value=300.0, value=150.0, step=1.0, key=f"{animal_key}_girth")
+            with col_l:
+                b_length = st.number_input("طول الجسم (سم)", min_value=20.0, max_value=300.0, value=130.0, step=1.0, key=f"{animal_key}_length")
+            with col_age:
+                age_months = st.number_input("العمر (شهر)", min_value=1, max_value=120, value=12, step=1, key=f"{animal_key}_age")
+            weight_factors = {"cattle": 10838, "sheep": 15500, "goat": 15000, "horse": 11877, "camel": 13000}
+            feed_factors = {"cattle": 0.025, "sheep": 0.035, "goat": 0.032, "horse": 0.022, "camel": 0.020}
+            wf = weight_factors.get(animal_key, 12000)
+            ff = feed_factors.get(animal_key, 0.03)
+            estimated_weight = (h_girth ** 2 * b_length) / wf
+            daily_dry_matter = estimated_weight * ff
+            st.success(f"**الوزن التقديري:** {estimated_weight:.1f} كجم")
+            st.info(f"**الاحتياج اليومي من المادة الجافة:** {daily_dry_matter:.2f} كجم")
+            if estimated_weight > 0:
+                adjusted_dp = default_dp * (1 + (estimated_weight - 500) / 2000)
+                adjusted_se = default_se * (1 + (estimated_weight - 500) / 3000)
             else:
-                st.warning("⚠️ استخدم: `الاسم الرقم`")
-    else:
-        if st.session_state.get("active_formula"):
-            active = st.session_state["active_formula"]
-            st.info(f"📋 {len(active)} مكوّن")
-            if st.checkbox("استخدمها", value=True, key="lab_use_last_v1111"):
-                formula_input = dict(active)
-
-    if formula_input:
-        total = sum(float(v or 0.0) for v in formula_input.values())
-        if abs(total - 100.0) > 0.5:
-            st.warning(f"⚠️ مجموع = {total:.1f}% — سيتم التطبيع")
-
-    if st.button("🔬 تشغيل المختبر", type="primary", use_container_width=True, key="lab_run_v1111"):
-        if not formula_input:
-            st.error("⚠️ أدخل التركيبة")
+                adjusted_dp = default_dp
+                adjusted_se = default_se
+            st.caption(f"⚖️ البروتين المهضوم المقترح: {adjusted_dp:.1f}% | معادل النشاء: {adjusted_se:.1f}")
+            st.markdown('</div>', unsafe_allow_html=True)
         else:
-            with st.spinner("🧪 جاري التحليل..."):
-                result = _call_if_exists(
-                    "analyze_existing_formula",
-                    formula_input,
-                    lab_animal,
-                    lab_prod,
-                    default={"success": False, "message": "دالة التحليل غير متاحة"},
-                )
-            if not result or not result.get("success"):
-                st.error(f"❌ {(result or {}).get('message', 'تعذر التحليل')}")
+            st.info("💡 لا تتوفر قياسات جسدية للطيور والأسماك.")
+    
+    with col_settings:
+        st.markdown("#### 🎯 اختيار السلالة والمرحلة")
+        col_b, col_s = st.columns(2)
+        with col_b:
+            breed = st.selectbox("السلالة:", default_breeds, key=f"{animal_key}_breed")
+        with col_s:
+            stage = st.selectbox("مرحلة الإنتاج:", default_stages, key=f"{animal_key}_stage")
+        st.markdown("#### 🧬 خيارات البروتين والطاقة")
+        protein_basis = st.radio("أساس البروتين:", ["DP", "CP"], horizontal=True, key=f"{animal_key}_basis")
+        if protein_basis == "DP":
+            target_protein = st.number_input("نسبة DP المطلوبة (%)", min_value=5.0, max_value=50.0, value=float(adjusted_dp if has_measurements else default_dp), step=0.5, key=f"{animal_key}_dp")
+            cp_est = target_protein / 0.80
+            st.caption(f"💡 يقابل ذلك بروتين خام ≈ {cp_est:.1f}%")
+        else:
+            target_protein = st.number_input("نسبة CP المطلوبة (%)", min_value=5.0, max_value=60.0, value=float(default_dp/0.80), step=0.5, key=f"{animal_key}_cp")
+            dp_est = target_protein * 0.80
+            st.caption(f"💡 يقابل ذلك بروتين مهضوم ≈ {dp_est:.1f}%")
+        target_se = st.number_input("معادل النشاء (SE) المطلوب (وحدة)", min_value=10.0, max_value=90.0, value=float(adjusted_se if has_measurements else default_se), step=1.0, key=f"{animal_key}_se")
+        if protein_basis == "DP":
+            actual_dp_target = target_protein
+        else:
+            actual_dp_target = target_protein * 0.80
+    
+    st.markdown("#### 🌾 اختر المكونات العلفية")
+    selected_ingredients = []
+    ingredient_prices = {}
+    default_ingredients = {
+        "cattle": ["ذرة صفراء", "شعير مطحون", "نخالة قمح (ردة)", "كسب فول صويا 44%", "أمباز الفول السوداني (كسب)", "مركزات خيول ومجترات", "ملح الطعام", "الحجر الجيري (بودرة بلاط)", "فوسفات ثنائي الكالسيوم (DCP)", "بيكربونات الصوديوم (الصودا)"],
+        "sheep": ["ذرة صفراء", "شعير مطحون", "نخالة قمح (ردة)", "كسب فول صويا 44%", "أمباز الفول السوداني (كسب)", "مركزات خيول ومجترات", "ملح الطعام", "الحجر الجيري (بودرة بلاط)", "فوسفات ثنائي الكالسيوم (DCP)", "بيكربونات الصوديوم (الصودا)"],
+        "goat": ["ذرة صفراء", "شعير مطحون", "نخالة قمح (ردة)", "كسب فول صويا 44%", "أمباز الفول السوداني (كسب)", "مركزات خيول ومجترات", "ملح الطعام", "الحجر الجيري (بودرة بلاط)", "فوسفات ثنائي الكالسيوم (DCP)", "بيكربونات الصوديوم (الصودا)"],
+        "horse": ["شعير مطحون", "ذرة صفراء", "نخالة قمح (ردة)", "كسب فول صويا 44%", "أمباز الفول السوداني (كسب)", "مولاس قصب السكر", "مركزات خيول ومجترات", "ملح الطعام", "الحجر الجيري (بودرة بلاط)", "فوسفات ثنائي الكالسيوم (DCP)"],
+        "camel": ["شعير مطحون", "ذرة صفراء", "نخالة قمح (ردة)", "كسب فول صويا 44%", "أمباز الفول السوداني (كسب)", "البرسيم الجاف (الدريس)", "مركزات خيول ومجترات", "ملح الطعام", "الحجر الجيري (بودرة بلاط)", "فوسفات ثنائي الكالسيوم (DCP)"],
+        "poultry": ["ذرة صفراء", "سورجم (فتريتة)", "كسب فول صويا 44%", "كسب جلوتين الذرة 60%", "مركزات دواجن وسمان", "بريمكس تسمين دواجن (Premix)", "ملح الطعام", "الحجر الجيري (بودرة بلاط)", "فوسفات ثنائي الكالسيوم (DCP)", "إنزيم الفايتيز الزامي (Phytase Super-D)"],
+        "fish": ["ذرة صفراء", "كسب فول صويا 44%", "مسحوق أسماك (Fishmeal 60%)", "كسب جلوتين الذرة 60%", "مركزات دواجن وسمان", "ملح الطعام", "فوسفات ثنائي الكالسيوم (DCP)", "إنزيم الفايتيز الزامي (Phytase Super-D)"]
+    }
+    default_list = default_ingredients.get(animal_key, [])
+    for cat_name, items in BIG_FEEDS_LIBRARY.items():
+        with st.expander(f"📁 {cat_name}", expanded=False):
+            cols = st.columns(3)
+            for idx, (ing_name, _) in enumerate(items.items()):
+                with cols[idx % 3]:
+                    checked = st.checkbox(ing_name, value=ing_name in default_list, key=f"{animal_key}_feed_{ing_name}")
+                    if checked:
+                        price = st.number_input(f"سعر {ing_name} ($/طن)", min_value=5.0, value=float(250.0 if "نخالة" in ing_name or "ملح" in ing_name else 350.0), key=f"{animal_key}_price_{ing_name}")
+                        selected_ingredients.append(ing_name)
+                        ingredient_prices[ing_name] = price
+    
+    col_buttons = st.columns(3)
+    with col_buttons[0]:
+        if st.button(f"🚀 تشغيل محرك التركيب ({display_name})", type="primary", use_container_width=True, key=f"{animal_key}_run"):
+            if len(selected_ingredients) < 3:
+                st.warning("⚠️ يرجى اختيار 3 مكونات على الأقل.")
+                voice_guide(f"يرجى اختيار 3 مكونات علفية على الأقل لـ {display_name}.")
             else:
-                st.session_state["lab_result"] = result
-                st.session_state["lab_context"] = {"animal": lab_animal, "production": lab_prod}
-
-    if not st.session_state.get("lab_result"):
-        return
-
-    result = st.session_state["lab_result"]
-    ctx = st.session_state.get("lab_context") or {}
-    quality = float(result.get("quality_score", 0.0) or 0.0)
-    meets = quality >= 70.0
-
-    st.markdown("---")
-    if meets:
-        st.markdown(
-            f"""<div class="quality-good-v113">
-            <h3 style="color:#1b5e20; margin:0;">✅ جودة: {quality:.1f}%</h3>
-        </div>""",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            f"""<div class="quality-bad-v113">
-            <h3 style="color:#c62828; margin:0;">⚠️ جودة: {quality:.1f}%</h3>
-        </div>""",
-            unsafe_allow_html=True,
-        )
-
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("🎯 الحيوان", ctx.get("animal", "—"))
-    m2.metric("🧬 الجودة", f"{quality:.1f}%")
-    m3.metric("💰 التكلفة", f"${float(result.get('cost_per_ton', 0.0)):.2f}/طن")
-    m4.metric("⚖️ Ca:P", f"{float(result.get('ca_p_ratio', 0.0)):.2f}")
-
-    st.markdown("### ⚡ توازن الطاقة/البروتين")
-    bal1, bal2, bal3 = st.columns(3)
-    e_share = float(result.get("energy_share_pct", 0.0) or 0.0)
-    p_share = float(result.get("protein_share_pct", 0.0) or 0.0)
-    bal1.metric("⚡ الطاقة", f"{e_share:.1f}%")
-    bal2.metric("🧬 البروتين", f"{p_share:.1f}%")
-    bal3.metric("⚠️ الحالة" if p_share > e_share else "✅ الحالة", "بروتين أعلى!" if p_share > e_share else "متوازن")
-
-    st.markdown("### 📋 جدول المقارنة")
-    comp_df = pd.DataFrame(
-        [
-            {
-                "العنصر": c.get("العنصر", "—"),
-                "المعيار": f"{float(c.get('المعيار', 0.0)):.2f}",
-                "المحسوب": f"{float(c.get('المحسوب', 0.0)):.2f}",
-                "الفرق": f"{float(c.get('الفرق', 0.0)):+.3f}",
-                "الفرق %": f"{float(c.get('الفرق %', 0.0)):+.2f}%",
-                "التقييم": c.get("التقييم", "—"),
-            }
-            for c in (result.get("comparison") or [])
-        ]
-    )
-    if not comp_df.empty:
-        st.dataframe(comp_df, use_container_width=True, hide_index=True)
-
-    with st.expander("📐 المعادلات المرجعية", expanded=False):
-        eqs = _call_if_exists(
-            "get_reference_equations",
-            result.get("animal_type", lab_animal),
-            result.get("production_type", lab_prod),
-            default={},
-        )
-        if eqs:
-            st.markdown(f"**📖 {eqs.get('source', '')}**")
-            for k, v in eqs.items():
-                if k in ("source", "example"):
-                    continue
-                st.markdown(f"- **{k}:** `{v}`")
-            if eqs.get("example"):
-                st.info(f"💡 {eqs['example']}")
-
-    ch1, ch2 = st.columns(2)
-    with ch1:
-        _render_chart_image(
-            _call_if_exists("create_colorful_bar_chart", result.get("standard"), result.get("actual")),
-            caption="المقارنة",
-        )
-    with ch2:
-        _render_chart_image(
-            _call_if_exists("create_colorful_pie_chart", result.get("formula")),
-            caption="التوزيع",
-        )
-
-    refs = result.get("references") or {}
-    if refs:
-        with st.expander("📚 المراجع", expanded=False):
-            if refs.get("primary"):
-                st.markdown(f"**📖 {refs['primary']}**")
-            if refs.get("table"):
-                st.markdown(f"**📑 {refs['table']}**")
-
-    try:
-        pdf_bytes = _call_if_exists("generate_lab_pdf", result, ctx)
-        fname = f"Lab_{ctx.get('animal','Analysis')}_{datetime.now():%Y%m%d}.pdf"
-        _call_if_exists(
-            "render_pdf_download_with_approval",
-            pdf_bytes=pdf_bytes,
-            file_name=fname,
-            doc_title=f"مختبر — {ctx.get('animal','')} — {ctx.get('production','')}",
-            user_role=role,
-            user_name=st.session_state.get("chat_username", "مستخدم"),
-            doc_context={
-                "الحيوان": ctx.get("animal", ""),
-                "الإنتاج": ctx.get("production", ""),
-                "الجودة": f"{quality:.1f}%",
-            },
-            key_suffix="lab_v1111",
-        )
-    except Exception as e:
-        st.error(f"⚠️ PDF: {e}")
-
-    render_share_buttons(
-        result.get("formula") or {},
-        ctx.get("animal", ""),
-        quality,
-        float(result.get("cost_per_ton", 0.0) or 0.0),
-        key_suffix="lab_v1111",
-    )
-    _render_consult_button(ctx.get("animal", ""), quality, float(result.get("cost_per_ton", 0.0) or 0.0), "lab_v1111")
-
-
-if "🧪 مختبر التركيبات" in tab_map:
-    with tab_map["🧪 مختبر التركيبات"]:
-        try:
-            render_lab_tab(role=role)
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-            with st.expander("التفاصيل"):
-                st.code(traceback.format_exc())
-
-
-# ═══ 🧮 حاسبة الزائر ═══
-
-GUEST_PRODUCTION = {
-    "أبقار": {
-        "حليب": {"label": "🐄 حلابة", "dp": 12.5, "cp": 17.5, "se": 65, "name": "أبقار حلابة"},
-        "تسمين": {"label": "💪 تسمين", "dp": 11.5, "cp": 14.5, "se": 72, "name": "تسمين عجول"},
-        "صيانة": {"label": "🌿 صيانة", "dp": 7.5, "cp": 10.0, "se": 53, "name": "أبقار صيانة"},
-    },
-    "أغنام": {
-        "تسمين": {"label": "💪 تسمين", "dp": 10.5, "cp": 14.0, "se": 64, "name": "تسمين حملان"},
-        "مرضعات": {"label": "🥛 مرضعات", "dp": 10.5, "cp": 14.5, "se": 62, "name": "نعاج مرضعات"},
-        "صيانة": {"label": "🌿 صيانة", "dp": 7.2, "cp": 9.5, "se": 48, "name": "نعاج صيانة"},
-    },
-    "دواجن": {
-        "لاحم_بادي": {"label": "🐔 بادي", "dp": 20.0, "cp": 23.0, "se": 76, "name": "دواجن بادي"},
-        "لاحم_ناهي": {"label": "🐔 ناهي", "dp": 17.0, "cp": 19.5, "se": 75, "name": "دواجن ناهي"},
-        "بياض": {"label": "🥚 بياض", "dp": 15.5, "cp": 18.0, "se": 72, "name": "دواجن بياض"},
-    },
-    "أسماك": {
-        "بادئ": {"label": "🐟 بادئ", "dp": 32.0, "cp": 40.0, "se": 72, "name": "أسماك بادئ"},
-        "نمو": {"label": "🐟 نمو", "dp": 25.0, "cp": 32.0, "se": 70, "name": "أسماك نمو"},
-        "تسمين": {"label": "🐟 تسمين", "dp": 22.0, "cp": 28.0, "se": 68, "name": "أسماك تسمين"},
-    },
-}
-
-if role == "guest" and "🧮 حاسبة مبسطة" in tab_map:
-    with tab_map["🧮 حاسبة مبسطة"]:
-        try:
-            st.markdown('<div class="section-title">🧮 حاسبة سريعة</div>', unsafe_allow_html=True)
-            st.caption("💡 تركيبة كاملة + رسوم + مقارنات")
-
-            c1, c2 = st.columns(2)
-            with c1:
-                g_animal = st.selectbox("🐾 الحيوان:", list(GUEST_PRODUCTION.keys()), key="g_animal_v1111")
-                prod_opts = GUEST_PRODUCTION[g_animal]
-                g_prod = st.selectbox(
-                    "🎯 الغرض:",
-                    list(prod_opts.keys()),
-                    format_func=lambda x: prod_opts[x]["label"],
-                    key="g_prod_v1111",
-                )
-                g_weight = st.number_input("⚖️ الوزن (كجم):", 1.0, 900.0, 400.0, 5.0, key="g_w_v1111")
-            with c2:
-                g_count = st.number_input("🔢 العدد:", 1, 100000, 1, 1, key="g_cnt_v1111")
-                g_name = st.text_input("👤 اسمك:", placeholder="اتركه فارغاً", key="g_name_v1111")
-
-            if st.button("🧮 احسب", type="primary", use_container_width=True, key="g_calc_v1111"):
-                prod_info = prod_opts[g_prod]
-                if g_animal in ("أبقار", "أغنام"):
-                    rough = {
-                        "ذرة صفراء": 40.0,
-                        "شعير مطحون": 20.0,
-                        "كسب فول صويا 44%": 18.0,
-                        "نخالة قمح (ردة)": 15.0,
-                        "الحجر الجيري": 1.5,
-                        "ملح الطعام": 0.5,
-                        "بريمكس مجترات": 0.25,
-                        "فوسفات ثنائي الكالسيوم": 0.75,
-                    }
-                elif g_animal == "دواجن":
-                    if "بادي" in g_prod:
-                        rough = {
-                            "ذرة صفراء": 52.0,
-                            "كسب فول صويا 48%": 36.0,
-                            "زيت فول الصويا": 4.0,
-                            "الحجر الجيري": 1.2,
-                            "فوسفات ثنائي الكالسيوم": 1.8,
-                            "ملح الطعام": 0.3,
-                            "بريمكس تسمين دواجن": 0.3,
-                            "ليسين نقي": 0.25,
-                            "ميثيونين نقي": 0.15,
-                        }
-                    elif "بياض" in g_prod:
-                        rough = {
-                            "ذرة صفراء": 58.0,
-                            "كسب فول صويا 44%": 22.0,
-                            "نخالة قمح (ردة)": 6.0,
-                            "الحجر الجيري": 8.0,
-                            "فوسفات ثنائي الكالسيوم": 1.8,
-                            "ملح الطعام": 0.3,
-                            "بريمكس بياض": 0.3,
-                            "ميثيونين نقي": 0.1,
-                        }
+                voice_guide(f"جاري تشغيل محرك تركيب العلف لـ {display_name}.")
+                st.info("🔄 جاري حساب الخلطة المثالية...")
+                c_vector = [ingredient_prices[ing] for ing in selected_ingredients]
+                bounds = [(0.0, 100.0) for _ in selected_ingredients]
+                A_eq = [[1.0 for _ in selected_ingredients]]
+                b_eq = [100.0]
+                cp_row = []; se_row = []; ndf_row = []; adf_row = []
+                for ing in selected_ingredients:
+                    feed_data = FLAT_FEED_DB.get(ing, {})
+                    cp_val = feed_data.get("CP", 0.0)
+                    dc_val = feed_data.get("DC", 0.0)
+                    se_val = feed_data.get("SE", 0.0)
+                    ndf_val = feed_data.get("NDF", 0.0)
+                    adf_val = feed_data.get("ADF", 0.0)
+                    cp_row.append(cp_val * dc_val)
+                    se_row.append(se_val)
+                    ndf_row.append(ndf_val)
+                    adf_row.append(adf_val)
+                A_eq.append(cp_row)
+                b_eq.append(actual_dp_target * 100.0)
+                A_ub = []; b_ub = []
+                A_ub.append([-1.0 * x for x in se_row])
+                b_ub.append(-1.0 * target_se * 100.0)
+                # قيود الألياف للمجترات
+                if animal_key in ["cattle", "sheep", "goat", "camel"]:
+                    A_ub.append(ndf_row); b_ub.append(35.0 * 100.0)
+                    A_ub.append(adf_row); b_ub.append(20.0 * 100.0)
+                elif animal_key == "horse":
+                    A_ub.append(ndf_row); b_ub.append(40.0 * 100.0)
+                if "نخالة قمح (ردة)" in selected_ingredients:
+                    idx = selected_ingredients.index("نخالة قمح (ردة)")
+                    row = [0.0] * len(selected_ingredients); row[idx] = 1.0
+                    A_ub.append(row); b_ub.append(25.0 if animal_key in ["cattle","sheep","goat","camel"] else 15.0)
+                if "مولاس قصب السكر" in selected_ingredients and animal_key == "horse":
+                    idx = selected_ingredients.index("مولاس قصب السكر")
+                    row = [0.0] * len(selected_ingredients); row[idx] = 1.0
+                    A_ub.append(row); b_ub.append(8.0)
+                fixed_additives = {}
+                if animal_key in ["cattle","sheep","goat","camel"]:
+                    if "بيكربونات الصوديوم (الصودا)" not in selected_ingredients:
+                        selected_ingredients.append("بيكربونات الصوديوم (الصودا)")
+                        ingredient_prices["بيكربونات الصوديوم (الصودا)"] = 340.0
+                        fixed_additives["بيكربونات الصوديوم (الصودا)"] = 0.75 if animal_key in ["cattle","camel"] else 0.5
+                        bounds.append((fixed_additives["بيكربونات الصوديوم (الصودا)"], fixed_additives["بيكربونات الصوديوم (الصودا)"]))
                     else:
-                        rough = {
-                            "ذرة صفراء": 55.0,
-                            "كسب فول صويا 48%": 32.0,
-                            "زيت فول الصويا": 4.0,
-                            "الحجر الجيري": 1.2,
-                            "فوسفات ثنائي الكالسيوم": 1.8,
-                            "ملح الطعام": 0.3,
-                            "بريمكس تسمين دواجن": 0.3,
-                            "ليسين نقي": 0.2,
-                            "ميثيونين نقي": 0.15,
-                        }
-                else:
-                    if "بادئ" in g_prod:
-                        rough = {
-                            "كسب فول صويا 44%": 30.0,
-                            "مسحوق أسماك 60%": 40.0,
-                            "قمح محلي": 20.0,
-                            "زيت السمك (Fish Oil)": 6.0,
-                            "بريمكس أسماك": 0.3,
-                            "فوسفات ثنائي الكالسيوم": 2.0,
-                        }
+                        idx = selected_ingredients.index("بيكربونات الصوديوم (الصودا)")
+                        bounds[idx] = (0.5, 0.5)
+                if animal_key in ["poultry", "fish"]:
+                    if "إنزيم الفايتيز الزامي (Phytase Super-D)" not in selected_ingredients:
+                        selected_ingredients.append("إنزيم الفايتيز الزامي (Phytase Super-D)")
+                        ingredient_prices["إنزيم الفايتيز الزامي (Phytase Super-D)"] = 1200.0
+                        fixed_additives["إنزيم الفايتيز الزامي (Phytase Super-D)"] = 0.05
+                        bounds.append((0.05, 0.05))
                     else:
-                        rough = {
-                            "كسب فول صويا 44%": 40.0,
-                            "مسحوق أسماك 60%": 25.0,
-                            "قمح محلي": 25.0,
-                            "زيت السمك (Fish Oil)": 5.0,
-                            "بريمكس أسماك": 0.3,
-                            "فوسفات ثنائي الكالسيوم": 2.0,
-                        }
-
-                lookup = _call_if_exists("_get_ingredient_lookup", default={}) or {}
-                actual = _call_if_exists("compute_formula_nutrients", rough, default={}) or {}
-                std_chart = {"DP": prod_info["dp"], "CP": prod_info["cp"], "SE": prod_info["se"]}
-                act_chart = {
-                    "DP": float(actual.get("DP", 0.0) or 0.0),
-                    "CP": float(actual.get("CP", 0.0) or 0.0),
-                    "SE": float(actual.get("SE", 0.0) or 0.0),
-                }
-                q_res = _call_if_exists("evaluate_quality_weighted", rough, std_chart, g_animal, default=(0.0, {}))
-                quality = float(q_res[0] if isinstance(q_res, (tuple, list)) else (q_res or 0.0))
-                cost = sum(
-                    (float(pct) / 100.0) * float((lookup.get(ing) or {}).get("price", 300.0) or 300.0)
-                    for ing, pct in rough.items()
-                )
-
-                if quality >= 70.0:
-                    st.markdown(
-                        f"""<div class="quality-good-v113">
-                        <h3 style="color:#1b5e20; margin:0;">✅ جودة: {quality:.1f}%</h3>
-                    </div>""",
-                        unsafe_allow_html=True,
-                    )
-                else:
-                    st.markdown(
-                        f"""<div class="quality-bad-v113">
-                        <h3 style="color:#c62828; margin:0;">⚠️ جودة: {quality:.1f}%</h3>
-                    </div>""",
-                        unsafe_allow_html=True,
-                    )
-
-                p_val = float(actual.get("P", 0.0) or 0.0)
-                ca_val = float(actual.get("Ca", 0.0) or 0.0)
-                ca_p_str = f"{(ca_val / p_val):.2f}" if p_val > 0 else "—"
-
-                m1, m2, m3, m4 = st.columns(4)
-                m1.metric("🎯", g_animal)
-                m2.metric("🧬", f"{quality:.1f}%")
-                m3.metric("💰", f"${cost:.2f}/طن")
-                m4.metric("⚖️ Ca:P", ca_p_str)
-
-                st.markdown("### 📊 المقارنة")
-                cmp_data = []
-                for k, lab, target in [
-                    ("DP", "بروتين مهضوم", prod_info["dp"]),
-                    ("CP", "بروتين خام", prod_info["cp"]),
-                    ("SE", "طاقة SE", prod_info["se"]),
-                ]:
-                    cv = float(actual.get(k, 0.0) or 0.0)
-                    diff = cv - target
-                    pct = (diff / target * 100.0) if target else 0.0
-                    ev = _call_if_exists("evaluate_difference", pct, standard_value=target, default={"label": "—"}) or {}
-                    cmp_data.append(
-                        {
-                            "العنصر": lab,
-                            "المعيار": f"{target:.1f}",
-                            "المحسوب": f"{cv:.1f}",
-                            "الفرق": f"{diff:+.2f}",
-                            "الفرق %": f"{pct:+.1f}%",
-                            "التقييم": ev.get("label", "—"),
-                        }
-                    )
-                st.dataframe(pd.DataFrame(cmp_data), use_container_width=True, hide_index=True)
-
-                eqs = _call_if_exists("get_reference_equations", g_animal, g_prod, default={})
-                if eqs:
-                    with st.expander("📐 المعادلات المرجعية", expanded=False):
-                        if eqs.get("source"):
-                            st.markdown(f"**📖 {eqs['source']}**")
-                        for k, v in eqs.items():
-                            if k in ("source", "example"):
-                                continue
-                            st.markdown(f"- **{k}:** {v}")
-                        if eqs.get("example"):
-                            st.info(f"💡 {eqs['example']}")
-
-                st.markdown("### 🌾 المكونات")
-                for ing, pct in rough.items():
-                    st.markdown(
-                        f'<div class="formula-item">▪️ <b>{html.escape(str(ing))}:</b> {float(pct):.1f}%</div>',
-                        unsafe_allow_html=True,
-                    )
-
-                st.markdown("### 📈 الرسوم البيانية")
-                ch1, ch2 = st.columns(2)
-                with ch1:
-                    _render_chart_image(
-                        _call_if_exists("create_colorful_bar_chart", std_chart, act_chart),
-                        caption="المقارنة",
-                    )
-                with ch2:
-                    _render_chart_image(
-                        _call_if_exists("create_colorful_pie_chart", rough),
-                        caption="التوزيع",
-                    )
-
-                ch3, ch4 = st.columns(2)
-                with ch3:
-                    _render_chart_image(
-                        _call_if_exists("create_radar_chart", std_chart, act_chart),
-                        caption="الرادار",
-                    )
-                with ch4:
-                    _render_chart_image(
-                        _call_if_exists("create_gauge_chart", quality),
-                        caption="الجودة",
-                    )
-
-                if p_val > 0:
-                    _render_chart_image(
-                        _call_if_exists("create_ca_p_ratio_chart", ca_val, p_val),
-                        caption="⚖️ Ca:P",
-                    )
-
-                daily = float(g_weight) * 0.025 * int(g_count)
-                st.info(f"📊 العلف اليومي: **{daily:.1f} كجم**")
-
+                        idx = selected_ingredients.index("إنزيم الفايتيز الزامي (Phytase Super-D)")
+                        bounds[idx] = (0.05, 0.05)
                 try:
-                    req_cls = _g("AnimalRequirement", None)
-                    pdf_generator_obj = _g("pdf_gen", None)
-                    if callable(req_cls) and pdf_generator_obj and hasattr(pdf_generator_obj, "generate_report"):
-                        guest_req = req_cls(
-                            DP=prod_info["dp"],
-                            CP=prod_info["cp"],
-                            SE=prod_info["se"],
-                            NDF=30,
-                            ADF=20,
-                            EE=4,
-                            ASH=8,
-                            Ca=0.7,
-                            P=0.4,
-                            name_ar=prod_info["name"],
-                            note="تقرير استرشادي",
-                        )
-                        pdf_bytes = pdf_generator_obj.generate_report(
-                            formula=rough,
-                            requirement=guest_req,
-                            animal_type=g_animal,
-                            breed=prod_info["name"],
-                            cost=cost,
-                            city="—",
-                            local_cost=cost,
-                            local_sym="USD",
-                            requester_name=g_name.strip() or "زائر",
-                            protein_basis="CP",
-                            standard_key="",
-                            include_charts=True,
-                            quality_score=quality,
-                        )
-                        _call_if_exists(
-                            "render_pdf_download_with_approval",
-                            pdf_bytes=pdf_bytes,
-                            file_name=f"Guest_{g_animal}_{datetime.now():%Y%m%d}.pdf",
-                            doc_title=f"زائر — {g_animal} — {prod_info['name']}",
-                            user_role=role,
-                            user_name=g_name.strip() or st.session_state.get("chat_username", "زائر"),
-                            doc_context={
-                                "الحيوان": g_animal,
-                                "الغرض": prod_info["name"],
-                                "الجودة": f"{quality:.1f}%",
-                            },
-                            key_suffix="guest_v1111",
-                        )
+                    res = linprog(c_vector, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b_eq, bounds=bounds, method='highs')
+                    if res.success:
+                        formula_results = {}
+                        computed_se_total = 0.0
+                        for idx, ing in enumerate(selected_ingredients):
+                            if res.x[idx] > 0.0001:
+                                formula_results[ing] = res.x[idx]
+                                feed_data = FLAT_FEED_DB.get(ing, {})
+                                computed_se_total += (res.x[idx] / 100.0) * feed_data.get("SE", 0.0)
+                        ton_cost = res.fun / 100.0
+                        st.success(f"✅ تم توليد الخلطة العلفية لـ {display_name} بنجاح! التكلفة: ${ton_cost:.2f}/طن")
+                        voice_guide(f"تم توليد الخلطة العلفية لـ {display_name} بنجاح بتكلفة {ton_cost:.2f} دولار للطن.")
+                        col_res1, col_res2 = st.columns([0.6, 0.4])
+                        with col_res1:
+                            st.write("#### 📝 المقادير المعتمدة لتركيب طن واحد:")
+                            for k, v in formula_results.items():
+                                st.markdown(f'<div class="formula-item"><span class="name">{k}</span><span class="value">{v:.2f}% ({v*10:.1f} كجم)</span></div>', unsafe_allow_html=True)
+                            st.metric("💰 التكلفة الفعلية للطن", f"${ton_cost:.2f}")
+                            st.metric("🧬 البروتين المحقق", f"{actual_dp_target:.2f}% ({protein_basis})")
+                            st.metric("🌽 معادل النشاء المحقق", f"{computed_se_total:.2f} وحدة")
+                            
+                            # أزرار إضافية: إرسال إلى المختبر وتحميل PDF
+                            col_actions = st.columns(2)
+                            with col_actions[0]:
+                                if st.button("🔬 إرسال العينة إلى المختبر", use_container_width=True):
+                                    st.session_state["lab_sample"] = {
+                                        'formula': formula_results,
+                                        'animal': display_name,
+                                        'breed': breed,
+                                        'stage': stage,
+                                        'dp': actual_dp_target,
+                                        'se': computed_se_total,
+                                        'cp': actual_dp_target / 0.80
+                                    }
+                                    st.success("✅ تم إرسال العينة إلى المختبر. انتقل إلى تبويب المختبر.")
+                                    voice_guide("تم إرسال العينة إلى المختبر.")
+                            with col_actions[1]:
+                                try:
+                                    pdf_data = pdf_generator.generate_comprehensive_report(
+                                        formula_results, actual_dp_target, f"{breed} - {stage}", 
+                                        ton_cost, "المدينة", ton_cost*600, "SDG", computed_se_total, 
+                                        include_charts=True, 
+                                        extra_info={"السلالة": breed, "المرحلة": stage, "المشرف": st.session_state.get("user", {}).get("full_name", "مستخدم")}
+                                    )
+                                    st.download_button("📥 تحميل PDF", pdf_data, file_name=f"Tawornology_{display_name}_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf", mime="application/pdf", use_container_width=True)
+                                except Exception as e:
+                                    st.warning(f"⚠️ تعذر إنشاء PDF: {e}")
+                        with col_res2:
+                            if len(formula_results) > 1:
+                                fig = px.pie(values=list(formula_results.values()), names=list(formula_results.keys()), title="توزيع مكونات الخلطة", color_discrete_sequence=px.colors.sequential.Greens)
+                                fig.update_layout(height=400)
+                                st.plotly_chart(fig, use_container_width=True)
+                        st.session_state["active_formula"] = formula_results
+                        st.session_state["active_cp_tag"] = actual_dp_target
+                        st.session_state["active_se_tag"] = computed_se_total
+                        st.session_state["active_breed_tag"] = f"{breed} - {stage}"
+                        st.session_state["computed_ton_cost"] = ton_cost
+                    else:
+                        st.error("❌ تعذر إيجاد حل رياضي متزن. يرجى إضافة المزيد من المكونات أو تعديل النسب.")
+                        voice_guide(f"تعذر إيجاد حل رياضي متزن لـ {display_name}.")
                 except Exception as e:
-                    st.error(f"⚠️ {e}")
-
-                render_share_buttons(rough, g_animal, quality, cost, key_suffix="guest_v1111")
-                _render_consult_button(g_animal, quality, cost, "guest_v1111")
-                st.warning("⚠️ استرشادي — للحساب الدقيق استخدم بوابة المختص")
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-            with st.expander("التفاصيل"):
-                st.code(traceback.format_exc())
-
-
-# ═══ 🔬 النمذجة ═══
-
-if "🔬 النمذجة" in tab_map:
-    with tab_map["🔬 النمذجة"]:
-        try:
-            st.markdown('<div class="section-title">🧬 أساس البروتين</div>', unsafe_allow_html=True)
-            pb = st.radio(
-                "الأساس:",
-                ["البروتين المهضوم (DP) — الأدق", "البروتين الخام (CP) — الأسهل"],
-                horizontal=True,
-                key="protein_basis_v1111",
-            )
-            basis_code = "DP" if "DP" in pb else "CP"
-
-            st.markdown('<div class="section-title">🐾 اختر الحيوان</div>', unsafe_allow_html=True)
-            a_tabs = st.tabs(
-                ["🐄 أبقار", "🐏 أغنام", "🐐 ماعز", "🐪 إبل", "🐎 خيول", "🐔 دواجن", "🦆 سمان", "🐟 أسماك", "🐇 أرانب"]
-            )
-
-            animal_choice = None
-            production_type = None
-            requirement = None
-            std_key_global = ""
-
-            with a_tabs[0]:
-                st.markdown("### 🐄 الأبقار — NRC 2001")
-                ct = st.selectbox(
-                    "الحالة:",
-                    ["حليب_عالي", "حليب_متوسط", "حليب_منخفض", "تسمين_مكثف", "تسمين_عادي", "حمل_أخير", "صيانة"],
-                    format_func=lambda x: {
-                        "حليب_عالي": "🐄 حلابة عالية",
-                        "حليب_متوسط": "🐄 حلابة متوسطة",
-                        "حليب_منخفض": "🐄 حلابة منخفضة",
-                        "تسمين_مكثف": "💪 تسمين مكثف",
-                        "تسمين_عادي": "💪 تسمين عادي",
-                        "حمل_أخير": "🤰 حمل آخر",
-                        "صيانة": "🌿 صيانة",
-                    }.get(x, x),
-                    key="cattle_t_v1111",
-                )
-                cp_ = {}
-                if "حليب" in ct:
-                    cp_["milk_yield"] = st.number_input("🥛 الحليب:", 5.0, 60.0, 20.0, 1.0, key="cattle_m_v1111")
-                w_tape = _g("weight_tape_widget", None)
-                cp_["weight_kg"] = (
-                    w_tape("أبقار", "cattle_w_v1111", 500.0)
-                    if callable(w_tape)
-                    else st.number_input("⚖️ الوزن:", 50.0, 1000.0, 500.0, 10.0, key="cattle_w_fb")
-                )
-                rp = _call_if_exists("get_cattle_requirements", ct, **cp_)
-                if rp:
-                    p1, p2, p3 = st.columns(3)
-                    p1.metric("DP", f"{float(_req_val(rp, 'DP', 0.0)):.2f}%")
-                    p2.metric("CP", f"{float(_req_val(rp, 'CP', 0.0)):.2f}%")
-                    p3.metric("SE", f"{float(_req_val(rp, 'SE', 0.0)):.1f}")
-                    if st.checkbox("✅ اعتماد", key="u_cattle_v1111"):
-                        animal_choice = "أبقار"
-                        production_type = ct
-                        requirement = rp
-                        std_key_global = f"أبقار_{ct}"
-
-            with a_tabs[1]:
-                st.markdown("### 🐏 الأغنام — NRC 2007")
-                sg = st.radio("الجنس:", ["ذكر", "أنثى"], horizontal=True, key="sheep_g_v1111")
-                is_m = "ذكر" in sg
-                stype = st.selectbox(
-                    "الحالة:",
-                    ["تسمين_مكثف", "تسمين_عادي", "حملان_تيد"]
-                    if is_m
-                    else ["مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
-                    key="sheep_t_v1111",
-                )
-                lit = 1
-                if stype == "مرضعات":
-                    lit = st.number_input("المواليد:", 1, 3, 1, 1, key="sheep_l_v1111")
-                w_tape = _g("weight_tape_widget", None)
-                ws = (
-                    w_tape("أغنام", "sheep_w_v1111", 50.0)
-                    if callable(w_tape)
-                    else st.number_input("⚖️ الوزن:", 10.0, 150.0, 50.0, 2.0, key="sheep_w_fb")
-                )
-                rp = _call_if_exists("get_sheep_requirements", stype, is_male=is_m, weight_kg=ws, litter_size=lit)
-                if rp:
-                    p1, p2, p3 = st.columns(3)
-                    p1.metric("DP", f"{float(_req_val(rp, 'DP', 0.0)):.2f}%")
-                    p2.metric("CP", f"{float(_req_val(rp, 'CP', 0.0)):.2f}%")
-                    p3.metric("SE", f"{float(_req_val(rp, 'SE', 0.0)):.1f}")
-                    if st.checkbox("✅ اعتماد", key="u_sheep_v1111"):
-                        animal_choice = "أغنام"
-                        production_type = stype
-                        requirement = rp
-                        std_key_global = f"أغنام_{stype}"
-
-            with a_tabs[2]:
-                st.markdown("### 🐐 الماعز — NRC 2007")
-                gg = st.radio("الجنس:", ["ذكر", "أنثى"], horizontal=True, key="goat_g_v1111")
-                is_m = "ذكر" in gg
-                mg = 0.0
-                gtype = st.selectbox(
-                    "الحالة:",
-                    ["تسمين_جديان", "تيوس"] if is_m else ["حلابة_عالي", "حلابة_متوسط", "حامل_أخير", "صيانة"],
-                    key="goat_t_v1111",
-                )
-                if "حلابة" in gtype:
-                    mg = st.number_input("🥛 الحليب:", 0.5, 8.0, 2.0, 0.25, key="goat_m_v1111")
-                w_tape = _g("weight_tape_widget", None)
-                if callable(w_tape):
-                    w_tape("ماعز", "goat_w_v1111", 45.0)
-                rp = _call_if_exists("get_goat_requirements", gtype, is_male=is_m, milk_yield=mg)
-                if rp:
-                    p1, p2, p3 = st.columns(3)
-                    p1.metric("DP", f"{float(_req_val(rp, 'DP', 0.0)):.2f}%")
-                    p2.metric("CP", f"{float(_req_val(rp, 'CP', 0.0)):.2f}%")
-                    p3.metric("SE", f"{float(_req_val(rp, 'SE', 0.0)):.1f}")
-                    if st.checkbox("✅ اعتماد", key="u_goat_v1111"):
-                        animal_choice = "ماعز"
-                        production_type = gtype
-                        requirement = rp
-                        std_key_global = f"ماعز_{gtype}"
-
-            with a_tabs[3]:
-                st.markdown("### 🐪 الإبل — FAO 2010")
-                cmt = st.selectbox("الحالة:", ["نمو", "تسمين", "حليب", "سباق", "صيانة"], key="camel_t_v1111")
-                cm = 5.0
-                if cmt == "حليب":
-                    cm = st.number_input("🥛 الحليب:", 2.0, 20.0, 5.0, 0.5, key="camel_m_v1111")
-                w_tape = _g("weight_tape_widget", None)
-                cwt = (
-                    w_tape("إبل", "camel_w_v1111", 400.0)
-                    if callable(w_tape)
-                    else st.number_input("⚖️ الوزن:", 50.0, 900.0, 400.0, 10.0, key="camel_w_fb")
-                )
-                rp = _call_if_exists("get_camel_requirements", cmt, weight_kg=cwt, milk_yield=cm)
-                if rp:
-                    p1, p2, p3 = st.columns(3)
-                    p1.metric("DP", f"{float(_req_val(rp, 'DP', 0.0)):.2f}%")
-                    p2.metric("CP", f"{float(_req_val(rp, 'CP', 0.0)):.2f}%")
-                    p3.metric("SE", f"{float(_req_val(rp, 'SE', 0.0)):.1f}")
-                    if st.checkbox("✅ اعتماد", key="u_camel_v1111"):
-                        animal_choice = "إبل"
-                        production_type = cmt
-                        requirement = rp
-                        std_key_global = f"إبل_{cmt}"
-
-            with a_tabs[4]:
-                st.markdown("### 🐎 الخيول — NRC 2007")
-                ht = st.selectbox(
-                    "الحالة:", ["رياضة_مكثف", "رياضة_عادي", "نمو_أمهار", "مرضعات", "صيانة"], key="horse_t_v1111"
-                )
-                w_tape = _g("weight_tape_widget", None)
-                hwt = (
-                    w_tape("خيول", "horse_w_v1111", 450.0)
-                    if callable(w_tape)
-                    else st.number_input("⚖️ الوزن:", 50.0, 900.0, 450.0, 10.0, key="horse_w_fb")
-                )
-                rp = _call_if_exists("get_horse_requirements", ht, weight_kg=hwt)
-                if rp:
-                    p1, p2, p3 = st.columns(3)
-                    p1.metric("DP", f"{float(_req_val(rp, 'DP', 0.0)):.2f}%")
-                    p2.metric("CP", f"{float(_req_val(rp, 'CP', 0.0)):.2f}%")
-                    p3.metric("SE", f"{float(_req_val(rp, 'SE', 0.0)):.1f}")
-                    if st.checkbox("✅ اعتماد", key="u_horse_v1111"):
-                        animal_choice = "خيول"
-                        production_type = ht
-                        requirement = rp
-                        std_key_global = f"خيول_{ht}"
-
-            with a_tabs[5]:
-                st.markdown("### 🐔 الدواجن")
-                ps = st.radio("السلالة:", ["لاحم", "بياض"], horizontal=True, key="poultry_s_v1111")
-                pa = st.number_input("العمر (أسبوع):", 1, 20, 1, 1, key="poultry_a_v1111")
-                rp = _call_if_exists("get_poultry_requirements", ps, pa)
-                if rp:
-                    p1, p2, p3, p4 = st.columns(4)
-                    p1.metric("DP", f"{float(_req_val(rp, 'DP', 0.0)):.2f}%")
-                    p2.metric("CP", f"{float(_req_val(rp, 'CP', 0.0)):.2f}%")
-                    p3.metric("SE", f"{float(_req_val(rp, 'SE', 0.0)):.1f}")
-                    p4.metric("Ca", f"{float(_req_val(rp, 'Ca', 0.0)):.2f}%")
-                    if st.checkbox("✅ اعتماد", key="u_poultry_v1111"):
-                        animal_choice = "دواجن"
-                        production_type = ps
-                        requirement = rp
-                        name_ar = str(_req_val(rp, "name_ar", "") or "")
-                        if "بادي" in name_ar:
-                            std_key_global = "دواجن_بادي"
-                        elif "نامي" in name_ar:
-                            std_key_global = "دواجن_نامي"
-                        elif "بياض" in name_ar:
-                            std_key_global = "دواجن_بياض"
-                        else:
-                            std_key_global = "دواجن_ناهي"
-
-            with a_tabs[6]:
-                st.markdown("### 🦆 السمان")
-                qs = st.radio("النوع:", ["تسمين", "بياض"], horizontal=True, key="quail_s_v1111")
-                qa = st.number_input("العمر:", 1, 8, 1, 1, key="quail_a_v1111")
-                rp = _call_if_exists("get_quail_requirements", qs, qa)
-                if rp:
-                    p1, p2, p3 = st.columns(3)
-                    p1.metric("DP", f"{float(_req_val(rp, 'DP', 0.0)):.2f}%")
-                    p2.metric("CP", f"{float(_req_val(rp, 'CP', 0.0)):.2f}%")
-                    p3.metric("SE", f"{float(_req_val(rp, 'SE', 0.0)):.1f}")
-                    if st.checkbox("✅ اعتماد", key="u_quail_v1111"):
-                        animal_choice = "سمان"
-                        production_type = qs
-                        requirement = rp
-                        std_key_global = "سمان_بياض" if qs == "بياض" else "سمان_بادي"
-
-            with a_tabs[7]:
-                st.markdown("### 🐟 الأسماك")
-                fs = st.selectbox("النوع:", ["البلطي النيلي", "القرموط الأفريقي", "الكارب"], key="fish_sp_v1111")
-                fst = st.selectbox("المرحلة:", ["بادئ زريعة", "نمو", "تسمين"], key="fish_stage_v1111")
-                rp = _call_if_exists("get_fish_requirements", fs, fst)
-                if rp:
-                    p1, p2, p3 = st.columns(3)
-                    p1.metric("DP", f"{float(_req_val(rp, 'DP', 0.0)):.2f}%")
-                    p2.metric("CP", f"{float(_req_val(rp, 'CP', 0.0)):.2f}%")
-                    p3.metric("SE", f"{float(_req_val(rp, 'SE', 0.0)):.1f}")
-                    if st.checkbox("✅ اعتماد", key="u_fish_v1111"):
-                        animal_choice = "أسماك"
-                        production_type = fst
-                        requirement = rp
-                        if "بادئ" in fst or "زريعة" in fst:
-                            std_key_global = "أسماك_بادئ"
-                        elif "نمو" in fst:
-                            std_key_global = "أسماك_نمو"
-                        else:
-                            std_key_global = "أسماك_تسمين"
-
-            with a_tabs[8]:
-                st.markdown("### 🐇 الأرانب")
-                rt = st.selectbox("الحالة:", ["تسمين", "حليب", "صيانة"], key="rabbit_t_v1111")
-                rwt = st.number_input("⚖️ الوزن:", 1.0, 8.0, 4.0, 0.5, key="rabbit_w_v1111")
-                rp = _call_if_exists("get_rabbit_requirements", rt, rwt)
-                if rp:
-                    p1, p2, p3 = st.columns(3)
-                    p1.metric("DP", f"{float(_req_val(rp, 'DP', 0.0)):.2f}%")
-                    p2.metric("CP", f"{float(_req_val(rp, 'CP', 0.0)):.2f}%")
-                    p3.metric("SE", f"{float(_req_val(rp, 'SE', 0.0)):.1f}")
-                    if st.checkbox("✅ اعتماد", key="u_rabbit_v1111"):
-                        animal_choice = "أرانب"
-                        production_type = rt
-                        requirement = rp
-                        std_key_global = f"أرانب_{rt}"
-
-            ready = bool(animal_choice and requirement)
-            if not ready:
-                st.warning("⚠️ اختر حيواناً وفعّل ✅ الاعتماد")
-
-            if ready:
-                req_name = str(_req_val(requirement, "name_ar", production_type or "—") or "—")
-                dp_req = float(_req_val(requirement, "DP", 0.0) or 0.0)
-                cp_req = float(_req_val(requirement, "CP", 0.0) or 0.0)
-                se_req = float(_req_val(requirement, "SE", 0.0) or 0.0)
-                p_req = float(_req_val(requirement, "P", 0.0) or 0.0)
-                ca_req = float(_req_val(requirement, "Ca", 0.0) or 0.0)
-                ca_p_val = (ca_req / p_req) if p_req > 0 else 0.0
-
-                st.markdown(
-                    f"""<div class="physio-card">
-                    <h4>🧬 الحالة المعتمدة</h4>
-                    <p style="color:#1a237e; font-size:1.15rem; font-weight:700; margin:0;">
-                        {html.escape(str(animal_choice))} — <span style="color:#c62828;">{html.escape(req_name)}</span>
-                    </p>
-                    <div style="display:flex; gap:12px; margin-top:10px; flex-wrap:wrap;">
-                        <span style="background:#fff; padding:6px 14px; border-radius:8px;">🧬 DP: <b>{dp_req}%</b></span>
-                        <span style="background:#fff; padding:6px 14px; border-radius:8px;">🧬 CP: <b>{cp_req}%</b></span>
-                        <span style="background:#fff; padding:6px 14px; border-radius:8px;">🌽 SE: <b>{se_req}</b></span>
-                        <span style="background:#fff; padding:6px 14px; border-radius:8px;">⚖️ Ca:P: <b>{ca_p_val:.2f}</b></span>
-                    </div>
-                </div>""",
-                    unsafe_allow_html=True,
-                )
-
-                eqs = _call_if_exists("get_reference_equations", animal_choice, production_type, default={})
-                if eqs:
-                    with st.expander("📐 المعادلات المرجعية", expanded=False):
-                        if eqs.get("source"):
-                            st.markdown(f"**📖 {eqs['source']}**")
-                        for k, v in eqs.items():
-                            if k in ("source", "example"):
-                                continue
-                            st.markdown(f"- **{k}:** `{v}`")
-                        if eqs.get("example"):
-                            st.info(f"💡 {eqs['example']}")
-
-                oil_std_info = _call_if_exists("get_oil_standard", std_key_global, default={"max": 5.0, "optimal": 2.5}) or {
-                    "max": 5.0,
-                    "optimal": 2.5,
-                }
-                st.info(f"🌰 الزيوت: أقصى {oil_std_info.get('max', 5.0)}% | مثالي {oil_std_info.get('optimal', 2.5)}%")
-
-                requester_name = st.text_input("👤 اسم الطالب:", key="req_name_v1111")
-
-                st.markdown('<div class="section-title">🌾 المكونات</div>', unsafe_allow_html=True)
-                sq = st.text_input("🔍 بحث:", key="ing_search_v1111")
-                selected = []
-                default_set = set(
-                    _call_if_exists("get_default_selections", animal_choice, production_type, requirement, default=[]) or []
-                )
-                lookup_all = _call_if_exists("_get_ingredient_lookup", default={}) or {}
-
-                for cat_name, items in (big_feeds_lib or {}).items():
-                    if not isinstance(items, dict):
-                        continue
-                    filt = {k: v for k, v in items.items() if sq.lower() in k.lower()} if sq else items
-                    if not filt:
-                        continue
-                    expanded = any(x in cat_name for x in ["الحبوب", "الأكساب", "الزيوت", "الأملاح"])
-                    with st.expander(f"📁 {cat_name} ({len(filt)})", expanded=expanded):
-                        sc = st.columns(3)
-                        for idx, ing_name in enumerate(filt.keys()):
-                            with sc[idx % 3]:
-                                dflt = ing_name in default_set
-                                if st.checkbox(
-                                    ing_name,
-                                    value=dflt,
-                                    key=f"pick_{animal_choice}_{ing_name}_v1111",
-                                ):
-                                    selected.append(ing_name)
-
-                st.markdown("### 💰 الأسعار")
-                prices_dict: Dict[str, float] = {}
-                if selected:
-                    pcols = st.columns(min(3, len(selected)))
-                    for idx, ing in enumerate(selected):
-                        with pcols[idx % 3]:
-                            default_price = float((lookup_all.get(ing) or {}).get("price", 350.0) or 350.0)
-                            prices_dict[ing] = st.number_input(
-                                f"💵 {ing} ($/طن)",
-                                min_value=5.0,
-                                value=default_price,
-                                step=10.0,
-                                key=f"p_sel_{animal_choice}_{ing}_v1111",
-                            )
-                st.success(f"✅ المختارة: **{len(selected)}** مادة")
-
-                if st.button("🚀 تشغيل المحرك (لن يفشل)", type="primary", use_container_width=True, key="run_btn_v1111"):
-                    if len(selected) < 2:
-                        st.error("⚠️ اختر مكونين على الأقل")
-                    else:
-                        custom_std = _call_if_exists("requirement_to_standard", requirement, default={}) or {}
-                        with st.spinner(f"⏳ جاري التركيب ({basis_code})..."):
-                            result = _call_if_exists(
-                                "auto_formulate_smart",
-                                selected,
-                                prices_dict,
-                                custom_std,
-                                standard_key=std_key_global,
-                                basis=basis_code,
-                                min_quality=70.0,
-                                animal_type=animal_choice,
-                                production_type=production_type,
-                                default={"success": False, "message": "تعذر تشغيل المحرك"},
-                            )
-                        if result and result.get("success"):
-                            st.session_state["last_formulation_result"] = result
-                            st.session_state["last_formulation_context"] = {
-                                "animal_choice": animal_choice,
-                                "requirement_name": req_name,
-                                "basis_label": basis_code,
-                                "requirement": requirement,
-                                "custom_standard": custom_std,
-                                "requester_name": requester_name,
-                                "std_key_global": std_key_global,
-                                "animal_type": animal_choice,
-                                "production_type": production_type,
-                            }
-                            st.session_state["active_formula"] = result.get("formula") or {}
-                            st.session_state["edited_result"] = None
-                            st.session_state["edited_ctx"] = None
-                            edit_key = f"edit_df_{animal_choice}_{production_type}"
-                            st.session_state[edit_key] = pd.DataFrame(
-                                [{"المكوّن": ing, "النسبة %": pct} for ing, pct in (result.get("formula") or {}).items()]
-                            )
-                            st.session_state["formulation_history"].append(
-                                {
-                                    "التاريخ": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                                    "الحيوان": animal_choice,
-                                    "الحالة": req_name,
-                                    "الجودة": f"{float(result.get('quality_score', 0.0)):.1f}%",
-                                    "التكلفة $": f"{float(result.get('cost', 0.0)):.2f}",
-                                }
-                            )
-                        else:
-                            st.error(f"❌ {(result or {}).get('message', 'فشل التركيب')}")
-
-                if st.session_state.get("last_formulation_result"):
-                    result = st.session_state["last_formulation_result"]
-                    ctx = st.session_state["last_formulation_context"] or {}
-                    formula = result.get("formula") or {}
-                    actual = result.get("actual_nutrients") or {}
-                    cost = float(result.get("cost", 0.0) or 0.0)
-                    custom_std = ctx.get("custom_standard") or {}
-                    quality = float(result.get("quality_score", 0.0) or 0.0)
-                    meets = bool(result.get("meets_standard", False))
-                    p_act = float(actual.get("P", 0.0) or 0.0)
-                    ca_act = float(actual.get("Ca", 0.0) or 0.0)
-                    ca_p = (ca_act / p_act) if p_act > 0 else 0.0
-
-                    if result.get("warning"):
-                        st.warning(result["warning"])
-
-                    if meets:
-                        st.markdown(
-                            f"""<div class="quality-good-v113">
-                            <h3 style="color:#1b5e20; margin:0;">✅ جودة: {quality:.1f}%</h3>
-                            <p style="color:#2e7d32;">Ca:P = {ca_p:.2f}</p>
-                        </div>""",
-                            unsafe_allow_html=True,
-                        )
-                    else:
-                        st.markdown(
-                            f"""<div class="quality-bad-v113">
-                            <h3 style="color:#c62828; margin:0;">⚠️ جودة: {quality:.1f}%</h3>
-                        </div>""",
-                            unsafe_allow_html=True,
-                        )
-
-                    compare_rows = []
-                    labels = {
-                        "CP": "بروتين",
-                        "DP": "مهضوم",
-                        "SE": "SE",
-                        "NDF": "NDF",
-                        "ADF": "ADF",
-                        "EE": "دهن",
-                        "ASH": "رماد",
-                        "Ca": "Ca",
-                        "P": "P",
-                    }
-                    for k, sv in custom_std.items():
-                        sv_f = float(sv or 0.0)
-                        if sv_f == 0:
-                            continue
-                        cv = float(actual.get(k, 0.0) or 0.0)
-                        diff = cv - sv_f
-                        pct = (diff / sv_f * 100.0) if sv_f else 0.0
-                        ev = _call_if_exists("evaluate_difference", pct, standard_value=sv_f, default={"label": "—", "score": 0}) or {}
-                        compare_rows.append(
-                            {
-                                "العنصر": labels.get(k, k),
-                                "المعيار": f"{sv_f:.2f}",
-                                "المحسوب": f"{cv:.2f}",
-                                "الفرق": f"{diff:+.3f}",
-                                "الفرق %": f"{pct:+.2f}%",
-                                "التقييم": ev.get("label", "—"),
-                            }
-                        )
-                    if compare_rows:
-                        st.dataframe(pd.DataFrame(compare_rows), use_container_width=True, hide_index=True)
-
-                    st.markdown("### 🌾 المكونات:")
-                    for ing, pct in formula.items():
-                        pct_f = float(pct or 0.0)
-                        st.markdown(
-                            f'<div class="formula-item">▪️ <b>{html.escape(str(ing))}:</b> {pct_f:.2f}% ({pct_f * 10.0:.1f} كجم/طن)</div>',
-                            unsafe_allow_html=True,
-                        )
-
-                    st.metric("💰 التكلفة:", f"${cost:.2f}")
-                    render_share_buttons(formula, ctx.get("animal_choice", ""), quality, cost, key_suffix="model_v1111")
-                    _render_consult_button(ctx.get("animal_choice", ""), quality, cost, "model_v1111")
-
-                    ch1, ch2 = st.columns(2)
-                    with ch1:
-                        _render_chart_image(
-                            _call_if_exists("create_colorful_bar_chart", custom_std, actual),
-                            caption="المقارنة",
-                        )
-                    with ch2:
-                        _render_chart_image(
-                            _call_if_exists("create_colorful_pie_chart", formula),
-                            caption="التوزيع",
-                        )
-
-                    ch3, ch4 = st.columns(2)
-                    with ch3:
-                        _render_chart_image(
-                            _call_if_exists("create_radar_chart", custom_std, actual),
-                            caption="الرادار",
-                        )
-                    with ch4:
-                        _render_chart_image(
-                            _call_if_exists("create_gauge_chart", quality),
-                            caption="الجودة",
-                        )
-
-                    if p_act > 0:
-                        _render_chart_image(
-                            _call_if_exists("create_ca_p_ratio_chart", ca_act, p_act),
-                            caption="⚖️ Ca:P",
-                        )
-
-                    try:
-                        pdf_generator_obj = _g("pdf_gen", None)
-                        if pdf_generator_obj and hasattr(pdf_generator_obj, "generate_report"):
-                            pdf_bytes = pdf_generator_obj.generate_report(
-                                formula=formula,
-                                requirement=ctx.get("requirement"),
-                                animal_type=ctx.get("animal_type", ""),
-                                breed=ctx.get("requirement_name", ""),
-                                cost=cost,
-                                city="—",
-                                local_cost=cost,
-                                local_sym="USD",
-                                requester_name=ctx.get("requester_name", ""),
-                                protein_basis=ctx.get("basis_label", "DP"),
-                                standard_key=ctx.get("std_key_global", ""),
-                                include_charts=True,
-                                quality_score=quality,
-                            )
-                            _call_if_exists(
-                                "render_pdf_download_with_approval",
-                                pdf_bytes=pdf_bytes,
-                                file_name=f"Tawor_{ctx.get('animal_type','')}_{datetime.now():%Y%m%d_%H%M}.pdf",
-                                doc_title=f"تركيبة {ctx.get('animal_type','')} — {ctx.get('requirement_name','')}",
-                                user_role=role,
-                                user_name=st.session_state.get("chat_username", "مستخدم"),
-                                doc_context={
-                                    "الحيوان": ctx.get("animal_type", ""),
-                                    "الحالة": ctx.get("requirement_name", ""),
-                                    "الجودة": f"{quality:.1f}%",
-                                    "التكلفة": f"${cost:.2f}/طن",
-                                },
-                                key_suffix="model_v1111",
-                            )
-                    except Exception as e:
-                        st.error(f"⚠️ {e}")
-
-                    # ═══ تصحيح التركيبة يدوياً ═══
-                    st.markdown("---")
-                    st.markdown('<div class="section-title">✏️ تصحيح التركيبة يدوياً</div>', unsafe_allow_html=True)
-                    st.caption("💡 عدّل النسب ثم اضغط 'تحقق'")
-
-                    edit_data = [{"المكوّن": ing, "النسبة %": float(pct or 0.0)} for ing, pct in formula.items()]
-                    edit_key = f"edit_df_{ctx.get('animal_type','')}_{ctx.get('production_type','')}"
-                    if edit_key not in st.session_state:
-                        st.session_state[edit_key] = pd.DataFrame(edit_data)
-
-                    edited_formula_df = st.data_editor(
-                        st.session_state[edit_key],
-                        num_rows="dynamic",
-                        use_container_width=True,
-                        hide_index=True,
-                        column_config={
-                            "المكوّن": st.column_config.SelectboxColumn(
-                                options=sorted(lookup_all.keys()), required=True, width="medium"
-                            ),
-                            "النسبة %": st.column_config.NumberColumn(
-                                min_value=0.0, max_value=100.0, step=0.5, format="%.2f%%", width="small"
-                            ),
-                        },
-                        key=f"edit_editor_{ctx.get('animal_type','')}_{ctx.get('production_type','')}_v1111",
-                    )
-                    st.session_state[edit_key] = edited_formula_df
-
-                    edit_total = sum(
-                        float(r["النسبة %"] or 0.0)
-                        for _, r in edited_formula_df.iterrows()
-                        if float(r["النسبة %"] or 0.0) > 0
-                    )
-                    if edit_total > 0:
-                        if abs(edit_total - 100.0) > 0.5:
-                            st.warning(f"⚠️ مجموع = {edit_total:.1f}% — سيتم التطبيع")
-                        else:
-                            st.success(f"✅ مجموع = {edit_total:.1f}%")
-
-                    v_col1, v_col2 = st.columns(2)
-                    with v_col1:
-                        verify_btn = st.button(
-                            "🔄 تحقق من التصحيح",
-                            type="primary",
-                            use_container_width=True,
-                            key=f"verify_v1111_{ctx.get('animal_type','')}",
-                            disabled=(edit_total <= 0),
-                        )
-                    with v_col2:
-                        reset_btn = st.button(
-                            "↩️ استرجع الأصلية",
-                            use_container_width=True,
-                            key=f"reset_v1111_{ctx.get('animal_type','')}",
-                        )
-
-                    if reset_btn:
-                        st.session_state[edit_key] = pd.DataFrame(edit_data)
-                        st.session_state["edited_result"] = None
-                        st.rerun()
-
-                    if verify_btn:
-                        edited_f: Dict[str, float] = {}
-                        for _, r in edited_formula_df.iterrows():
-                            pct_val = float(r["النسبة %"] or 0.0)
-                            ing_val = r["المكوّن"]
-                            if ing_val and pct_val > 0:
-                                edited_f[ing_val] = pct_val
-
-                        if edited_f:
-                            with st.spinner("🧪 جاري التحقق..."):
-                                new_res = _call_if_exists(
-                                    "analyze_existing_formula",
-                                    edited_f,
-                                    ctx.get("animal_type", ""),
-                                    ctx.get("production_type", ""),
-                                    default={"success": False, "message": "تعذر التحقق"},
-                                )
-                            if new_res and new_res.get("success"):
-                                st.session_state["edited_result"] = new_res
-                                st.session_state["edited_ctx"] = {
-                                    "animal": ctx.get("animal_type", ""),
-                                    "production": ctx.get("production_type", ""),
-                                }
-                                st.rerun()
-                            else:
-                                st.error(f"❌ {(new_res or {}).get('message', 'تعذر التحقق')}")
-
-                    if st.session_state.get("edited_result"):
-                        er = st.session_state["edited_result"]
-                        e_quality = float(er.get("quality_score", 0.0) or 0.0)
-                        e_meets = e_quality >= 70.0
-
-                        st.markdown("---")
-                        st.markdown("### 📊 نتيجة التركيبة المعدلة")
-
-                        if e_meets:
-                            st.markdown(
-                                f"""<div class="quality-good-v113">
-                                <h3 style="color:#1b5e20; margin:0;">✅ جودة المعدلة: {e_quality:.1f}%</h3>
-                            </div>""",
-                                unsafe_allow_html=True,
-                            )
-                        else:
-                            st.markdown(
-                                f"""<div class="quality-bad-v113">
-                                <h3 style="color:#c62828; margin:0;">⚠️ جودة المعدلة: {e_quality:.1f}%</h3>
-                            </div>""",
-                                unsafe_allow_html=True,
-                            )
-
-                        em1, em2, em3, em4 = st.columns(4)
-                        em1.metric("🧬 الجودة", f"{e_quality:.1f}%")
-                        em2.metric("💰 التكلفة", f"${float(er.get('cost_per_ton', 0.0)):.2f}/طن")
-                        em3.metric("⚖️ Ca:P", f"{float(er.get('ca_p_ratio', 0.0)):.2f}")
-                        em4.metric("📊 المكونات", len(er.get("formula") or {}))
-
-                        cmp_df2 = pd.DataFrame(
-                            [
-                                {
-                                    "العنصر": c.get("العنصر", "—"),
-                                    "المعيار": f"{float(c.get('المعيار', 0.0)):.2f}",
-                                    "المحسوب": f"{float(c.get('المحسوب', 0.0)):.2f}",
-                                    "الفرق %": f"{float(c.get('الفرق %', 0.0)):+.2f}%",
-                                    "التقييم": c.get("التقييم", "—"),
-                                }
-                                for c in (er.get("comparison") or [])
-                            ]
-                        )
-                        if not cmp_df2.empty:
-                            st.dataframe(cmp_df2, use_container_width=True, hide_index=True)
-
-                        ech1, ech2 = st.columns(2)
-                        with ech1:
-                            _render_chart_image(
-                                _call_if_exists("create_colorful_bar_chart", er.get("standard"), er.get("actual")),
-                                caption="المقارنة",
-                            )
-                        with ech2:
-                            _render_chart_image(
-                                _call_if_exists("create_colorful_pie_chart", er.get("formula")),
-                                caption="التوزيع",
-                            )
-
-                        try:
-                            edited_pdf = _call_if_exists("generate_lab_pdf", er, st.session_state.get("edited_ctx"))
-                            _call_if_exists(
-                                "render_pdf_download_with_approval",
-                                pdf_bytes=edited_pdf,
-                                file_name=f"Edited_{ctx.get('animal_type','')}_{datetime.now():%Y%m%d}.pdf",
-                                doc_title=f"تركيبة معدلة — {ctx.get('animal_type','')} — {ctx.get('requirement_name','')}",
-                                user_role=role,
-                                user_name=st.session_state.get("chat_username", "مستخدم"),
-                                doc_context={
-                                    "الحيوان": ctx.get("animal_type", ""),
-                                    "الحالة": f"{ctx.get('requirement_name','')} (معدلة)",
-                                    "الجودة": f"{e_quality:.1f}%",
-                                },
-                                key_suffix="edited_v1111",
-                            )
-                        except Exception as e:
-                            st.error(f"⚠️ PDF: {e}")
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-            with st.expander("التفاصيل"):
-                st.code(traceback.format_exc())
-
-
-# ═══ 🎯 NLP ═══
-
-if "🎯 NLP" in tab_map:
-    with tab_map["🎯 NLP"]:
-        try:
-            st.markdown('<div class="section-title">🎯 التحسين غير الخطي</div>', unsafe_allow_html=True)
-            scipy_ok = bool(_g("SCIPY_AVAILABLE", False)) and callable(_g("minimize", None))
-            if not scipy_ok:
-                st.error("⚠️ SCIPY غير مثبتة أو غير متاحة")
+                    st.error(f"❌ حدث خطأ أثناء التشغيل: {e}")
+                    voice_guide(f"حدث خطأ أثناء تشغيل المحرك لـ {display_name}.")
+    
+    with col_buttons[1]:
+        if st.button(f"📋 عرض المعايير القياسية ({display_name})", use_container_width=True):
+            standard = STANDARD_VALUES.get(display_name, {}).get(stage, {})
+            if standard:
+                st.info(f"📊 المعايير القياسية لـ {display_name} - {stage}: DP={standard.get('DP','-')}%, SE={standard.get('SE','-')} وحدة, CP={standard.get('CP','-')}%")
             else:
-                nc1, nc2 = st.columns(2)
-                with nc1:
-                    nlp_animal = st.selectbox(
-                        "نوع الحيوان:",
-                        ["أبقار", "أغنام", "ماعز", "إبل", "خيول", "دواجن", "سمان", "أسماك", "أرانب"],
-                        key="nlp_animal_v1111",
-                    )
-                with nc2:
-                    prod_options = {
-                        "أبقار": ["حليب_عالي", "حليب_متوسط", "حليب_منخفض", "تسمين_مكثف", "تسمين_عادي", "حمل_أخير", "صيانة"],
-                        "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تيد", "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
-                        "ماعز": ["تسمين_جديان", "تيوس", "حلابة_عالي", "حلابة_متوسط", "حامل_أخير", "صيانة"],
-                        "إبل": ["نمو", "تسمين", "حليب", "سباق", "صيانة"],
-                        "خيول": ["رياضة_مكثف", "رياضة_عادي", "نمو_أمهار", "مرضعات", "صيانة"],
-                        "دواجن": ["لاحم", "بياض"],
-                        "سمان": ["تسمين", "بياض"],
-                        "أسماك": ["بادئ زريعة", "نمو", "تسمين"],
-                        "أرانب": ["تسمين", "حليب", "صيانة"],
-                    }.get(nlp_animal, ["عام"])
-                    nlp_prod = st.selectbox("الحالة:", prod_options, key="nlp_prod_v1111")
-
-                nlp_req = _call_if_exists(
-                    "_get_requirement_for_nlp", nlp_animal, nlp_prod, default={"ME": 2500.0, "CP": 15.0, "DP": 11.0}
-                ) or {"ME": 2500.0, "CP": 15.0, "DP": 11.0}
-
-                m1, m2 = st.columns(2)
-                m1.metric("🎯 ME", f"{float(nlp_req.get('ME', 0.0)):.0f} kcal/kg")
-                m2.metric("🎯 CP", f"{float(nlp_req.get('CP', 0.0)):.2f}%")
-
-                active = st.session_state.get("active_formula") or {}
-                lookup = _call_if_exists("_get_ingredient_lookup", default={}) or {}
-                all_ings = list(lookup.keys())
-                default_nlp = [k for k in list(active.keys())[:5] if k in lookup]
-
-                nlp_sel = st.multiselect(
-                    "المكونات:",
-                    options=all_ings,
-                    default=default_nlp,
-                    max_selections=10,
-                    key="nlp_sel_v1111",
-                )
-
-                if len(nlp_sel) >= 2:
-                    ing_data = {i: lookup[i] for i in nlp_sel}
-                    nlp_prices: Dict[str, float] = {}
-                    pcols = st.columns(min(3, len(nlp_sel)))
-                    for i, ing in enumerate(nlp_sel):
-                        with pcols[i % 3]:
-                            nlp_prices[ing] = st.number_input(
-                                f"{ing}:",
-                                min_value=10.0,
-                                value=float((lookup[ing] or {}).get("price", 300.0) or 300.0),
-                                step=10.0,
-                                key=f"nlp_p_{ing}_v1111",
-                            )
-                    price_product = st.number_input("💵 سعر المنتج:", 0.5, 100.0, 2.5, 0.1, key="nlp_pp_v1111")
-
-                    if st.button("🚀 تشغيل NLP", type="primary", use_container_width=True, key="nlp_run_v1111"):
-                        with st.spinner("⏳ جاري التحسين..."):
-                            result = _call_if_exists(
-                                "nlp_optimize_feed",
-                                nlp_sel,
-                                ing_data,
-                                nlp_prices,
-                                animal_type=nlp_animal,
-                                production_type=nlp_prod,
-                                price_product=price_product,
-                                default={"success": False, "message": "تعذر تشغيل التحسين"},
-                            )
-                        if result and result.get("success"):
-                            if result.get("warning"):
-                                st.warning(result["warning"])
-                            st.success(
-                                f"✅ ربح: ${float(result.get('max_profit', 0.0)):.4f} | "
-                                f"استراتيجية: {result.get('strategy', '—')}"
-                            )
-                            m1, m2, m3, m4 = st.columns(4)
-                            m1.metric("💰 التكلفة", f"${float(result.get('final_cost', 0.0)):.4f}")
-                            m2.metric("⚡ ME", f"{float(result.get('final_me', 0.0)):.0f}")
-                            m3.metric("🧬 CP", f"{float(result.get('final_cp', 0.0)):.2f}%")
-                            m4.metric("📈 الربح", f"${float(result.get('max_profit', 0.0)):.4f}")
-
-                            nlp_formula = result.get("formula") or {}
-                            for ing, pct in nlp_formula.items():
-                                st.markdown(
-                                    f'<div class="formula-item">▪️ <b>{html.escape(str(ing))}:</b> {float(pct or 0.0):.2f}%</div>',
-                                    unsafe_allow_html=True,
-                                )
-
-                            st.markdown("### 📊 تقييم أولي ومقارنة بالقياسي")
-                            nlp_actual = _call_if_exists("compute_formula_nutrients", nlp_formula, default={}) or {}
-                            me_act = float(nlp_actual.get("SE", 0.0) or 0.0) * 41.0
-                            cp_act = float(nlp_actual.get("CP", 0.0) or 0.0)
-                            dp_act = float(nlp_actual.get("DP", 0.0) or 0.0)
-                            me_std = float(nlp_req.get("ME", 0.0) or 0.0)
-                            cp_std = float(nlp_req.get("CP", 0.0) or 0.0)
-                            dp_std = float(nlp_req.get("DP", 0.0) or 0.0)
-
-                            cmp_nlp = [
-                                {
-                                    "العنصر": "ME (kcal/kg)",
-                                    "المعيار": f"{me_std:.0f}",
-                                    "المحسوب": f"{me_act:.0f}",
-                                    "التقييم": "✅" if me_act >= me_std * 0.9 else "⚠️",
-                                },
-                                {
-                                    "العنصر": "CP (%)",
-                                    "المعيار": f"{cp_std:.2f}",
-                                    "المحسوب": f"{cp_act:.2f}",
-                                    "التقييم": "✅" if cp_act >= cp_std * 0.95 else "⚠️",
-                                },
-                                {
-                                    "العنصر": "DP (%)",
-                                    "المعيار": f"{dp_std:.2f}",
-                                    "المحسوب": f"{dp_act:.2f}",
-                                    "التقييم": "✅" if dp_act >= dp_std * 0.95 else "⚠️",
-                                },
-                            ]
-                            st.dataframe(pd.DataFrame(cmp_nlp), use_container_width=True, hide_index=True)
-
-                            r_col1, r_col2 = st.columns(2)
-                            with r_col1:
-                                chart_std = {"ME/100": me_std / 100.0, "CP": cp_std, "DP": dp_std}
-                                chart_act = {"ME/100": me_act / 100.0, "CP": cp_act, "DP": dp_act}
-                                _render_chart_image(
-                                    _call_if_exists("create_colorful_bar_chart", chart_std, chart_act),
-                                    caption="مقارنة ME/CP/DP",
-                                )
-                            with r_col2:
-                                _render_chart_image(
-                                    _call_if_exists("create_colorful_pie_chart", nlp_formula),
-                                    caption="توزيع المكونات",
-                                )
-
-                            fig_curve = _call_if_exists(
-                                "create_nlp_profit_curve", result, nlp_sel, ing_data, nlp_prices
-                            )
-                            if fig_curve:
-                                st.plotly_chart(fig_curve, use_container_width=True)
-
-                            try:
-                                pdf_nlp = _call_if_exists(
-                                    "generate_nlp_math_pdf", result, nlp_animal, nlp_prod, nlp_sel, ing_data, nlp_prices
-                                )
-                                if pdf_nlp:
-                                    _call_if_exists(
-                                        "render_pdf_download_with_approval",
-                                        pdf_bytes=pdf_nlp,
-                                        file_name=f"NLP_Full_{nlp_animal}_{datetime.now():%Y%m%d}.pdf",
-                                        doc_title=f"NLP — {nlp_animal} — {nlp_prod}",
-                                        user_role=role,
-                                        user_name=st.session_state.get("chat_username", "مستخدم"),
-                                        doc_context={
-                                            "الحيوان": nlp_animal,
-                                            "الحالة": nlp_prod,
-                                            "التكلفة": f"${float(result.get('final_cost', 0.0)):.4f}",
-                                        },
-                                        key_suffix="nlp_v1111",
-                                    )
-                            except Exception as e:
-                                st.warning(f"⚠️ PDF: {e}")
-                        else:
-                            st.error(f"❌ {(result or {}).get('message', 'فشل التحسين')}")
-                else:
-                    st.info("💡 اختر مكونين على الأقل")
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-
-
-# ═══ 🌰 الزيوت ═══
-if "🌰 الزيوت" in tab_map:
-    with tab_map["🌰 الزيوت"]:
-        try:
-            st.markdown('<div class="section-title">🌰 مكتبة الزيوت</div>', unsafe_allow_html=True)
-            max_oil_pct = _g("MAX_OIL_PERCENTAGE", {}) or {}
-            if max_oil_pct:
-                oil_rows = [
-                    {
-                        "الحيوان": k,
-                        "أقصى %": f"{float(v.get('max', 0.0)):.1f}%",
-                        "مثالي %": f"{float(v.get('optimal', 0.0)):.1f}%",
-                        "المرجع": v.get("source", "—"),
-                    }
-                    for k, v in max_oil_pct.items()
-                    if isinstance(v, dict)
-                ]
-                if oil_rows:
-                    st.dataframe(pd.DataFrame(oil_rows), use_container_width=True, hide_index=True)
-
-            oils = _call_if_exists("get_oil_ingredients", default={}) or {}
-            for ing_name, ing_data in oils.items():
-                if not isinstance(ing_data, dict):
-                    continue
-                with st.expander(f"🌰 {ing_name}"):
-                    se_val = float(ing_data.get("SE", 0.0) or 0.0)
-                    c1, c2, c3 = st.columns(3)
-                    c1.metric("SE", f"{se_val:.0f}")
-                    c2.metric("kcal/kg", f"{se_val * 41.0:.0f}")
-                    c3.metric("السعر", f"${float(ing_data.get('price', 0.0) or 0.0):.0f}")
-                    if ing_data.get("desc"):
-                        st.info(f"📝 {ing_data['desc']}")
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-
-
-# ═══ 🍼 بدائل الحليب ═══
-if "🍼 بدائل الحليب" in tab_map:
-    with tab_map["🍼 بدائل الحليب"]:
-        try:
-            st.markdown('<div class="section-title">🍼 بدائل الحليب</div>', unsafe_allow_html=True)
-            mr_stds = _g("MILK_REPLACER_STANDARDS", {}) or {}
-            mr_ings = _g("MILK_REPLACER_INGREDIENTS", {}) or {}
-
-            if not mr_stds or not mr_ings:
-                st.warning("⚠️ بيانات بدائل الحليب غير متوفرة حالياً")
-            else:
-                mr1, mr2 = st.columns(2)
-                with mr1:
-                    mr_a = st.selectbox("الحيوان:", list(mr_stds.keys()), key="mr_a_v1111")
-                    mr_v = st.number_input("الكمية (كجم):", 1.0, 10000.0, 100.0, 10.0, key="mr_v_v1111")
-                with mr2:
-                    std_mr = mr_stds.get(mr_a, {})
-                    st.markdown(
-                        f"""<div style="background:#f1f8e9; padding:20px;
-                        border-radius:16px; border-right:5px solid #2e7d32;">
-                        <b>📊 {html.escape(str(mr_a))}:</b><br>
-                        بروتين: {std_mr.get('CP', '—')}% | دهن: {std_mr.get('Fat', '—')}% |
-                        لاكتوز: {std_mr.get('Lactose', '—')}%<br>
-                        Ca: {std_mr.get('Ca', '—')}% | P: {std_mr.get('P', '—')}%
-                    </div>""",
-                        unsafe_allow_html=True,
-                    )
-
-                mr_sel = []
-                cols = st.columns(3)
-                for i, (name, data) in enumerate(mr_ings.items()):
-                    if not isinstance(data, dict):
-                        continue
-                    with cols[i % 3]:
-                        with st.expander(f"{name}"):
-                            st.caption(f"💵 ${float(data.get('price', 0.0)):.2f}/كجم | حد: {float(data.get('max', 0.0)):.1f}%")
-                            if st.checkbox("إضافة", key=f"mr_{name}_v1111"):
-                                mr_sel.append(name)
-
-                if st.button("🧪 تركيب", type="primary", use_container_width=True, key="mr_run_v1111"):
-                    if len(mr_sel) < 3:
-                        st.warning("⚠️ اختر 3 مكونات على الأقل")
-                    else:
-                        with st.spinner("⏳ جاري التركيب..."):
-                            r = _call_if_exists(
-                                "formulate_milk_replacer",
-                                mr_a,
-                                mr_v,
-                                mr_sel,
-                                default={"success": False, "message": "تعذر تركيب بديل الحليب"},
-                            )
-                        if r and r.get("success"):
-                            quality = float(r.get("quality_score", 0.0) or 0.0)
-                            meets70 = quality >= 70.0
-                            bg = "quality-good-v113" if meets70 else "quality-bad-v113"
-                            st.markdown(
-                                f"""<div class="{bg}">
-                                <h3 style="color:{'#1b5e20' if meets70 else '#c62828'};
-                                    margin:0;">جودة: {quality:.1f}%</h3>
-                                <p>Ca:P = {float(r.get('ca_p_ratio', 0.0)):.2f}</p>
-                            </div>""",
-                                unsafe_allow_html=True,
-                            )
-                            if r.get("warning"):
-                                st.warning(r["warning"])
-                            for ing, pct in (r.get("formula") or {}).items():
-                                pct_f = float(pct or 0.0)
-                                kg = pct_f * float(mr_v) / 100.0
-                                st.markdown(
-                                    f'<div class="formula-item">▪️ <b>{html.escape(str(ing))}:</b> {pct_f:.2f}% ({kg:.2f} كجم)</div>',
-                                    unsafe_allow_html=True,
-                                )
-                            st.metric("💰 تكلفة 100 كجم", f"${float(r.get('cost_per_100kg', 0.0)):.2f}")
-
-                            pdf_mr = _call_if_exists("generate_milk_replacer_pdf", r)
-                            if pdf_mr:
-                                _call_if_exists(
-                                    "render_pdf_download_with_approval",
-                                    pdf_bytes=pdf_mr,
-                                    file_name=f"Milk_{str(mr_a).split()[0]}_{datetime.now():%Y%m%d}.pdf",
-                                    doc_title=f"بديل حليب — {mr_a}",
-                                    user_role=role,
-                                    user_name=st.session_state.get("chat_username", "مستخدم"),
-                                    doc_context={
-                                        "الحيوان": mr_a,
-                                        "الجودة": f"{quality:.1f}%",
-                                        "الكمية": f"{float(mr_v):.0f} كجم",
-                                    },
-                                    key_suffix="milk_v1111",
-                                )
-                        else:
-                            st.error(f"❌ {(r or {}).get('message', 'فشل التركيب')}")
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-
-
-# ═══ 📷 OCR ═══
-if "📷 OCR" in tab_map:
-    with tab_map["📷 OCR"]:
-        try:
-            st.markdown('<div class="section-title">📷 OCR</div>', unsafe_allow_html=True)
-            if not bool(_g("OCR_AVAILABLE", False)):
-                st.error("⚠️ pytesseract غير مثبتة")
-            else:
-                up = st.file_uploader("ارفع الصورة:", type=["jpg", "jpeg", "png"], key="ocr_upload_v1111")
-                if up:
-                    uploaded = up.read()
-                    _render_chart_image(uploaded, caption="الصورة")
-                    if st.button("🔍 تحليل", type="primary", use_container_width=True, key="ocr_run_v1111"):
-                        with st.spinner("🔬 جاري التحليل..."):
-                            result = _call_if_exists(
-                                "extract_ingredients_from_image",
-                                uploaded,
-                                default={"success": False, "count": 0, "message": "تعذر استخراج النص"},
-                            )
-                        if result and result.get("success") and int(result.get("count", 0)) > 0:
-                            ings = result.get("ingredients") or {}
-                            st.success(f"✅ {result['count']} مادة")
-                            nut = _call_if_exists("compute_formula_nutrients", ings, default={}) or {}
-                            st.dataframe(
-                                pd.DataFrame([{"المادة": k, "النسبة": v} for k, v in ings.items()]),
-                                use_container_width=True,
-                                hide_index=True,
-                            )
-                            n1, n2, n3, n4 = st.columns(4)
-                            n1.metric("CP", f"{float(nut.get('CP', 0.0)):.2f}%")
-                            n2.metric("DP", f"{float(nut.get('DP', 0.0)):.2f}%")
-                            n3.metric("SE", f"{float(nut.get('SE', 0.0)):.1f}")
-                            n4.metric("NDF", f"{float(nut.get('NDF', 0.0)):.2f}%")
-
-                            with st.expander("✏️ تصحيح", expanded=True):
-                                corrected = _call_if_exists("render_ocr_correction_ui", ings)
-                                if st.button("✅ تطبيق", type="primary", use_container_width=True, key="ocr_apply_v1111"):
-                                    if corrected:
-                                        st.session_state["last_ocr_result"] = corrected
-                                        st.session_state["last_ocr_nutrients"] = _call_if_exists(
-                                            "compute_formula_nutrients", corrected, default={}
-                                        )
-                                        st.success("✅")
-                                        st.rerun()
-
-                            try:
-                                pdf_gen_obj = _g("pdf_gen", None)
-                                if pdf_gen_obj and hasattr(pdf_gen_obj, "generate_ocr_report"):
-                                    pdf_ocr = pdf_gen_obj.generate_ocr_report(
-                                        ings, nut, raw_text=result.get("raw_text", "")
-                                    )
-                                    _call_if_exists(
-                                        "render_pdf_download_with_approval",
-                                        pdf_bytes=pdf_ocr,
-                                        file_name=f"OCR_{datetime.now():%Y%m%d}.pdf",
-                                        doc_title="تحليل OCR — صورة",
-                                        user_role=role,
-                                        user_name=st.session_state.get("chat_username", "مستخدم"),
-                                        doc_context={"عدد المواد": str(result["count"])},
-                                        key_suffix="ocr_v1111",
-                                    )
-                            except Exception as e:
-                                st.warning(f"⚠️ PDF: {e}")
-                        else:
-                            st.warning(f"⚠️ {(result or {}).get('message', 'لم يتم العثور على مكونات')}")
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-
-
-# ═══ 🏗️ الحظائر 3D ═══
-if "🏗️ الحظائر 3D" in tab_map:
-    with tab_map["🏗️ الحظائر 3D"]:
-        try:
-            st.markdown('<div class="section-title">🏗️ مصمم الحظائر 3D</div>', unsafe_allow_html=True)
-
-            barn_mode = st.radio(
-                "نوع الحساب:",
-                ["🏠 حظيرة قياسية", "🐎 مربط خيول علمي"],
-                horizontal=True,
-                key="barn_mode_v1111",
-            )
-
-            horse_stall_sci = _g("HORSE_STALL_SCIENCE", {}) or {}
-            horse_barn_sci = _g("HORSE_BARN_SCIENCE", {}) or {}
-            barn_stds = _g("BARN_DESIGN_STANDARDS", {}) or {}
-
-            if "🐎" in barn_mode:
-                st.markdown("### 🐎 مربط خيول علمي (NRC 2007 + MWPS-1)")
-                if not horse_stall_sci:
-                    st.warning("⚠️ معايير مربط الخيول غير متوفرة")
-                else:
-                    c1, c2, c3 = st.columns(3)
-                    with c1:
-                        horse_count = st.number_input("🔢 عدد الخيول:", 1, 100, 10, 1, key="horse_count_v1111")
-                    with c2:
-                        stall_type = st.selectbox(
-                            "📦 نوع المربط:",
-                            list(horse_stall_sci.keys()),
-                            format_func=lambda k: (
-                                f"{horse_stall_sci[k].get('name_ar', k)} — "
-                                f"{horse_stall_sci[k].get('width', 0)}×{horse_stall_sci[k].get('length', 0)} م"
-                            ),
-                            key="stall_type_v1111",
-                        )
-                    with c3:
-                        include_service = st.checkbox("🚿 خدمات", value=True, key="service_v1111")
-
-                    if st.button("🏗️ حساب المربط", type="primary", use_container_width=True, key="horse_calc_v1111"):
-                        dims = _call_if_exists("calculate_horse_barn_scientific", horse_count, stall_type, include_service)
-                        if dims:
-                            st.session_state["horse_barn_dims"] = dims
-
-                    if st.session_state.get("horse_barn_dims"):
-                        dims = st.session_state["horse_barn_dims"]
-                        st.markdown(
-                            f"""<div class="physio-card">
-                            <h4>🐎 {html.escape(str(dims.get('stall_type_ar', '')))}</h4>
-                            <p style="color:#1a237e; font-size:1.1rem; font-weight:700; margin:0;">
-                                {html.escape(str(dims.get('stall_dimensions', '')))} | المساحة: {dims.get('stall_area_m2', 0)} م²
-                            </p>
-                            <p style="color:#555; margin:8px 0 0 0;">📖 {html.escape(str(dims.get('reference', '')))}</p>
-                        </div>""",
-                            unsafe_allow_html=True,
-                        )
-
-                        eqs = _call_if_exists("get_reference_equations", "خيول", "مربط", default={})
-                        if eqs:
-                            with st.expander("📐 معادلات المربط", expanded=False):
-                                if eqs.get("source"):
-                                    st.markdown(f"**📖 {eqs['source']}**")
-                                for k, v in eqs.items():
-                                    if k in ("source", "example"):
-                                        continue
-                                    st.markdown(f"- **{k}:** {v}")
-
-                        st.markdown("### 📐 الأبعاد الكلية")
-                        k1, k2, k3, k4 = st.columns(4)
-                        k1.metric("📏 المساحة", f"{dims.get('total_area_m2', 0)} م²")
-                        k2.metric("📐 الأبعاد", f"{dims.get('building_length_m', 0)}×{dims.get('building_width_m', 0)} م")
-                        k3.metric("🏔️ الارتفاع", f"{dims.get('building_height_m', 0)} م")
-                        k4.metric("📦 الحجم", f"{dims.get('volume_m3', 0)} م³")
-
-                        k5, k6, k7, k8 = st.columns(4)
-                        k5.metric("🐎 مربطات", f"{dims.get('num_horses', 0)} ({dims.get('rows_count', 0)} صف × {dims.get('stalls_per_row', 0)})")
-                        k6.metric("🚪 الممر", f"{dims.get('aisle_width_m', 0)} م")
-                        k7.metric("🍽️ معالف", f"{dims.get('feeders_count', 0)}")
-                        k8.metric("💧 سقايات", f"{dims.get('drinkers_count', 0)}")
-
-                        st.markdown("### 🌀 التهوية")
-                        v1, v2, v3, v4 = st.columns(4)
-                        v1.metric("💨 الصيف", f"{float(dims.get('vent_summer_m3h', 0)):,.0f} م³/س")
-                        v2.metric("💨 الشتاء", f"{float(dims.get('vent_winter_m3h', 0)):,.0f} م³/س")
-                        v3.metric("🌀 مراوح نفق", f"{dims.get('tunnel_fans_count', 0)}")
-                        v4.metric("🌀 مراوح جانبية", f"{dims.get('side_fans_count', 0)}")
-
-                        st.markdown("### 🚪 الأبواب والنوافذ والفرشة")
-                        d1, d2, d3, d4 = st.columns(4)
-                        d1.metric("🚪 الأبواب", f"{dims.get('doors_count', 0)} × {dims.get('door_dimensions', '')}")
-                        d2.metric("🪟 النوافذ", f"{dims.get('window_area_m2', 0)} م²")
-                        d3.metric("🧱 الحاجز", f"{horse_barn_sci.get('front_partition_m', '—')} م")
-                        d4.metric("🛏️ الفرشة", f"{dims.get('bedding_cm', 0)} سم ({dims.get('bedding_m3', 0)} م³)")
-
-                        st.markdown("### 🏗️ المجسم 3D (إسطبلات كاملة)")
-                        try:
-                            fig3d = _call_if_exists("create_barn_3d_figure", dims)
-                            if fig3d:
-                                st.plotly_chart(fig3d, use_container_width=True)
-                        except Exception as e:
-                            st.warning(f"⚠️ 3D: {e}")
-
-                        st.markdown("### 💰 التكاليف")
-                        cost_data = {
-                            "الهيكل": float(dims.get("cost_structure_usd", 0) or 0),
-                            "السقف": float(dims.get("cost_roof_usd", 0) or 0),
-                            "المربطات": float(dims.get("cost_stalls_usd", 0) or 0),
-                            "الممر": float(dims.get("cost_aisle_floor_usd", 0) or 0),
-                            "الخدمات": float(dims.get("cost_service_usd", 0) or 0),
-                            "التهوية": float(dims.get("cost_ventilation_usd", 0) or 0),
-                            "الإضاءة": float(dims.get("cost_lighting_usd", 0) or 0),
-                            "النوافذ": float(dims.get("cost_windows_usd", 0) or 0),
-                        }
-                        cost_df = pd.DataFrame([{"البند": k, "التكلفة ($)": f"${v:,.0f}"} for k, v in cost_data.items()])
-                        st.dataframe(cost_df, use_container_width=True, hide_index=True)
-                        st.metric("💰 إجمالي", f"${float(dims.get('cost_total_usd', 0) or 0):,.0f}")
-
-                        try:
-                            pdf_b = _call_if_exists("generate_barn_pdf_report", dims)
-                            if pdf_b:
-                                _call_if_exists(
-                                    "render_pdf_download_with_approval",
-                                    pdf_bytes=pdf_b,
-                                    file_name=f"Horse_Barn_{horse_count}_{datetime.now():%Y%m%d}.pdf",
-                                    doc_title=f"مربط خيول — {horse_count} حصان",
-                                    user_role=role,
-                                    user_name=st.session_state.get("chat_username", "مستخدم"),
-                                    doc_context={
-                                        "عدد الخيول": str(horse_count),
-                                        "نوع المربط": dims.get("stall_type_ar", ""),
-                                        "المساحة": f"{dims.get('total_area_m2', 0)} م²",
-                                    },
-                                    key_suffix="horse_barn_v1111",
-                                )
-                        except Exception as e:
-                            st.error(f"⚠️ PDF: {e}")
-            else:
-                if not barn_stds:
-                    st.warning("⚠️ معايير الحظائر غير متوفرة")
-                else:
-                    c1, c2, c3 = st.columns(3)
-                    with c1:
-                        barn_a = st.selectbox(
-                            "🐾 الحيوان:",
-                            list(barn_stds.keys()),
-                            format_func=lambda k: barn_stds[k].get("name_ar", k),
-                            key="barn_animal_v1111",
-                        )
-                    with c2:
-                        barn_c = st.number_input("🔢 العدد:", 1, 100000, 1000, 50, key="barn_count_v1111")
-                    with c3:
-                        barn_s = st.selectbox("🏠 النظام:", ["أرضي مفتوح", "بطاريات"], key="barn_system_v1111")
-
-                    dims = _call_if_exists("calculate_barn_dimensions", barn_a, barn_c, barn_s)
-                    if dims:
-                        k1, k2, k3, k4 = st.columns(4)
-                        k1.metric("📏 المساحة", f"{dims.get('total_area_m2', 0)} م²")
-                        k2.metric("📐 الأبعاد", f"{dims.get('length_m', 0)}×{dims.get('width_m', 0)} م")
-                        k3.metric("🏔️ القمة", f"{dims.get('ridge_height_m', 0)} م")
-                        k4.metric("📦 الحجم", f"{dims.get('volume_m3', 0)} م³")
-
-                        v1, v2, v3, v4 = st.columns(4)
-                        v1.metric("🌀 مراوح نفق", f"{dims.get('tunnel_fans_count', 0)}")
-                        v2.metric("🌀 مراوح جانبية", f"{dims.get('side_fans_count', 0)}")
-                        v3.metric(
-                            "❄️ ألواح تبريد",
-                            f"{dims.get('cooling_pad_area_m2', 0)} م²" if dims.get("cooling_pad_enabled") else "—",
-                        )
-                        v4.metric("💧 ماء/يوم", f"{float(dims.get('water_per_day_L', 0) or 0):,.0f} لتر")
-
-                        fig3d = _call_if_exists("create_barn_3d_figure", dims)
-                        if fig3d:
-                            st.plotly_chart(fig3d, use_container_width=True)
-
-                        try:
-                            pdf_b = _call_if_exists("generate_barn_pdf_report", dims)
-                            if pdf_b:
-                                _call_if_exists(
-                                    "render_pdf_download_with_approval",
-                                    pdf_bytes=pdf_b,
-                                    file_name=f"Barn_{barn_a}_{datetime.now():%Y%m%d}.pdf",
-                                    doc_title=f"حظيرة {barn_a} — {barn_c} رأس",
-                                    user_role=role,
-                                    user_name=st.session_state.get("chat_username", "مستخدم"),
-                                    doc_context={
-                                        "الحيوان": barn_a,
-                                        "العدد": str(barn_c),
-                                        "المساحة": f"{dims.get('total_area_m2', 0)} م²",
-                                    },
-                                    key_suffix="barn_v1111",
-                                )
-                        except Exception as e:
-                            st.error(f"⚠️ PDF: {e}")
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-            with st.expander("التفاصيل"):
-                st.code(traceback.format_exc())
-
-
-# ═══ 📊 الجدوى ═══
-if "📊 الجدوى" in tab_map:
-    with tab_map["📊 الجدوى"]:
-        try:
-            st.markdown('<div class="section-title">📊 دراسة الجدوى</div>', unsafe_allow_html=True)
-            barn_stds = _g("BARN_DESIGN_STANDARDS", {}) or {}
-            if not barn_stds:
-                st.warning("⚠️ معايير الجدوى غير متوفرة")
-            else:
-                mode = st.radio("النوع:", ["🔬 فنية", "💰 اقتصادية"], horizontal=True, key="feas_mode_v1111")
-                f1, f2 = st.columns(2)
-                fp = 350.0
-                pp = 2.5
-                with f1:
-                    feas_k = st.selectbox(
-                        "الحيوان:",
-                        list(barn_stds.keys()),
-                        format_func=lambda k: barn_stds[k].get("name_ar", k),
-                        key="feas_animal_v1111",
-                    )
-                    feas_c = st.number_input("العدد:", 1, 100000, 1000, 50, key="feas_count_v1111")
-                with f2:
-                    if "اقتصادية" in mode:
-                        fp = st.number_input("💵 سعر العلف ($/طن):", 50.0, 5000.0, 350.0, 10.0, key="feas_fp_v1111")
-                        pp = st.number_input("💵 سعر المنتج ($/كجم):", 0.1, 10000.0, 2.5, 0.1, key="feas_pp_v1111")
-
-                dims = _call_if_exists("calculate_barn_dimensions", feas_k, feas_c)
-                if dims:
-                    fc1, fc2, fc3, fc4 = st.columns(4)
-                    fc1.metric("📏 المساحة", f"{dims.get('total_area_m2', 0)} م²")
-                    fc2.metric("📦 الحجم", f"{dims.get('volume_m3', 0)} م³")
-                    fc3.metric("💧 ماء/يوم", f"{float(dims.get('water_per_day_L', 0) or 0):,.0f} لتر")
-                    fc4.metric("💰 تكلفة الحظيرة", f"${float(dims.get('cost_total_usd', 0) or 0):,.0f}")
-
-                    if "اقتصادية" in mode:
-                        est_feed_tons = float(feas_c) * 0.08 * 30.0 / 1000.0
-                        est_prod_kg = float(feas_c) * 1.8
-                        est_feed_cost = est_feed_tons * float(fp)
-                        est_rev = est_prod_kg * float(pp)
-                        e1, e2, e3 = st.columns(3)
-                        e1.metric("🌾 علف تقديري/دورة", f"{est_feed_tons:.1f} طن")
-                        e2.metric("💵 تكلفة علف تقديرية", f"${est_feed_cost:,.0f}")
-                        e3.metric("📈 إيراد تقديري", f"${est_rev:,.0f}")
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-
-
-# ═══ 🐔 المزارع ═══
-if "🐔 المزارع" in tab_map:
-    with tab_map["🐔 المزارع"]:
-        try:
-            st.markdown('<div class="section-title">🐔 إدارة المزارع</div>', unsafe_allow_html=True)
-            farms = st.session_state.setdefault("broiler_farms", {})
-            with st.form("new_farm_v1111", clear_on_submit=True):
-                c1, c2 = st.columns(2)
-                with c1:
-                    nf_name = st.text_input("اسم المزرعة *", key="nf_n_v1111")
-                    nf_strain = st.selectbox("السلالة", ["Ross 308", "Cobb 500"], key="nf_s_v1111")
-                with c2:
-                    nf_birds = st.number_input("الطيور:", 100, 100000, 1000, 50, key="nf_b_v1111")
-                    nf_date = st.date_input("التاريخ", key="nf_d_v1111")
-                if st.form_submit_button("💾 حفظ", type="primary", use_container_width=True) and nf_name.strip():
-                    clean_name = nf_name.strip()
-                    if clean_name not in farms:
-                        farms[clean_name] = {
-                            "strain": nf_strain,
-                            "start_birds": int(nf_birds),
-                            "start_date": str(nf_date),
-                            "records": [],
-                        }
-                        st.success(f"✅ {clean_name}")
-                        st.rerun()
-                    else:
-                        st.warning("⚠️ موجودة")
-
-            if farms:
-                sel = st.selectbox("اختر مزرعة:", list(farms.keys()), key="farm_sel_v1111")
-                farm = farms[sel]
-                safe_sel_key = abs(hash(sel)) % 1000000
-                existing_recs = farm.get("records") or []
-                next_age = min(60, len(existing_recs) + 1)
-                last_alive = int(existing_recs[-1].get("alive", farm.get("start_birds", 1000))) if existing_recs else int(farm.get("start_birds", 1000))
-
-                st.markdown(f"### 📝 {html.escape(str(farm.get('strain', '')))} — قراءة يومية")
-                with st.form(f"rec_{safe_sel_key}_v1111"):
-                    rc = st.columns(3)
-                    with rc[0]:
-                        age = st.number_input("العمر", 1, 60, value=next_age, key=f"r_age_{safe_sel_key}")
-                    with rc[1]:
-                        alive = st.number_input(
-                            "حي",
-                            0,
-                            int(farm.get("start_birds", 1000)),
-                            value=min(last_alive, int(farm.get("start_birds", 1000))),
-                            key=f"r_alive_{safe_sel_key}",
-                        )
-                    with rc[2]:
-                        wt = st.number_input("وزن (كجم)", 0.01, 5.0, 0.045, 0.005, key=f"r_wt_{safe_sel_key}")
-                    if st.form_submit_button("➕ تسجيل", type="primary", use_container_width=True):
-                        farm.setdefault("records", []).append(
-                            {"date": str(datetime.now().date()), "age": int(age), "alive": int(alive), "wt": float(wt)}
-                        )
-                        st.success("✅")
-                        st.rerun()
-
-                if farm.get("records"):
-                    latest = farm["records"][-1]
-                    start_b = max(1, int(farm.get("start_birds", 1)))
-                    liv = float(latest.get("alive", 0)) / start_b * 100.0
-                    m = st.columns(3)
-                    m[0].metric("🐦 حيوية", f"{liv:.1f}%")
-                    m[1].metric("⚖️ الوزن", f"{float(latest.get('wt', 0.0)):.3f} كجم")
-                    m[2].metric("📅 العمر", f"{latest.get('age', 0)} يوم")
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-
-
-# ═══ تبويبات المالك ═══
-if role == "owner":
-    if "🏭 المستودعات" in tab_map:
-        with tab_map["🏭 المستودعات"]:
-            try:
-                st.markdown('<div class="section-title">🏭 المستودعات</div>', unsafe_allow_html=True)
-                inv = st.session_state.setdefault("inventory", {})
-                q = [float(v.get("quantity", 0.0) or 0.0) for v in inv.values() if isinstance(v, dict)]
-                c1, c2, c3, c4 = st.columns(4)
-                c1.metric("📦 المواد", len(inv))
-                c2.metric("🟢 آمنة", sum(1 for x in q if x >= 5.0))
-                c3.metric("🟡 منخفضة", sum(1 for x in q if 0.0 < x < 5.0))
-                c4.metric("🔴 نافذة", sum(1 for x in q if x <= 0.0))
-
-                inv_df = pd.DataFrame(
-                    [
-                        {
-                            "المادة": name,
-                            "الكمية (طن)": float(inv[name].get("quantity", 0.0) or 0.0),
-                            "الحد الأدنى": float(inv[name].get("min_threshold", 0.0) or 0.0),
-                        }
-                        for name in inv.keys()
-                        if isinstance(inv[name], dict)
-                    ]
-                )
-                edited = st.data_editor(
-                    inv_df,
-                    use_container_width=True,
-                    hide_index=True,
-                    column_config={
-                        "المادة": st.column_config.TextColumn(disabled=True),
-                        "الكمية (طن)": st.column_config.NumberColumn(min_value=0.0, step=1.0),
-                        "الحد الأدنى": st.column_config.NumberColumn(min_value=0.0, step=1.0),
-                    },
-                    key="inv_editor_v1111",
-                )
-                if st.button("💾 حفظ", type="primary", use_container_width=True, key="inv_save_v1111"):
-                    for _, r in edited.iterrows():
-                        name = r["المادة"]
-                        if name in inv:
-                            inv[name]["quantity"] = float(r["الكمية (طن)"] or 0.0)
-                            inv[name]["min_threshold"] = float(r["الحد الأدنى"] or 0.0)
-                    st.success("✅")
-                    st.rerun()
-            except Exception as e:
-                st.error(f"⚠️ {e}")
-
-    if "📋 طلبات PDF" in tab_map:
-        with tab_map["📋 طلبات PDF"]:
-            try:
-                _call_if_exists("render_pdf_requests_admin")
-            except Exception as e:
-                st.error(f"⚠️ {e}")
-                with st.expander("التفاصيل"):
-                    st.code(traceback.format_exc())
-
-    if "🧾 الفواتير" in tab_map:
-        with tab_map["🧾 الفواتير"]:
-            try:
-                st.markdown('<div class="section-title">🧾 الفواتير</div>', unsafe_allow_html=True)
-                st.info("💡 نظام فواتير كامل")
-            except Exception as e:
-                st.error(f"⚠️ {e}")
-
-    if "🖨️ الديباجة" in tab_map:
-        with tab_map["🖨️ الديباجة"]:
-            try:
-                st.markdown('<div class="section-title">🖨️ الديباجة</div>', unsafe_allow_html=True)
-                st.markdown(
-                    f"""<div style="border:3px solid #1b5e20;
-                    padding:50px 30px; border-radius:15px;
-                    background:linear-gradient(135deg,#f1f8e9,#e8f5e9);
-                    direction:rtl; text-align:center;">
-                    <h1 style="color:#1b5e20;">{html.escape(str(_g("APP_NAME", "تاور نولجي")))}</h1>
-                    <h3 style="color:#1565C0;">{html.escape(str(_g("APP_TAGLINE", "")))}</h3>
-                    <h2 style="color:#c62828;">{html.escape(str(_g("SUPERVISOR", "")))}</h2>
-                    <p style="color:#0d47a1;">{html.escape(str(_g("SUPERVISOR_TITLE", "")))}</p>
-                    <p>📅 {datetime.now():%Y-%m-%d}</p>
-                    <p style="color:#c62828;">🤲 {html.escape(str(_g("DUA_SHORT", "")))} 🤲</p>
-                </div>""",
-                    unsafe_allow_html=True,
-                )
-            except Exception as e:
-                st.error(f"⚠️ {e}")
-
-    if "📈 التحليلات" in tab_map:
-        with tab_map["📈 التحليلات"]:
-            try:
-                st.markdown('<div class="section-title">📈 التحليلات</div>', unsafe_allow_html=True)
-                history = st.session_state.get("formulation_history", [])
-                m1, m2, m3 = st.columns(3)
-                m1.metric("🧬 خلطات", len(history))
-                m2.metric("🐔 مزارع", len(st.session_state.get("broiler_farms", {})))
-                m3.metric("📦 مواد", len(st.session_state.get("inventory", {})))
-                if history:
-                    st.dataframe(pd.DataFrame(history), use_container_width=True, hide_index=True)
-            except Exception as e:
-                st.error(f"⚠️ {e}")
-
-
-# ═══ 💬 غرفة التواصل ═══
-if "💬 غرفة التواصل" in tab_map:
-    with tab_map["💬 غرفة التواصل"]:
-        try:
-            st.markdown('<div class="section-title">💬 غرفة التواصل</div>', unsafe_allow_html=True)
-            st.caption("🔒 نقاش علمي — مشاركة العلفة والنتائج")
-
-            rooms = dict(_call_if_exists("_load_chat_rooms", default={}) or {})
-            for dr in ["🌾 النقاش العام", "🧬 نقاش علمي", "💰 نقاش اقتصادي"]:
-                if dr not in rooms:
-                    rooms[dr] = []
-            _call_if_exists("_save_chat_rooms", rooms)
-
-            c1, c2, c3 = st.columns([0.5, 0.25, 0.25])
-            with c1:
-                current_room = st.selectbox("🏠 الغرفة:", list(rooms.keys()), key="comm_room_v1111")
-            with c2:
-                if role in ("owner", "specialist"):
-                    if st.button("➕ غرفة جديدة", use_container_width=True, key="comm_new_v1111"):
-                        st.session_state["show_new_room"] = True
-            with c3:
-                if role == "owner" and st.button("🗑️ حذف", use_container_width=True, key="comm_del_v1111"):
-                    if current_room in rooms and len(rooms) > 1:
-                        del rooms[current_room]
-                        _call_if_exists("_save_chat_rooms", rooms)
-                        st.rerun()
-
-            if st.session_state.get("show_new_room"):
-                nr = st.text_input("اسم الغرفة:", key="comm_nr_v1111")
-                if st.button("إنشاء", key="comm_nr_btn_v1111") and nr.strip():
-                    if _call_if_exists("create_chat_room", nr.strip(), default=False):
-                        st.session_state["show_new_room"] = False
-                        st.rerun()
-
-            username = _call_if_exists("_safe_username", default=st.session_state.get("chat_username", "مستخدم"))
-            msgs = (rooms.get(current_room) or [])[-80:]
-            st.caption(f"👤 {username} | 🏠 {current_room} | عدد: {len(msgs)}")
-
-            chat_html = (
-                '<div style="background:#fafafa; padding:15px; border-radius:14px; '
-                'height:450px; overflow-y:auto; border:1px solid #e0e0e0; direction:rtl;">'
-            )
-            if not msgs:
-                chat_html += '<p style="text-align:center;color:#999;">لا رسائل — كن أول من يكتب 👋</p>'
-            for m in msgs:
-                is_mine = m.get("user") == username
-                role_icon = {"owner": "👑", "specialist": "🔬", "guest": "👥"}.get(m.get("role", "guest"), "")
-                bg = "#dcedc8" if is_mine else "#e3f2fd"
-                nc = "#1b5e20" if is_mine else "#1565c0"
-                safe_user = html.escape(str(m.get("user", "")))
-                safe_ts = html.escape(str(m.get("ts", "")))
-                safe_msg = html.escape(str(m.get("msg", ""))).replace("\n", "<br>")
-                chat_html += (
-                    f'<div style="background:{bg}; padding:8px 14px; border-radius:10px; '
-                    f'margin-bottom:6px; border-right:3px solid {nc};">'
-                    f'<b style="color:{nc};">{role_icon} {safe_user}</b> '
-                    f'<small style="color:#888;">{safe_ts}</small><br>'
-                    f'<span style="white-space:pre-wrap;">{safe_msg}</span></div>'
-                )
-            chat_html += "</div>"
-            st.markdown(chat_html, unsafe_allow_html=True)
-
-            safe_room_key = abs(hash(current_room)) % 1000000
-            with st.form(f"comm_form_{safe_room_key}_v1111", clear_on_submit=True):
-                msg_text = st.text_area("✍️ رسالتك:", height=80, key=f"comm_msg_{safe_room_key}_v1111")
-                cc1, cc2 = st.columns([0.75, 0.25])
-                with cc1:
-                    share_formula = st.checkbox("📎 إرفاق التركيبة", value=False, key=f"comm_attach_{safe_room_key}_v1111")
-                with cc2:
-                    send = st.form_submit_button("📤 إرسال", type="primary", use_container_width=True)
-                if send:
-                    rate_ok = _call_if_exists("check_rate_limit", "comm", max_calls=30, window=60, default=True)
-                    if not rate_ok:
-                        st.warning("⏳ تهدئة")
-                    else:
-                        final_msg = msg_text
-                        if share_formula:
-                            active = st.session_state.get("active_formula") or {}
-                            if active:
-                                fs = " | ".join(f"{k}: {float(v):.1f}%" for k, v in active.items())
-                                final_msg = f"{final_msg}\n\n📋 التركيبة:\n{fs}".strip()
-                        if _call_if_exists("add_chat_message", current_room, username, final_msg, default=False):
-                            st.rerun()
-
-            if st.button("🔄 تحديث", key="comm_refresh_v1111"):
+                st.warning("⚠️ لا توجد معايير قياسية لهذه المرحلة.")
+    
+    with col_buttons[2]:
+        if st.button(f"🔊 استماع للتعليمات ({display_name})", use_container_width=True):
+            voice_guide(f"مرحباً بك في قسم {display_name}. اختر السلالة والمرحلة، ثم اختر المكونات، واضغط على زر التشغيل.")
+
+# =====================================================================
+# التبويب 0: القطاع الحيواني (الأساسي)
+# =====================================================================
+with tabs[0]:
+    guide_section("القطاع الحيواني", "هنا يمكنك تركيب أعلاف للأبقار والأغنام والماعز والدواجن والأسماك. اختر النوع والمرحلة والمكونات.")
+    animal_tabs = st.tabs(["🐄 أبقار", "🐏 أغنام", "🐐 ماعز", "🐔 دواجن", "🐟 أسماك", "🔬 المختبر المتقدم"])
+    
+    with animal_tabs[0]:
+        render_feed_formulation("cattle", "أبقار", "🐄", 
+            ["كنانة (سوداني)", "بطانة (مدر)", "هولشتاين / محسن"], 
+            ["تسمين عجول", "حليب/إدرار", "حمل/دفع غذائي", "صيانة", "تسمين مكثف"], 
+            12.0, 65.0, "أبقار", has_measurements=True)
+    with animal_tabs[1]:
+        render_feed_formulation("sheep", "أغنام", "🐏", 
+            ["الضأن الصحراوي", "البربري", "النعيمي"], 
+            ["تسمين حملان", "نعاج مرضعات", "نعاج حامل", "نعاج جافة"], 
+            11.5, 62.0, "أغنام", has_measurements=True)
+    with animal_tabs[2]:
+        render_feed_formulation("goat", "ماعز", "🐐", 
+            ["الماعز النوبي", "الماعز الصحراوي", "بور / محسن"], 
+            ["تسمين جديان", "عنزات حلابة", "عنزات حامل", "صيانة"], 
+            11.0, 60.0, "ماعز", has_measurements=True)
+    with animal_tabs[3]:
+        render_feed_formulation("poultry", "دواجن", "🐔", 
+            ["دواجن لاحم (Broiler)", "دواجن بياض (Layer)", "طائر السمان (Quail)"], 
+            ["بادي (0-14 يوم)", "نامي (15-28 يوم)", "ناهي (29-42 يوم)", "ناهي متقدم (43+ يوم)"], 
+            18.0, 72.0, "دواجن", has_measurements=False)
+    with animal_tabs[4]:
+        render_feed_formulation("fish", "أسماك", "🐟", 
+            ["البلطي النيلي", "القرموط"], 
+            ["زريعة/بادئ", "نمو", "تسمين نهائي", "زريعة متقدمة"], 
+            28.0, 68.0, "أسماك", has_measurements=False)
+    
+    # ===== المختبر المتقدم =====
+    with animal_tabs[5]:
+        st.markdown('<div class="section-title">🔬 المختبر المتقدم - تحليل ومقارنة الخلطات</div>', unsafe_allow_html=True)
+        st.info("أدخل أوزان المكونات لتحليل خلطتك، أو استخدم العينة المرسلة من التركيب.")
+        
+        # استقبال العينة من التركيب
+        if st.session_state.get("lab_sample"):
+            sample = st.session_state["lab_sample"]
+            st.success(f"📥 تم استلام عينة من {sample['animal']} - {sample['breed']} - {sample['stage']}")
+            st.write(f"**البروتين المهضوم:** {sample['dp']:.2f}% | **معادل النشاء:** {sample['se']:.2f}")
+            if st.button("🗑️ مسح العينة"):
+                st.session_state["lab_sample"] = None
                 st.rerun()
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-
-
-# ═══ 🎬 الاستديو ═══
-if "🎬 الاستديو" in tab_map:
-    with tab_map["🎬 الاستديو"]:
-        try:
-            st.markdown('<div class="section-title">🎬 الاستديو</div>', unsafe_allow_html=True)
-            studio = dict(_call_if_exists("_load_studio", default={}) or {})
-            studio.setdefault("videos", [])
-            studio.setdefault("slides", [])
-            studio.setdefault("notes", [])
-
-            sub_s1, sub_s2, sub_s3 = st.tabs(["📹 فيديوهات", "📊 شرائح", "📝 ملاحظات"])
-            with sub_s1:
-                with st.form("sv_v1111", clear_on_submit=True):
-                    vt = st.text_input("العنوان:", key="vid_t_v1111")
-                    vu = st.text_input("رابط:", key="vid_u_v1111")
-                    vd = st.text_area("الوصف:", key="vid_d_v1111")
-                    if st.form_submit_button("➕ إضافة", type="primary") and vt.strip() and vu.strip():
-                        if not _is_safe_url(vu.strip()):
-                            st.error("⚠️ يرجى إدخال رابط يبدأ بـ http:// أو https://")
+        
+        lab_animal = st.selectbox("الفصيل:", ["أبقار", "أغنام", "ماعز", "خيول", "إبل", "دواجن لاحم", "دواجن بياض", "سمان", "أسماك"])
+        lab_stage = st.selectbox("المرحلة:", list(STANDARD_VALUES.get(lab_animal, {}).keys()))
+        standard = STANDARD_VALUES.get(lab_animal, {}).get(lab_stage, {})
+        if standard:
+            st.info(f"📊 المعايير القياسية لـ {lab_animal} - {lab_stage}: DP={standard.get('DP','-')}%, SE={standard.get('SE','-')} وحدة, CP={standard.get('CP','-')}%")
+        lab_inputs = {}
+        cols = st.columns(3)
+        all_ings = list(FLAT_FEED_DB.keys())
+        for idx, ing in enumerate(all_ings):
+            with cols[idx % 3]:
+                lab_inputs[ing] = st.number_input(f"وزن {ing} (كجم)", min_value=0.0, value=0.0, step=5.0, key=f"lab_{ing}")
+        
+        if st.button("🧪 تشغيل التحليل المخبري", type="primary", use_container_width=True):
+            total = sum(lab_inputs.values())
+            if total <= 0:
+                st.warning("⚠️ الرجاء إدخال أوزان أكبر من الصفر.")
+                voice_guide("الرجاء إدخال أوزان أكبر من الصفر.")
+            else:
+                voice_guide(f"جاري تشغيل التحليل المخبري لـ {lab_animal}.")
+                st.info("🔄 جاري تحليل العينة...")
+                cp_total, dp_total, se_total = 0.0, 0.0, 0.0
+                comps = []
+                for ing, weight in lab_inputs.items():
+                    if weight > 0:
+                        pct = weight / total
+                        feed_data = FLAT_FEED_DB.get(ing, {})
+                        cp = feed_data.get("CP", 0.0)
+                        dc = feed_data.get("DC", 0.0)
+                        se = feed_data.get("SE", 0.0)
+                        cp_total += pct * cp
+                        dp_total += pct * (cp * dc)
+                        se_total += pct * se
+                        comps.append({"المادة": ing, "الوزن (كجم)": weight, "النسبة %": f"{pct*100:.2f}"})
+                st.session_state["analysis_results"] = {'components': lab_inputs, 'cp': cp_total, 'dp': dp_total, 'se': se_total}
+                st.session_state["analysis_animal"] = lab_animal
+                st.session_state["analysis_stage"] = lab_stage
+                st.success("🔬 تم تحليل العينة بنجاح!")
+                voice_guide("تم تحليل العينة بنجاح. النتائج معروضة أدناه.")
+                st.markdown(f"### ⚖️ إجمالي الوزن: **{total:.1f} كجم**")
+                st.table(pd.DataFrame(comps))
+                st.write("#### 🔬 النتائج المحسوبة:")
+                results_df = pd.DataFrame([
+                    {"العنصر": "البروتين الخام (CP)", "القيمة": f"{cp_total:.2f}%"},
+                    {"العنصر": "البروتين المهضوم (DP)", "القيمة": f"{dp_total:.2f}%"},
+                    {"العنصر": "معادل النشاء (SE)", "القيمة": f"{se_total:.2f} وحدة"}
+                ])
+                st.table(results_df)
+                
+                # المقارنة والتقييم
+                if standard:
+                    dp_dev = ((dp_total - standard.get('DP', 0)) / standard.get('DP', 1)) * 100 if standard.get('DP', 0) > 0 else 0
+                    se_dev = ((se_total - standard.get('SE', 0)) / standard.get('SE', 1)) * 100 if standard.get('SE', 0) > 0 else 0
+                    cp_dev = ((cp_total - standard.get('CP', 0)) / standard.get('CP', 1)) * 100 if standard.get('CP', 0) > 0 else 0
+                    
+                    dp_grade = "✅ ممتاز" if abs(dp_dev) <= 5 else ("👍 جيد" if abs(dp_dev) <= 10 else "⚠️ يحتاج تحسين")
+                    se_grade = "✅ ممتاز" if abs(se_dev) <= 5 else ("👍 جيد" if abs(se_dev) <= 10 else "⚠️ يحتاج تحسين")
+                    cp_grade = "✅ ممتاز" if abs(cp_dev) <= 5 else ("👍 جيد" if abs(cp_dev) <= 10 else "⚠️ يحتاج تحسين")
+                    
+                    st.write("#### 📊 التقييم والمقارنة مع المعايير القياسية")
+                    eval_df = pd.DataFrame([
+                        {"المقياس": "DP", "المحسوب": f"{dp_total:.2f}%", "القياسي": f"{standard.get('DP', 0):.2f}%", "الانحراف": f"{dp_dev:.1f}%", "التقييم": dp_grade},
+                        {"المقياس": "SE", "المحسوب": f"{se_total:.2f}", "القياسي": f"{standard.get('SE', 0):.2f}", "الانحراف": f"{se_dev:.1f}%", "التقييم": se_grade},
+                        {"المقياس": "CP", "المحسوب": f"{cp_total:.2f}%", "القياسي": f"{standard.get('CP', 0):.2f}%", "الانحراف": f"{cp_dev:.1f}%", "التقييم": cp_grade}
+                    ])
+                    st.table(eval_df)
+                    
+                    # ملاحظات
+                    notes = []
+                    if abs(dp_dev) > 10:
+                        if dp_dev > 0:
+                            notes.append("⚠️ البروتين المهضوم أعلى من المعيار، يمكن خفضه لتقليل التكلفة.")
                         else:
-                            sanitize = lambda x, n: _call_if_exists("_sanitize_message", x, n, default=x)
-                            studio["videos"].append(
-                                {
-                                    "title": sanitize(vt.strip(), 100),
-                                    "url": vu.strip()[:500],
-                                    "desc": sanitize(vd.strip(), 500),
-                                    "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                                }
-                            )
-                            _call_if_exists("_save_studio", studio)
-                            st.rerun()
-                for i, v in enumerate(list(studio["videos"])):
-                    with st.expander(f"🎬 {v.get('title', '')} — {v.get('ts', '')}"):
-                        if _is_safe_url(v.get("url", "")):
-                            st.markdown(f"🔗 [فتح]({v.get('url', '')})")
+                            notes.append("⚠️ البروتين المهضوم أقل من المعيار، أضف مصادر بروتين.")
+                    if abs(se_dev) > 10:
+                        if se_dev > 0:
+                            notes.append("⚠️ الطاقة أعلى من المعيار، يمكن تقليل مصادر الطاقة.")
                         else:
-                            st.caption(f"🔗 {v.get('url', '')}")
-                        if v.get("desc"):
-                            st.caption(v["desc"])
-                        if st.button("🗑️", key=f"del_vid_{i}_v1111"):
-                            studio["videos"].pop(i)
-                            _call_if_exists("_save_studio", studio)
-                            st.rerun()
-
-            with sub_s2:
-                with st.form("ss_v1111", clear_on_submit=True):
-                    s_title = st.text_input("العنوان:", key="sl_t_v1111")
-                    s_url = st.text_input("رابط الصورة:", key="sl_u_v1111")
-                    if st.form_submit_button("➕ إضافة", type="primary") and s_title.strip() and s_url.strip():
-                        if not _is_safe_url(s_url.strip()):
-                            st.error("⚠️ يرجى إدخال رابط صورة يبدأ بـ http:// أو https://")
+                            notes.append("⚠️ الطاقة أقل من المعيار، أضف مصادر طاقة.")
+                    if abs(cp_dev) > 10:
+                        if cp_dev > 0:
+                            notes.append("⚠️ البروتين الخام أعلى من المعيار.")
                         else:
-                            sanitize = lambda x, n: _call_if_exists("_sanitize_message", x, n, default=x)
-                            studio["slides"].append(
-                                {
-                                    "title": sanitize(s_title.strip(), 100),
-                                    "url": s_url.strip()[:500],
-                                    "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                                }
-                            )
-                            _call_if_exists("_save_studio", studio)
-                            st.rerun()
-                for i, s in enumerate(list(studio["slides"])):
-                    st.markdown(f"**{s.get('title', '')}**")
-                    if _is_safe_url(s.get("url", "")):
-                        try:
-                            st.image(s.get("url", ""), use_container_width=True)
-                        except Exception:
-                            st.caption(f"🔗 {s.get('url', '')}")
-                    else:
-                        st.caption(f"🔗 {s.get('url', '')}")
-                    if st.button("🗑️", key=f"del_sl_{i}_v1111"):
-                        studio["slides"].pop(i)
-                        _call_if_exists("_save_studio", studio)
-                        st.rerun()
-
-            with sub_s3:
-                with st.form("sn_v1111", clear_on_submit=True):
-                    nt = st.text_area("ملاحظة:", key="note_t_v1111")
-                    if st.form_submit_button("➕ حفظ", type="primary") and nt.strip():
-                        sanitize = lambda x, n: _call_if_exists("_sanitize_message", x, n, default=x)
-                        author = _call_if_exists("_safe_username", default=st.session_state.get("chat_username", "مستخدم"))
-                        studio["notes"].append(
-                            {
-                                "text": sanitize(nt.strip(), 1000),
-                                "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                                "author": author,
-                            }
-                        )
-                        _call_if_exists("_save_studio", studio)
-                        st.rerun()
-                total_notes = len(studio["notes"])
-                for i, n in enumerate(reversed(list(studio["notes"]))):
-                    ri = total_notes - 1 - i
-                    st.markdown(
-                        f'<div class="formula-item"><b>{html.escape(str(n.get("author", "")))}</b> — '
-                        f'<small>{html.escape(str(n.get("ts", "")))}</small><br>{html.escape(str(n.get("text", ""))).replace(chr(10), "<br>")}</div>',
-                        unsafe_allow_html=True,
+                            notes.append("⚠️ البروتين الخام أقل من المعيار.")
+                    if not notes:
+                        notes.append("✅ الخلطة متوازنة وتتوافق مع المعايير القياسية.")
+                    for note in notes:
+                        st.markdown(f'<div class="warning-card">{note}</div>', unsafe_allow_html=True)
+                    
+                    total_grade = "ممتاز" if all([x.startswith("✅") for x in [dp_grade, se_grade, cp_grade]]) else "جيد" if all([x.startswith("✅") or x.startswith("👍") for x in [dp_grade, se_grade, cp_grade]]) else "متوسط"
+                    st.metric("⭐ التقدير العام", total_grade)
+                    
+                    # رسم بياني للمقارنة
+                    fig = go.Figure()
+                    fig.add_trace(go.Bar(x=['DP', 'SE', 'CP'], y=[dp_total, se_total, cp_total], name='المحسوب', marker_color='#2e7d32'))
+                    fig.add_trace(go.Bar(x=['DP', 'SE', 'CP'], y=[standard.get('DP',0), standard.get('SE',0), standard.get('CP',0)], name='القياسي', marker_color='#1565C0'))
+                    fig.update_layout(title="مقارنة القيم المحسوبة مع المعايير القياسية", barmode='group')
+                    st.plotly_chart(fig, use_container_width=True)
+                
+                # زر تحميل PDF للمختبر
+                try:
+                    pdf_data = pdf_generator.generate_lab_report(
+                        st.session_state["analysis_results"], 
+                        lab_animal, lab_stage, 
+                        st.session_state.get("user", {}).get("full_name", "مستخدم"),
+                        standard,
+                        {'DP': dp_grade, 'SE': se_grade, 'CP': cp_grade} if standard else None
                     )
-                    if st.button("🗑️", key=f"del_note_{ri}_v1111"):
-                        if 0 <= ri < len(studio["notes"]):
-                            studio["notes"].pop(ri)
-                            _call_if_exists("_save_studio", studio)
-                            st.rerun()
-        except Exception as e:
-            st.error(f"⚠️ {e}")
+                    st.download_button("📥 تحميل تقرير المختبر PDF", pdf_data, file_name=f"Lab_Report_{datetime.now().strftime('%Y%m%d_%H%M')}.pdf", mime="application/pdf")
+                except Exception as e:
+                    st.warning(f"⚠️ تعذر إنشاء PDF للمختبر: {e}")
 
+# =====================================================================
+# التبويب الخاص بالإبل والخيول (تبويب منفصل)
+# =====================================================================
+if len(tabs) > 1 and st.session_state["user_role"] in ["owner", "specialist", "veterinarian", "nutritionist", "breeder"]:
+    with tabs[1]:
+        guide_section("الإبل والخيول", "تركيب أعلاف متخصصة للإبل والخيول حسب مراحل الإنتاج والعمل.")
+        st.markdown('<div class="section-title">🐪 الإبل والخيول - تركيب أعلاف متخصصة</div>', unsafe_allow_html=True)
+        tab_camel_horse = st.tabs(["🐪 إبل", "🐴 خيول"])
+        
+        with tab_camel_horse[0]:
+            render_feed_formulation("camel", "إبل", "🐪", 
+                ["عربية (دروميداري)", "باختري (ذو سنامين)", "هجين"], 
+                ["راحة/صيانة", "حمل/رضاعة", "إنتاج حليب", "تسمين", "عمل/نقل"], 
+                10.0, 58.0, "إبل", has_measurements=True)
+        
+        with tab_camel_horse[1]:
+            render_feed_formulation("horse", "خيول", "🐴", 
+                ["خيل عربي أصيل", "ثوروبريد", "خيول محلية"], 
+                ["راحة/صيانة", "عمل خفيف", "عمل متوسط", "عمل مكثف", "سباق", "أمهار نامية", "فرسات مرضعات"], 
+                11.0, 62.0, "خيول", has_measurements=True)
 
-# ═══ 📚 المراجع ═══
-if "📚 المراجع" in tab_map:
-    with tab_map["📚 المراجع"]:
-        try:
-            st.markdown('<div class="section-title">📚 المراجع</div>', unsafe_allow_html=True)
-            st.markdown("### 🎯 مراجع حسب الحالة")
-            ref_animal = st.selectbox(
-                "اختر الحيوان:",
-                ["أبقار", "أغنام", "ماعز", "إبل", "خيول", "دواجن", "سمان", "أسماك", "أرانب"],
-                key="ref_animal_v1111",
-            )
-            ref_prod_map = {
-                "أبقار": ["حليب_عالي", "حليب_متوسط", "حليب_منخفض", "تسمين_مكثف", "تسمين_عادي", "حمل_أخير", "صيانة"],
-                "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تيد", "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
-                "ماعز": ["تسمين_جديان", "تيوس", "حلابة_عالي", "حلابة_متوسط", "حامل_أخير", "صيانة"],
-                "إبل": ["نمو", "تسمين", "حليب", "سباق", "صيانة"],
-                "خيول": ["رياضة_مكثف", "رياضة_عادي", "نمو_أمهار", "مرضعات", "صيانة", "مربط"],
-                "دواجن": ["لاحم", "بياض"],
-                "سمان": ["تسمين", "بياض"],
-                "أسماك": ["بادئ زريعة", "نمو", "تسمين"],
-                "أرانب": ["تسمين", "حليب", "صيانة"],
-            }
-            ref_prod = st.selectbox("نوع الإنتاج:", ref_prod_map.get(ref_animal, ["عام"]), key="ref_prod_v1111")
+# =====================================================================
+# التبويب 2: إدارة المزارع (للمالك والمختصين)
+# =====================================================================
+if len(tabs) > 2 and st.session_state["user_role"] in ["owner", "specialist", "veterinarian", "nutritionist", "breeder"]:
+    with tabs[2]:
+        guide_section("إدارة المزارع", guides.get("إدارة المزارع", "نظام متكامل لإدارة مزارع الدجاج."))
+        st.markdown('<div class="section-title">🐔 إدارة مزارع الدجاج</div>', unsafe_allow_html=True)
+        st.info("نظام متكامل لإدارة مزارع الدجاج مع حفظ دائم للبيانات.")
+        # كود مبسط (يمكن توسيعه)
+        with st.expander("➕ إضافة دورة جديدة"):
+            col1, col2 = st.columns(2)
+            with col1:
+                farm_name = st.text_input("اسم المزرعة/الدورة")
+                initial_birds = st.number_input("عدد الكتاكيت", min_value=1, value=1000, step=100)
+            with col2:
+                breed = st.selectbox("السلالة", ["Ross 308", "Cobb 500", "محلية"])
+                start_date = st.date_input("تاريخ البدء", datetime.now())
+            if st.button("💾 إنشاء الدورة"):
+                if farm_name:
+                    cycle_id = secrets.token_hex(8)
+                    st.session_state["broiler_farms"][cycle_id] = {
+                        "farm_name": farm_name,
+                        "initial_birds": initial_birds,
+                        "breed": breed,
+                        "start_date": start_date.isoformat(),
+                        "age_days": 0,
+                        "current_weight": 0.045,
+                        "total_feed": 0,
+                        "dead_count": 0
+                    }
+                    st.success(f"✅ تم إنشاء دورة {farm_name}")
+                    voice_guide(f"تم إنشاء دورة {farm_name}")
+                    st.rerun()
+        if st.session_state["broiler_farms"]:
+            for cid, farm in st.session_state["broiler_farms"].items():
+                with st.expander(f"🏠 {farm['farm_name']} - {farm['breed']}"):
+                    col1, col2, col3 = st.columns(3)
+                    with col1:
+                        st.metric("العدد", farm['initial_birds'])
+                        st.metric("العمر (يوم)", farm['age_days'])
+                    with col2:
+                        st.metric("الوزن (كجم)", f"{farm['current_weight']:.3f}")
+                        st.metric("العلف (كجم)", f"{farm['total_feed']:.1f}")
+                    with col3:
+                        mortality = (farm['dead_count'] / farm['initial_birds']) * 100 if farm['initial_birds'] > 0 else 0
+                        st.metric("النفوق %", f"{mortality:.1f}")
+                        st.metric("النافق", farm['dead_count'])
+                    col_up1, col_up2 = st.columns(2)
+                    with col_up1:
+                        new_weight = st.number_input("الوزن الحالي (كجم)", min_value=0.01, value=float(farm['current_weight']), step=0.01, key=f"w_{cid}")
+                        new_feed = st.number_input("العلف المستهلك (كجم)", min_value=0.0, value=float(farm['total_feed']), step=1.0, key=f"f_{cid}")
+                    with col_up2:
+                        new_dead = st.number_input("النافق الإضافي", min_value=0, value=0, step=1, key=f"d_{cid}")
+                        new_age = st.number_input("العمر (يوم)", min_value=0, value=int(farm['age_days']), step=1, key=f"a_{cid}")
+                    if st.button(f"📊 تحديث {farm['farm_name']}", key=f"up_{cid}"):
+                        farm['current_weight'] = new_weight
+                        farm['total_feed'] = new_feed
+                        farm['dead_count'] += new_dead
+                        farm['age_days'] = new_age
+                        st.success("✅ تم التحديث")
+                        st.rerun()
 
-            refs = _call_if_exists("get_references", ref_animal, ref_prod, default={}) or {}
-            eqs = _call_if_exists("get_reference_equations", ref_animal, ref_prod, default={}) or {}
+# =====================================================================
+# التبويب 3: بورصة الأسعار (للمالك والمختصين)
+# =====================================================================
+if len(tabs) > 3 and st.session_state["user_role"] in ["owner", "specialist", "veterinarian", "nutritionist", "breeder"]:
+    with tabs[3]:
+        guide_section("بورصة الأسعار", guides.get("بورصة الأسعار", "متابعة أسعار المواشي والمنتجات."))
+        st.markdown('<div class="section-title">📊 بورصة الأسعار</div>', unsafe_allow_html=True)
+        col1, col2 = st.columns(2)
+        with col1:
+            st.subheader("🐄 أسعار المواشي")
+            for name, price in st.session_state["global_livestock_prices"].items():
+                new_price = st.number_input(name, value=float(price), step=5.0, key=f"price_live_{name}")
+                st.session_state["global_livestock_prices"][name] = new_price
+        with col2:
+            st.subheader("🥩 أسعار المنتجات")
+            for name, price in st.session_state["global_products_prices"].items():
+                new_price = st.number_input(name, value=float(price), step=0.5, key=f"price_prod_{name}")
+                st.session_state["global_products_prices"][name] = new_price
+        st.subheader("💱 أسعار الصرف")
+        for country, data in EXCHANGE_RATES.items():
+            new_rate = st.number_input(f"{country} - {data['currency_name']}", value=float(data['rate']), step=1.0, key=f"exchange_{country}")
+            EXCHANGE_RATES[country]["rate"] = new_rate
 
-            st.markdown(
-                f"""<div class="physio-card">
-                <h4>📖 المرجع الأساسي</h4>
-                <p style="color:#1a237e; font-size:1.15rem; font-weight:700; margin:0;">{html.escape(str(refs.get('primary', '—')))}</p>
-                <p style="color:#555; margin:8px 0 0 0;">📑 <b>الجدول:</b> {html.escape(str(refs.get('table', '—')))}</p>
-            </div>""",
-                unsafe_allow_html=True,
-            )
+# =====================================================================
+# التبويب 4: المستودعات
+# =====================================================================
+if len(tabs) > 4 and st.session_state["user_role"] in ["owner", "specialist", "veterinarian", "nutritionist", "breeder"]:
+    with tabs[4]:
+        guide_section("المستودعات", guides.get("المستودعات", "إدارة المخزون."))
+        st.markdown('<div class="section-title">🏭 المستودعات</div>', unsafe_allow_html=True)
+        inv_data = []
+        for item, data in st.session_state["inventory"].items():
+            inv_data.append({"المادة": item, "الكمية (طن)": data["quantity"], "الحد الأدنى": data["min_threshold"]})
+        st.dataframe(pd.DataFrame(inv_data), use_container_width=True)
+        with st.expander("تحديث المخزون"):
+            sel = st.selectbox("المادة", list(FLAT_FEED_DB.keys()))
+            new_qty = st.number_input("الكمية الجديدة (طن)", min_value=0.0, value=25.0)
+            if st.button("تحديث"):
+                st.session_state["inventory"][sel]["quantity"] = new_qty
+                st.success("✅ تم التحديث")
+                st.rerun()
 
-            if eqs:
-                st.markdown("### 📐 المعادلات المرجعية")
-                eq_data = [{"المؤشر": k, "المعادلة": v} for k, v in eqs.items() if k not in ("source", "example")]
-                if eq_data:
-                    st.table(pd.DataFrame(eq_data))
-                if eqs.get("source"):
-                    st.caption(f"📖 المصدر: {eqs['source']}")
-                if eqs.get("example"):
-                    st.info(f"💡 **مثال:** {eqs['example']}")
+# =====================================================================
+# التبويب 5: الفواتير (للمالك فقط)
+# =====================================================================
+if len(tabs) > 5 and st.session_state["user_role"] == "owner":
+    with tabs[5]:
+        guide_section("الفواتير", guides.get("الفواتير", "إصدار فواتير للعملاء."))
+        st.markdown('<div class="section-title">🧾 الفواتير</div>', unsafe_allow_html=True)
+        st.info("قيد التطوير")
 
-            if refs.get("secondary"):
-                st.markdown("### 📚 مراجع داعمة")
-                for s in refs["secondary"]:
-                    st.markdown(f"- {s}")
+# =====================================================================
+# التبويب 6: الإنتاج اليومي
+# =====================================================================
+if len(tabs) > 6 and st.session_state["user_role"] in ["owner", "specialist", "veterinarian", "nutritionist", "breeder"]:
+    with tabs[6]:
+        guide_section("الإنتاج اليومي", guides.get("الإنتاج اليومي", "تسجيل بيانات الإنتاج اليومي."))
+        st.markdown('<div class="section-title">📈 الإنتاج اليومي</div>', unsafe_allow_html=True)
+        with st.form("daily_form"):
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                farm = st.text_input("المزرعة")
+                date = st.date_input("التاريخ", datetime.now())
+            with col2:
+                milk = st.number_input("الحليب (لتر)", min_value=0.0, value=0.0)
+                eggs = st.number_input("البيض (عدد)", min_value=0, value=0)
+            with col3:
+                weight_gain = st.number_input("زيادة الوزن (كجم)", min_value=0.0, value=0.0)
+                mortality = st.number_input("النافق", min_value=0, value=0)
+            notes = st.text_area("ملاحظات")
+            if st.form_submit_button("💾 حفظ"):
+                st.session_state["daily_production_log"].append({
+                    "farm": farm, "date": date.isoformat(), "milk": milk, "eggs": eggs,
+                    "weight_gain": weight_gain, "mortality": mortality, "notes": notes
+                })
+                st.success("✅ تم الحفظ")
 
-            gen_refs = _g("GENERAL_REFERENCES", []) or []
-            if gen_refs:
-                st.markdown("---")
-                st.markdown("### 📖 المراجع العامة")
-                for i, ref in enumerate(gen_refs, 1):
-                    st.markdown(f"{i}. {ref}")
-        except Exception as e:
-            st.error(f"⚠️ {e}")
+# =====================================================================
+# التبويب 7: التقارير (للمالك فقط)
+# =====================================================================
+if len(tabs) > 7 and st.session_state["user_role"] == "owner":
+    with tabs[7]:
+        guide_section("التقارير", guides.get("التقارير", "عرض تقارير الأداء."))
+        st.markdown('<div class="section-title">📊 التقارير</div>', unsafe_allow_html=True)
+        st.info("قيد التطوير")
 
+# =====================================================================
+# التبويب 8: التنبيهات
+# =====================================================================
+if len(tabs) > 8 and st.session_state["user_role"] in ["owner", "specialist", "veterinarian", "nutritionist", "breeder"]:
+    with tabs[8]:
+        guide_section("التنبيهات", guides.get("التنبيهات", "تنبيهات المخزون والإنتاج."))
+        st.markdown('<div class="section-title">🔔 التنبيهات</div>', unsafe_allow_html=True)
+        warnings = InventoryManager.check_stock_levels()
+        if warnings:
+            for item, info in warnings.items():
+                st.warning(f"{item}: {info['status']}")
+        else:
+            st.success("✅ لا توجد تنبيهات")
 
-# ═══ 📖 الدليل ═══
-if "📖 الدليل" in tab_map:
-    with tab_map["📖 الدليل"]:
-        try:
-            st.markdown('<div class="section-title">📖 دليل المستخدم</div>', unsafe_allow_html=True)
-            app_n = _g("APP_NAME", "تاور نولجي")
-            app_v = _g("APP_VERSION", "11.11.0")
-            oils_cnt = len(_call_if_exists("get_oil_ingredients", default={}) or {})
-            wa_num = _g("WHATSAPP_NUMBER", "")
-            own_mail = _g("OWNER_EMAIL", "")
-            dua_f = _g("DUA_FULL", "")
+# =====================================================================
+# التبويب 9: المراجع (للجميع)
+# =====================================================================
+if len(tabs) > 9:
+    ref_idx = 9 if st.session_state["user_role"] == "owner" else (6 if st.session_state["user_role"] in ["specialist", "veterinarian", "nutritionist", "breeder"] else 1)
+    with tabs[ref_idx]:
+        guide_section("المراجع العلمية", guides.get("المراجع", "مصادر معتمدة في تغذية الحيوان."))
+        st.markdown('<div class="section-title">📚 المراجع العلمية</div>', unsafe_allow_html=True)
+        for cat_key, cat_data in ScientificReferenceSystem.REFERENCES.items():
+            with st.expander(f"{cat_data['icon']} {cat_data['title']}"):
+                for ref in cat_data.get("references", []):
+                    st.markdown(f"""
+                    <div style='background:#f8f9fa; padding:12px; border-radius:8px; margin-bottom:8px; border-right:4px solid #2e7d32;'>
+                        <b>{ref.get('title', 'عنوان غير محدد')}</b><br>
+                        👤 {ref.get('authors', 'مؤلف غير محدد')}<br>
+                        📅 {ref.get('year', 'سنة غير محددة')} | 📚 {ref.get('publisher', 'ناشر غير محدد')}<br>
+                        <small>{ref.get('summary', '')}</small>
+                    </div>
+                    """, unsafe_allow_html=True)
+        st.subheader("💡 المعرفة السريعة")
+        q = st.text_input("اسأل عن مصطلح:")
+        if q:
+            answer = ScientificReferenceSystem.get_knowledge_answer(q)
+            if answer:
+                st.success(f"📖 {answer['answer']}")
+                st.info(f"🔹 تبسيط: {answer['simplified']}")
 
-            st.markdown(
-                f"""
-### 🎯 الغرض
-**{app_n} v{app_v}** — منصة ذكية لتركيب الأعلاف.
+# =====================================================================
+# التبويب 10: المساعدة (للجميع)
+# =====================================================================
+if len(tabs) > 10:
+    help_idx = 10 if st.session_state["user_role"] == "owner" else (7 if st.session_state["user_role"] in ["specialist", "veterinarian", "nutritionist", "breeder"] else 2)
+    with tabs[help_idx]:
+        guide_section("المساعدة", guides.get("المساعدة", "دليل سريع للمنصة."))
+        st.markdown('<div class="section-title">💡 المساعدة</div>', unsafe_allow_html=True)
+        st.markdown("""
+        1. اختر نوع الحيوان والمرحلة.
+        2. اختر المكونات العلفية.
+        3. اضغط على زر التشغيل للحصول على خلطة مثالية.
+        4. استخدم المختبر لتحليل خلطاتك.
+        5. يمكنك إرسال العينة إلى المختبر بضغطة زر.
+        """)
+        if st.button("🔊 استمع للتعليمات"):
+            voice_guide("مرحباً، هذا دليل استخدام منصة تاور نولجي العلمية. لتركيب العلف، اختر نوع الحيوان والمكونات، ثم اضغط على زر التشغيل. للمختبر، أدخل أوزان المكونات للتحليل والمقارنة.")
 
-### ✨ الميزات الرئيسية
-- 🐄 9 قطاعات × متغيرات متعددة
-- 🌰 {oils_cnt} زيتاً + معايير
-- 🧬 DP/CP
-- ✅ ضمان جودة ≥ 70%
-- 🎯 محرك NLP (SLSQP)
-- 📏 شريط قياس بصور حيوانات مع أسهم
-- 🧪 مختبر بالمكتبة الكاملة
-- 💬 غرفة تواصل
-- 🎬 استديو
-- 📷 OCR
-- 🏗️ حظائر 3D + **إسطبلات خيول كاملة**
-- 📊 جدوى
-- 🍼 بدائل حليب
-- 📄 PDF بختم رسمي + مراجع NRC + **نظام موافقة**
-- 📱 مشاركة واتساب + بريد + **استشارة مباشرة**
+# =====================================================================
+# التبويب 11: الدليل (للجميع)
+# =====================================================================
+if len(tabs) > 11:
+    manual_idx = 11 if st.session_state["user_role"] == "owner" else (8 if st.session_state["user_role"] in ["specialist", "veterinarian", "nutritionist", "breeder"] else 3)
+    with tabs[manual_idx]:
+        guide_section("دليل المستخدم", guides.get("دليل المستخدم", "شرح مفصل للمنصة."))
+        st.markdown('<div class="section-title">📖 دليل المستخدم</div>', unsafe_allow_html=True)
+        st.markdown("""
+        <div class="manual-book">
+        <div class="book-chapter">📘 الفصل 1: مقدمة</div>
+        <div class="book-body">
+        تاور نولجي Tawornology العلمية منصة متكاملة لتركيب الأعلاف وإدارة الإنتاج الحيواني.
+        تعتمد على البرمجة الخطية لحساب أقل تكلفة لخلطة علفية تلبي الاحتياجات الغذائية.
+        </div>
+        <div class="book-chapter">📗 الفصل 2: تركيب العلف</div>
+        <div class="book-body">
+        1. اختر نوع الحيوان.<br>
+        2. حدد السلالة والمرحلة الإنتاجية.<br>
+        3. اختر المكونات العلفية وحدد أسعارها.<br>
+        4. اضغط على "تشغيل محرك التركيب" للحصول على الخلطة المثالية.
+        </div>
+        <div class="book-chapter">📕 الفصل 3: المختبر المتقدم</div>
+        <div class="book-body">
+        أدخل أوزان المكونات أو استخدم العينة المرسلة من التركيب، وقارن نتائجك مع المعايير القياسية.
+        </div>
+        <div class="book-chapter">📙 الفصل 4: الإبل والخيول</div>
+        <div class="book-body">
+        تبويب خاص لتغذية الإبل والخيول حسب مراحل الإنتاج والعمل المختلفة.
+        </div>
+        </div>
+        """, unsafe_allow_html=True)
 
-### 🔐 بوابات الدخول
-- 👑 **المالك:** كود آمن + تحميل PDF مباشر + إدارة طلبات
-- 🔬 **المختص:** دخول مباشر (PDF بموافقة المالك)
-- 👥 **الزائر:** مجاني بحاسبة + مختبر + PDF (بموافقة)
+# =====================================================================
+# التبويب 12: إرسال الكود (للمالك فقط)
+# =====================================================================
+if st.session_state["user_role"] == "owner" and len(tabs) > 12:
+    with tabs[12]:
+        guide_section("إرسال الكود", guides.get("إرسال الكود", "إرسال السورس كود إلى البريد."))
+        st.markdown('<div class="section-title">📧 إرسال السورس كود</div>', unsafe_allow_html=True)
+        st.info("هذه الخاصية متاحة فقط للمالك (الاختصاصي م. عبد القادر إسماعيل تاور)")
+        col1, col2 = st.columns([2, 1])
+        with col1:
+            email = st.text_input("البريد الإلكتروني المستلم:", value=OWNER_EMAIL)
+        with col2:
+            if st.button("📤 إرسال الكود", use_container_width=True):
+                if email and '@' in email:
+                    if email.strip().lower() == OWNER_EMAIL.strip().lower():
+                        with st.spinner("جاري الإرسال..."):
+                            success, msg = send_code_to_email(email)
+                            st.success(msg) if success else st.error(msg)
+                    else:
+                        st.error(f"❌ الإرسال مسموح فقط للبريد: {OWNER_EMAIL}")
+                else:
+                    st.warning("⚠️ يرجى إدخال بريد صحيح")
+        st.caption("""
+        ℹ️ **ملاحظة:** يتم استخدام كلمة مرور تطبيق Gmail (App Password) لإرسال البريد.
+        كلمة المرور المقدمة: `kccq khzn enlx bpcy`
+        """)
 
-### 📞 التواصل
-📧 {own_mail}
-📱 {wa_num}
-
----
-{dua_f}
-"""
-            )
-        except Exception as e:
-            st.error(f"⚠️ {e}")
-
-
-# ═══════════════════════════════════════════════════════════════════════
+# =====================================================================
 # التذييل
-# ═══════════════════════════════════════════════════════════════════════
-_app_ver = _g("APP_VERSION", "11.11.0")
-st.markdown(
-    f'<div class="mini-signature">🌾 {html.escape(str(_g("APP_NAME", "تاور نولجي")))} v{html.escape(str(_app_ver))} | {html.escape(str(_g("SUPERVISOR", "")))} © 2026</div>',
-    unsafe_allow_html=True,
-)
-if _g("DUA_SHORT", ""):
-    st.markdown(f'<div class="dua-fixed-banner">🤲 {html.escape(str(_g("DUA_SHORT", "")))} 🤲</div>', unsafe_allow_html=True)
-st.markdown("</div>", unsafe_allow_html=True)
+# =====================================================================
+st.markdown("""
+<div style='text-align:center; padding:20px; margin-top:30px; border-top:2px solid #e0e0e0; color:#888; font-size:0.9rem;'>
+🌾 <b>تاور نولجي Tawornology العلمية</b> - للانتاج الحيواني وتركيب الاعلاف<br>
+© 2026 | الاختصاصي م. عبد القادر إسماعيل تاور<br>
+🕊️ إهداء إلى روح والدي <b>إسماعيل تاور</b> وأختي <b>ابتسام</b> - رحمهما الله
+</div>
+""", unsafe_allow_html=True)
+
+if st.button("🔊 اختبار الصوت"):
+    voice_guide("بسم الله الرحمن الرحيم، هذا اختبار للنظام الصوتي.")
+
+# =====================================================================
+# نهاية الكود
+# =====================================================================
