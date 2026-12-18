@@ -232,32 +232,6 @@ def ar(text: Optional[str]) -> str:
     return _ar_cached(text)
 
 
-def play_surah_fatiha():
-    """تشغيل سورة الفاتحة بصوت الشيخ عبد الرحمن السديس."""
-    st.markdown(
-        """
-    <div style="direction: rtl; text-align: center; padding: 20px; background: linear-gradient(135deg, #f5f0e8, #e8e0d5); border-radius: 15px; border: 2px solid #8B7355;">
-        <h3 style="color: #2E7D32;">﷽ سورة الفاتحة</h3>
-        <p style="font-size: 1.2rem; color: #3E2723;">
-            بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ<br>
-            الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ<br>
-            الرَّحْمَـٰنِ الرَّحِيمِ<br>
-            مَالِكِ يَوْمِ الدِّينِ<br>
-            إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ<br>
-            اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ<br>
-            صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ
-        </p>
-        <audio controls autoplay style="width: 100%; max-width: 400px; margin-top: 10px;">
-            <source src="https://server8.mp3quran.net/sds/001.mp3" type="audio/mpeg">
-            متصفحك لا يدعم تشغيل الصوت
-        </audio>
-        <p style="font-size: 0.8rem; color: #666; margin-top: 10px;">🎙️ بصوت الشيخ عبد الرحمن السديس</p>
-    </div>
-    """,
-        unsafe_allow_html=True,
-    )
-
-
 # ═══════════════════════════════════════════════════════════════════════
 # 🖼️ مساعد عرض الصور (متوافق مع Streamlit قديم/جديد)
 # ═══════════════════════════════════════════════════════════════════════
@@ -2427,6 +2401,8 @@ INGREDIENT_LIMITS_BY_ANIMAL = {
 
 def get_animal_limits(animal):
     return INGREDIENT_LIMITS_BY_ANIMAL.get(animal, {})
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # الاحتياجات الغذائية
 # ═══════════════════════════════════════════════════════════════════════
@@ -2599,8 +2575,6 @@ def requirement_to_standard(req):
         "CP": req.CP, "DP": req.DP, "SE": req.SE, "NDF": req.NDF,
         "ADF": req.ADF, "EE": req.EE, "ASH": req.ASH, "Ca": req.Ca, "P": req.P,
     }
-
-
 # ═══════════════════════════════════════════════════════════════════════
 # الحسابات
 # ═══════════════════════════════════════════════════════════════════════
@@ -3362,7 +3336,7 @@ def formulate_milk_replacer(animal, volume=100.0, selected=None):
         "standard": std,
         "actual": best["actual"],
         "animal": animal,
-        "volume": float(volume or 100.0),
+        "volume": volume,
         "used_count": best["used_count"],
         "used_pct": best["used_pct"],
         "quality_score": best["quality_score"],
@@ -3462,27 +3436,19 @@ def extract_ingredients_from_image(image_bytes):
 def render_ocr_correction_ui(ingredients):
     st.markdown("### ✏️ تصحيح يدوي")
     corrected = {}
-    lookup = _get_ingredient_lookup()
-    all_names = sorted(lookup.keys())
+    all_names = sorted(_get_ingredient_lookup().keys())
     if ingredients:
         for i, (name, pct) in enumerate(list(ingredients.items())):
-            matched = match_ingredient_name(name) if name not in lookup else name
-            if matched is None:
-                st.caption(f"⚠️ المادة المستخرجة «{name}» غير مطابقة مباشرة في المكتبة؛ اختر أقرب مادة.")
             ca, cb, cc = st.columns([0.5, 0.3, 0.2])
             with ca:
-                idx = all_names.index(matched) if matched in all_names else 0
+                idx = all_names.index(name) if name in all_names else 0
                 new_name = st.selectbox(f"المادة {i + 1}", options=all_names, index=idx, key=f"ocr_fix_name_{i}")
             with cb:
-                try:
-                    pct_val = float(pct or 0.0)
-                except (TypeError, ValueError):
-                    pct_val = 0.0
-                new_pct = st.number_input("النسبة %", 0.0, 100.0, pct_val, 0.5, key=f"ocr_fix_pct_{i}")
+                new_pct = st.number_input("النسبة %", 0.0, 100.0, float(pct), 0.5, key=f"ocr_fix_pct_{i}")
             with cc:
                 keep = st.checkbox("احتفظ", value=True, key=f"ocr_keep_{i}")
             if keep and new_pct > 0:
-                corrected[new_name] = round(corrected.get(new_name, 0.0) + float(new_pct), 2)
+                corrected[new_name] = new_pct
     return corrected
 
 
@@ -4860,15 +4826,10 @@ def generate_lab_pdf(result: Dict, ctx: Dict = None) -> Optional[bytes]:
         return buffer.getvalue()
     except Exception:
         return None
-import html as _html
-import time as _time
-import traceback
-import urllib.parse
-from datetime import datetime
-from typing import Dict, Optional
 
-import pandas as pd
-import streamlit as st
+
+pdf_gen = PDFGenerator()
+
 
 # ═══════════════════════════════════════════════════════════════════════
 # ✅ v11.11.0 — نظام الموافقة على PDF
@@ -5025,8 +4986,8 @@ def render_consultation_buttons(key_suffix: str = ""):
         </h4>
         <p style="color:#1a1a1a; margin:0 0 15px 0; font-size:1rem;">
             الرجاء الضغط على الزر أدناه للتواصل مع
-            <b style="color:#c62828;">{_html.escape(supervisor)}</b><br>
-            <span style="color:#1565c0;">{_html.escape(supervisor_title)}</span>
+            <b style="color:#c62828;">{supervisor}</b><br>
+            <span style="color:#1565c0;">{supervisor_title}</span>
         </p>
     </div>
     """,
@@ -5082,7 +5043,7 @@ def render_consultation_buttons(key_suffix: str = ""):
             st.button("✉️ بريد غير متاح", disabled=True, use_container_width=True, key=f"em_dis_{key_suffix}")
 
     with col3:
-        if len(wa_clean) >= 7:
+        if wa_clean:
             st.markdown(
                 f"""
             <a href="tel:+{wa_clean}"
@@ -6409,6 +6370,17 @@ def generate_barn_pdf_report(dims: Dict) -> Optional[bytes]:
         return None
 
 
+import html
+import time as _time
+import traceback
+import urllib.parse
+from datetime import datetime
+from typing import Dict, Optional
+
+import pandas as pd
+import streamlit as st
+
+
 def _g(name: str, default=None):
     val = globals().get(name, default)
     return default if val is None else val
@@ -6745,7 +6717,7 @@ if _owner_b64:
                     padding: 2px 8px; margin-top: 5px; font-size: 10px;
                     font-weight: bold; color: #1b5e20;
                     border: 1px solid #d4af37; white-space: nowrap;">
-            👨‍🔬 {_html.escape(str(_SUPERVISOR))}
+            👨‍🔬 {_SUPERVISOR}
         </div>
     </div>
     """,
@@ -6759,8 +6731,7 @@ if _owner_b64:
 _now_check = _time.time()
 _last_check = st.session_state.get("last_activity", _now_check)
 if st.session_state.get("approved") and (_now_check - _last_check) > 3600:
-    for _k in ("approved", "user_role", "active_formula", "last_formulation_result", "lab_result", "edited_result"):
-        st.session_state[_k] = DEFAULTS.get(_k)
+    st.session_state.clear()
     st.warning("🔒 جلسة منتهية")
     st.rerun()
 st.session_state["last_activity"] = _now_check
@@ -6795,7 +6766,7 @@ if not st.session_state.get("approved", False):
     <div class="dua-main-box">
         <h3>🕌 دعاءُ افتتاحِ المنصة</h3>
         <div class="names">🕊️ رحم الله والدي إسماعيل تاور وأختي ابتسام 🕊️</div>
-        <p class="quran">{_html.escape(str(_DUA_QURAN or ""))}</p>
+        <p class="quran">{html.escape(str(_DUA_QURAN or ""))}</p>
     </div>
     """,
         unsafe_allow_html=True,
@@ -6816,15 +6787,15 @@ if not st.session_state.get("approved", False):
             )
     with col_title:
         st.markdown(
-            f"<h2 style='color:#2E7D32; text-align:right;'>🌾 {_html.escape(str(_APP_NAME))}</h2>",
+            f"<h2 style='color:#2E7D32; text-align:right;'>🌾 {html.escape(str(_APP_NAME))}</h2>",
             unsafe_allow_html=True,
         )
         st.markdown(
-            f"<p style='color:#1565C0; text-align:right; font-size:1.1rem;'>{_html.escape(str(_APP_TAGLINE))}</p>",
+            f"<p style='color:#1565C0; text-align:right; font-size:1.1rem;'>{html.escape(str(_APP_TAGLINE))}</p>",
             unsafe_allow_html=True,
         )
         st.markdown(
-            f"<h4 style='color:#c62828; text-align:right;'>{_html.escape(str(_SUPERVISOR))} — {_html.escape(str(_SUPERVISOR_TITLE))}</h4>",
+            f"<h4 style='color:#c62828; text-align:right;'>{html.escape(str(_SUPERVISOR))} — {html.escape(str(_SUPERVISOR_TITLE))}</h4>",
             unsafe_allow_html=True,
         )
 
@@ -6914,27 +6885,6 @@ def _is_safe_url(url: str) -> bool:
         return False
 
 
-def _logout_session():
-    keys_to_reset = (
-        "approved",
-        "user_role",
-        "active_formula",
-        "last_formulation_result",
-        "last_formulation_context",
-        "lab_result",
-        "lab_context",
-        "edited_result",
-        "edited_ctx",
-        "last_ocr_result",
-        "last_ocr_nutrients",
-        "show_new_room",
-    )
-    for k in keys_to_reset:
-        st.session_state.pop(k, None)
-    st.session_state["approved"] = False
-    st.session_state["user_role"] = None
-
-
 st.markdown('<div class="main-box">', unsafe_allow_html=True)
 
 c1, c2 = st.columns([0.7, 0.3])
@@ -6950,7 +6900,7 @@ with c2:
         unsafe_allow_html=True,
     )
     if st.button("🚪 خروج", use_container_width=True, key="logout_btn_v1111"):
-        _logout_session()
+        st.session_state.clear()
         st.rerun()
 
 c3, c4 = st.columns([0.3, 0.7])
@@ -7074,7 +7024,7 @@ def render_lab_tab(role: str = "guest"):
     with col2:
         lab_prod_map = {
             "أبقار": ["حليب_عالي", "حليب_متوسط", "حليب_منخفض", "تسمين_مكثف", "تسمين_عادي", "حمل_أخير", "صيانة"],
-            "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تسمين", "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
+            "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تيد", "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
             "ماعز": ["تسمين_جديان", "تيوس", "حلابة_عالي", "حلابة_متوسط", "حامل_أخير", "صيانة"],
             "إبل": ["نمو", "تسمين", "حليب", "سباق", "صيانة"],
             "خيول": ["رياضة_مكثف", "رياضة_عادي", "نمو_أمهار", "مرضعات", "صيانة"],
@@ -7725,7 +7675,7 @@ if "🔬 النمذجة" in tab_map:
                 is_m = "ذكر" in sg
                 stype = st.selectbox(
                     "الحالة:",
-                    ["تسمين_مكثف", "تسمين_عادي", "حملان_تسمين"]
+                    ["تسمين_مكثف", "تسمين_عادي", "حملان_تيد"]
                     if is_m
                     else ["مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
                     key="sheep_t_v1111",
@@ -8369,7 +8319,7 @@ if "🎯 NLP" in tab_map:
                 with nc2:
                     prod_options = {
                         "أبقار": ["حليب_عالي", "حليب_متوسط", "حليب_منخفض", "تسمين_مكثف", "تسمين_عادي", "حمل_أخير", "صيانة"],
-                        "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تسمين", "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
+                        "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تيد", "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
                         "ماعز": ["تسمين_جديان", "تيوس", "حلابة_عالي", "حلابة_متوسط", "حامل_أخير", "صيانة"],
                         "إبل": ["نمو", "تسمين", "حليب", "سباق", "صيانة"],
                         "خيول": ["رياضة_مكثف", "رياضة_عادي", "نمو_أمهار", "مرضعات", "صيانة"],
@@ -9351,7 +9301,7 @@ if "📚 المراجع" in tab_map:
             )
             ref_prod_map = {
                 "أبقار": ["حليب_عالي", "حليب_متوسط", "حليب_منخفض", "تسمين_مكثف", "تسمين_عادي", "حمل_أخير", "صيانة"],
-                "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تسمين", "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
+                "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تيد", "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
                 "ماعز": ["تسمين_جديان", "تيوس", "حلابة_عالي", "حلابة_متوسط", "حامل_أخير", "صيانة"],
                 "إبل": ["نمو", "تسمين", "حليب", "سباق", "صيانة"],
                 "خيول": ["رياضة_مكثف", "رياضة_عادي", "نمو_أمهار", "مرضعات", "صيانة", "مربط"],
@@ -9461,3 +9411,4 @@ st.markdown(
 if _g("DUA_SHORT", ""):
     st.markdown(f'<div class="dua-fixed-banner">🤲 {html.escape(str(_g("DUA_SHORT", "")))} 🤲</div>', unsafe_allow_html=True)
 st.markdown("</div>", unsafe_allow_html=True)
+
