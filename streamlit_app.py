@@ -8726,3 +8726,1325 @@ if "🌰 الزيوت" in tab_map:
                         st.info(f"📝 {ing_data['desc']}")
         except Exception as e:
             st.error(f"⚠️ {e}")
+# ═══ 🍼 بدائل الحليب ═══
+if "🍼 بدائل الحليب" in tab_map:
+    with tab_map["🍼 بدائل الحليب"]:
+        try:
+            st.markdown('<div class="section-title">🍼 بدائل الحليب</div>',
+                        unsafe_allow_html=True)
+
+            # ✅ إصلاح #1: صوت شرح التبويب
+            _tab_voice_intro(
+                "milk",
+                "بدائل الحليب: اختر الحيوان والكمية، ثم فعّل المكونات المطلوبة "
+                "لتوليد تركيبة بديل حليب وفق NRC و FAO."
+            )
+
+            mr_stds = _g("MILK_REPLACER_STANDARDS", {}) or {}
+            mr_ings = _g("MILK_REPLACER_INGREDIENTS", {}) or {}
+
+            if not mr_stds or not mr_ings:
+                st.warning("⚠️ بيانات بدائل الحليب غير متوفرة حالياً")
+                _voice("milk_no_data", "بيانات بدائل الحليب غير متوفرة")
+            else:
+                mr1, mr2 = st.columns(2)
+                with mr1:
+                    mr_a = st.selectbox("الحيوان:", list(mr_stds.keys()), key="mr_a_v1111")
+                    mr_v = st.number_input("الكمية (كجم):", 1.0, 10000.0, 100.0, 10.0,
+                                            key="mr_v_v1111")
+                with mr2:
+                    std_mr = mr_stds.get(mr_a, {})
+                    st.markdown(
+                        f"""<div style="background:#f1f8e9; padding:20px;
+                        border-radius:16px; border-right:5px solid #2e7d32;">
+                        <b>📊 {html.escape(str(mr_a))}:</b><br>
+                        بروتين: {std_mr.get('CP', '—')}% | دهن: {std_mr.get('Fat', '—')}% |
+                        لاكتوز: {std_mr.get('Lactose', '—')}%<br>
+                        Ca: {std_mr.get('Ca', '—')}% | P: {std_mr.get('P', '—')}%
+                    </div>""",
+                        unsafe_allow_html=True,
+                    )
+
+                mr_sel = []
+                cols = st.columns(3)
+                for i, (name, data) in enumerate(mr_ings.items()):
+                    if not isinstance(data, dict):
+                        continue
+                    with cols[i % 3]:
+                        with st.expander(f"{name}"):
+                            st.caption(
+                                f"💵 ${float(data.get('price', 0.0)):.2f}/كجم "
+                                f"| حد: {float(data.get('max', 0.0)):.1f}%"
+                            )
+                            if st.checkbox("إضافة", key=f"mr_{name}_v1111"):
+                                mr_sel.append(name)
+
+                if st.button("🧪 تركيب", type="primary",
+                             use_container_width=True, key="mr_run_v1111"):
+                    if len(mr_sel) < 3:
+                        st.warning("⚠️ اختر 3 مكونات على الأقل")
+                        _voice("milk_too_few",
+                               "الرجاء اختيار ثلاثة مكونات على الأقل")
+                    else:
+                        # ✅ إصلاح #5: صوت + audit قبل البدء
+                        _voice("milk_start",
+                               f"بدء تركيب بديل حليب لـ {mr_a}. عدد المواد {len(mr_sel)}")
+                        _audit("MILK_RUN",
+                               f"{mr_a} — {len(mr_sel)} مادة — {mr_v:.0f} كجم")
+                        with st.spinner("⏳ جاري التركيب..."):
+                            r = _call_if_exists(
+                                "formulate_milk_replacer",
+                                mr_a, mr_v, mr_sel,
+                                default={"success": False,
+                                         "message": "تعذر تركيب بديل الحليب"},
+                            )
+                        if r and r.get("success"):
+                            quality = float(r.get("quality_score", 0.0) or 0.0)
+                            meets70 = quality >= 70.0
+                            bg = "quality-good-v113" if meets70 else "quality-bad-v113"
+                            # ✅ إصلاح #5: صوت النجاح
+                            _voice("milk_done",
+                                   f"بديل الحليب جاهز. الجودة {quality:.0f} في المئة، "
+                                   f"التكلفة {float(r.get('cost_per_kg', 0)):.2f} دولار للكيلو")
+
+                            st.markdown(
+                                f"""<div class="{bg}">
+                                <h3 style="color:{'#1b5e20' if meets70 else '#c62828'};
+                                    margin:0;">جودة: {quality:.1f}%</h3>
+                                <p>Ca:P = {float(r.get('ca_p_ratio', 0.0)):.2f}</p>
+                            </div>""",
+                                unsafe_allow_html=True,
+                            )
+                            if r.get("warning"):
+                                st.warning(r["warning"])
+                            for ing, pct in (r.get("formula") or {}).items():
+                                pct_f = float(pct or 0.0)
+                                kg = pct_f * float(mr_v) / 100.0
+                                st.markdown(
+                                    f'<div class="formula-item">▪️ '
+                                    f'<b>{html.escape(str(ing))}:</b> '
+                                    f'{pct_f:.2f}% ({kg:.2f} كجم)</div>',
+                                    unsafe_allow_html=True,
+                                )
+                            st.metric("💰 تكلفة 100 كجم",
+                                      f"${float(r.get('cost_per_100kg', 0.0)):.2f}")
+
+                            pdf_mr = _call_if_exists("generate_milk_replacer_pdf", r)
+                            if pdf_mr:
+                                # ✅ إصلاح #4: اسم ملف آمن
+                                safe_a = _safe_sanitize(
+                                    str(mr_a).split()[0] if mr_a else "Milk", 20
+                                ) or "Milk"
+                                _call_if_exists(
+                                    "render_pdf_download_with_approval",
+                                    pdf_bytes=pdf_mr,
+                                    file_name=f"Milk_{safe_a}_{datetime.now():%Y%m%d}.pdf",
+                                    doc_title=f"بديل حليب — {mr_a}",
+                                    user_role=role,
+                                    user_name=st.session_state.get("chat_username", "مستخدم"),
+                                    doc_context={
+                                        "الحيوان": mr_a,
+                                        "الجودة": f"{quality:.1f}%",
+                                        "الكمية": f"{float(mr_v):.0f} كجم",
+                                    },
+                                    key_suffix="milk_v1111",
+                                )
+                        else:
+                            st.error(f"❌ {(r or {}).get('message', 'فشل التركيب')}")
+                            # ✅ إصلاح #5: صوت الفشل
+                            _voice("milk_fail", "فشل تركيب بديل الحليب")
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ 📷 OCR ═══
+if "📷 OCR" in tab_map:
+    with tab_map["📷 OCR"]:
+        try:
+            st.markdown('<div class="section-title">📷 OCR</div>',
+                        unsafe_allow_html=True)
+
+            # ✅ إصلاح #1: صوت شرح التبويب
+            _tab_voice_intro(
+                "ocr",
+                "التعرف الضوئي OCR: ارفع صورة قائمة مكونات وسيقوم النظام "
+                "باستخراج النسب تلقائيًا ثم يمكنك تصحيحها يدويًا."
+            )
+
+            if not bool(_g("OCR_AVAILABLE", False)):
+                st.error("⚠️ pytesseract غير مثبتة")
+                _voice("ocr_unavailable",
+                       "مكتبة التعرف الضوئي غير مثبتة على هذا النظام")
+            else:
+                up = st.file_uploader("ارفع الصورة:",
+                                       type=["jpg", "jpeg", "png"],
+                                       key="ocr_upload_v1111")
+                if up:
+                    uploaded = up.read()
+                    # ✅ إصلاح #3: فحص أن البايتات غير فارغة
+                    if not uploaded:
+                        st.warning("⚠️ الملف فارغ")
+                        _voice("ocr_empty_file", "الملف المرفوع فارغ")
+                    else:
+                        # ملاحظة: _render_chart_image يقبل bytes ويستخدم st.image
+                        # داخليًا — يعمل صحيحًا لكن التسمية غير دقيقة.
+                        _render_chart_image(uploaded, caption="الصورة المرفوعة")
+
+                        if st.button("🔍 تحليل", type="primary",
+                                     use_container_width=True, key="ocr_run_v1111"):
+                            # ✅ إصلاح #1: صوت البدء
+                            _voice("ocr_start",
+                                   f"بدء تحليل الصورة بحجم {len(uploaded) // 1024} كيلوبايت")
+                            _audit("OCR_RUN", f"{len(uploaded)} bytes")
+                            with st.spinner("🔬 جاري التحليل..."):
+                                result = _call_if_exists(
+                                    "extract_ingredients_from_image",
+                                    uploaded,
+                                    default={"success": False, "count": 0,
+                                             "message": "تعذر استخراج النص"},
+                                )
+                            if result and result.get("success") and int(result.get("count", 0)) > 0:
+                                ings = result.get("ingredients") or {}
+                                # ✅ إصلاح #1: صوت النجاح
+                                _voice("ocr_done",
+                                       f"تم استخراج {result['count']} مادة من الصورة")
+                                st.success(f"✅ {result['count']} مادة")
+                                nut = _call_if_exists(
+                                    "compute_formula_nutrients", ings, default={}
+                                ) or {}
+                                st.dataframe(
+                                    pd.DataFrame(
+                                        [{"المادة": k, "النسبة": v}
+                                         for k, v in ings.items()]
+                                    ),
+                                    use_container_width=True, hide_index=True,
+                                )
+                                n1, n2, n3, n4 = st.columns(4)
+                                n1.metric("CP", f"{float(nut.get('CP', 0.0)):.2f}%")
+                                n2.metric("DP", f"{float(nut.get('DP', 0.0)):.2f}%")
+                                n3.metric("SE", f"{float(nut.get('SE', 0.0)):.1f}")
+                                n4.metric("NDF", f"{float(nut.get('NDF', 0.0)):.2f}%")
+
+                                with st.expander("✏️ تصحيح", expanded=True):
+                                    corrected = _call_if_exists(
+                                        "render_ocr_correction_ui", ings
+                                    )
+                                    if st.button("✅ تطبيق", type="primary",
+                                                 use_container_width=True,
+                                                 key="ocr_apply_v1111"):
+                                        if corrected:
+                                            st.session_state["last_ocr_result"] = corrected
+                                            st.session_state["last_ocr_nutrients"] = _call_if_exists(
+                                                "compute_formula_nutrients",
+                                                corrected, default={}
+                                            )
+                                            _voice("ocr_applied",
+                                                   f"تم تطبيق {len(corrected)} مادة مصححة")
+                                            _audit("OCR_APPLIED",
+                                                   f"{len(corrected)} مادة")
+                                            st.success("✅")
+                                            st.rerun()
+
+                                try:
+                                    pdf_gen_obj = _g("pdf_gen", None)
+                                    if pdf_gen_obj and hasattr(pdf_gen_obj, "generate_ocr_report"):
+                                        pdf_ocr = pdf_gen_obj.generate_ocr_report(
+                                            ings, nut, raw_text=result.get("raw_text", "")
+                                        )
+                                        _call_if_exists(
+                                            "render_pdf_download_with_approval",
+                                            pdf_bytes=pdf_ocr,
+                                            file_name=f"OCR_{datetime.now():%Y%m%d}.pdf",
+                                            doc_title="تحليل OCR — صورة",
+                                            user_role=role,
+                                            user_name=st.session_state.get(
+                                                "chat_username", "مستخدم"
+                                            ),
+                                            doc_context={
+                                                "عدد المواد": str(result["count"])
+                                            },
+                                            key_suffix="ocr_v1111",
+                                        )
+                                except Exception as e:
+                                    st.warning(f"⚠️ PDF: {e}")
+                            else:
+                                st.warning(
+                                    f"⚠️ {(result or {}).get('message', 'لم يتم العثور على مكونات')}"
+                                )
+                                # ✅ إصلاح #1: صوت الفشل
+                                _voice("ocr_fail",
+                                       "لم يتم العثور على مكونات في الصورة")
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ 🏗️ الحظائر 3D ═══
+if "🏗️ الحظائر 3D" in tab_map:
+    with tab_map["🏗️ الحظائر 3D"]:
+        try:
+            st.markdown('<div class="section-title">🏗️ مصمم الحظائر 3D</div>',
+                        unsafe_allow_html=True)
+
+            # ✅ إصلاح #1: صوت شرح التبويب
+            _tab_voice_intro(
+                "barn",
+                "مصمم الحظائر: اختر بين حظيرة قياسية أو مربط خيول علمي، "
+                "أدخل العدد ليتم حساب الأبعاد والتهوية والتكاليف مع مجسم ثلاثي الأبعاد."
+            )
+
+            barn_mode = st.radio(
+                "نوع الحساب:",
+                ["🏠 حظيرة قياسية", "🐎 مربط خيول علمي"],
+                horizontal=True, key="barn_mode_v1111",
+            )
+
+            # ✅ إصلاح #7: صوت عند تبديل النمط (يُقرأ عند الحاجة)
+            if "🐎" in barn_mode:
+                _voice("barn_mode_horse", "اخترت مربط الخيول العلمي")
+
+            horse_stall_sci = _g("HORSE_STALL_SCIENCE", {}) or {}
+            horse_barn_sci = _g("HORSE_BARN_SCIENCE", {}) or {}
+            barn_stds = _g("BARN_DESIGN_STANDARDS", {}) or {}
+
+            if "🐎" in barn_mode:
+                st.markdown("### 🐎 مربط خيول علمي (NRC 2007 + MWPS-1)")
+                if not horse_stall_sci:
+                    st.warning("⚠️ معايير مربط الخيول غير متوفرة")
+                    _voice("barn_no_data", "معايير مربط الخيول غير متوفرة")
+                else:
+                    c1, c2, c3 = st.columns(3)
+                    with c1:
+                        horse_count = st.number_input(
+                            "🔢 عدد الخيول:", 1, 100, 10, 1, key="horse_count_v1111"
+                        )
+                    with c2:
+                        stall_type = st.selectbox(
+                            "📦 نوع المربط:",
+                            list(horse_stall_sci.keys()),
+                            format_func=lambda k: (
+                                f"{horse_stall_sci[k].get('name_ar', k)} — "
+                                f"{horse_stall_sci[k].get('width', 0)}×"
+                                f"{horse_stall_sci[k].get('length', 0)} م"
+                            ),
+                            key="stall_type_v1111",
+                        )
+                    with c3:
+                        include_service = st.checkbox("🚿 خدمات", value=True,
+                                                       key="service_v1111")
+
+                    if st.button("🏗️ حساب المربط", type="primary",
+                                 use_container_width=True, key="horse_calc_v1111"):
+                        # ✅ إصلاح #1: صوت البدء
+                        _voice("horse_barn_start",
+                               f"بدء حساب مربط علمي لـ {horse_count} حصان")
+                        _audit("HORSE_BARN_RUN",
+                               f"{horse_count} حصان — {stall_type}")
+                        dims = _call_if_exists(
+                            "calculate_horse_barn_scientific",
+                            horse_count, stall_type, include_service,
+                        )
+                        if dims:
+                            st.session_state["horse_barn_dims"] = dims
+                            _voice("horse_barn_done",
+                                   f"تم الحساب. المساحة "
+                                   f"{dims.get('total_area_m2', 0):.0f} متر مربع، "
+                                   f"التكلفة {dims.get('cost_total_usd', 0):.0f} دولار")
+                        else:
+                            _voice("horse_barn_fail", "فشل حساب مربط الخيول")
+
+                    if st.session_state.get("horse_barn_dims"):
+                        dims = st.session_state["horse_barn_dims"]
+                        st.markdown(
+                            f"""<div class="physio-card">
+                            <h4>🐎 {html.escape(str(dims.get('stall_type_ar', '')))}</h4>
+                            <p style="color:#1a237e; font-size:1.1rem; font-weight:700; margin:0;">
+                                {html.escape(str(dims.get('stall_dimensions', '')))} | المساحة: {dims.get('stall_area_m2', 0)} م²
+                            </p>
+                            <p style="color:#555; margin:8px 0 0 0;">📖 {html.escape(str(dims.get('reference', '')))}</p>
+                        </div>""",
+                            unsafe_allow_html=True,
+                        )
+
+                        eqs = _call_if_exists("get_reference_equations",
+                                               "خيول", "مربط", default={})
+                        if eqs:
+                            with st.expander("📐 معادلات المربط", expanded=False):
+                                if eqs.get("source"):
+                                    st.markdown(f"**📖 {eqs['source']}**")
+                                for k, v in eqs.items():
+                                    if k in ("source", "example"):
+                                        continue
+                                    st.markdown(f"- **{k}:** {v}")
+
+                        st.markdown("### 📐 الأبعاد الكلية")
+                        k1, k2, k3, k4 = st.columns(4)
+                        k1.metric("📏 المساحة", f"{dims.get('total_area_m2', 0)} م²")
+                        k2.metric("📐 الأبعاد",
+                                   f"{dims.get('building_length_m', 0)}×"
+                                   f"{dims.get('building_width_m', 0)} م")
+                        k3.metric("🏔️ الارتفاع", f"{dims.get('building_height_m', 0)} م")
+                        k4.metric("📦 الحجم", f"{dims.get('volume_m3', 0)} م³")
+
+                        k5, k6, k7, k8 = st.columns(4)
+                        k5.metric("🐎 مربطات",
+                                   f"{dims.get('num_horses', 0)} "
+                                   f"({dims.get('rows_count', 0)} صف × "
+                                   f"{dims.get('stalls_per_row', 0)})")
+                        k6.metric("🚪 الممر", f"{dims.get('aisle_width_m', 0)} م")
+                        k7.metric("🍽️ معالف", f"{dims.get('feeders_count', 0)}")
+                        k8.metric("💧 سقايات", f"{dims.get('drinkers_count', 0)}")
+
+                        st.markdown("### 🌀 التهوية")
+                        v1, v2, v3, v4 = st.columns(4)
+                        v1.metric("💨 الصيف",
+                                   f"{float(dims.get('vent_summer_m3h', 0)):,.0f} م³/س")
+                        v2.metric("💨 الشتاء",
+                                   f"{float(dims.get('vent_winter_m3h', 0)):,.0f} م³/س")
+                        v3.metric("🌀 مراوح نفق", f"{dims.get('tunnel_fans_count', 0)}")
+                        v4.metric("🌀 مراوح جانبية", f"{dims.get('side_fans_count', 0)}")
+
+                        st.markdown("### 🚪 الأبواب والنوافذ والفرشة")
+                        d1, d2, d3, d4 = st.columns(4)
+                        d1.metric("🚪 الأبواب",
+                                   f"{dims.get('doors_count', 0)} × "
+                                   f"{dims.get('door_dimensions', '')}")
+                        d2.metric("🪟 النوافذ", f"{dims.get('window_area_m2', 0)} م²")
+                        d3.metric("🧱 الحاجز",
+                                   f"{horse_barn_sci.get('front_partition_m', '—')} م")
+                        d4.metric("🛏️ الفرشة",
+                                   f"{dims.get('bedding_cm', 0)} سم "
+                                   f"({dims.get('bedding_m3', 0)} م³)")
+
+                        st.markdown("### 🏗️ المجسم 3D (إسطبلات كاملة)")
+                        try:
+                            fig3d = _call_if_exists("create_barn_3d_figure", dims)
+                            if fig3d:
+                                st.plotly_chart(fig3d, use_container_width=True)
+                        except Exception as e:
+                            st.warning(f"⚠️ 3D: {e}")
+
+                        st.markdown("### 💰 التكاليف")
+                        cost_data = {
+                            "الهيكل": float(dims.get("cost_structure_usd", 0) or 0),
+                            "السقف": float(dims.get("cost_roof_usd", 0) or 0),
+                            "المربطات": float(dims.get("cost_stalls_usd", 0) or 0),
+                            "الممر": float(dims.get("cost_aisle_floor_usd", 0) or 0),
+                            "الخدمات": float(dims.get("cost_service_usd", 0) or 0),
+                            "التهوية": float(dims.get("cost_ventilation_usd", 0) or 0),
+                            "الإضاءة": float(dims.get("cost_lighting_usd", 0) or 0),
+                            "النوافذ": float(dims.get("cost_windows_usd", 0) or 0),
+                        }
+                        cost_df = pd.DataFrame(
+                            [{"البند": k, "التكلفة ($)": f"${v:,.0f}"}
+                             for k, v in cost_data.items()]
+                        )
+                        st.dataframe(cost_df, use_container_width=True, hide_index=True)
+                        st.metric("💰 إجمالي",
+                                   f"${float(dims.get('cost_total_usd', 0) or 0):,.0f}")
+
+                        try:
+                            pdf_b = _call_if_exists("generate_barn_pdf_report", dims)
+                            if pdf_b:
+                                _call_if_exists(
+                                    "render_pdf_download_with_approval",
+                                    pdf_bytes=pdf_b,
+                                    file_name=f"Horse_Barn_{horse_count}_{datetime.now():%Y%m%d}.pdf",
+                                    doc_title=f"مربط خيول — {horse_count} حصان",
+                                    user_role=role,
+                                    user_name=st.session_state.get("chat_username", "مستخدم"),
+                                    doc_context={
+                                        "عدد الخيول": str(horse_count),
+                                        "نوع المربط": dims.get("stall_type_ar", ""),
+                                        "المساحة": f"{dims.get('total_area_m2', 0)} م²",
+                                    },
+                                    key_suffix="horse_barn_v1111",
+                                )
+                        except Exception as e:
+                            st.error(f"⚠️ PDF: {e}")
+            else:
+                if not barn_stds:
+                    st.warning("⚠️ معايير الحظائر غير متوفرة")
+                    _voice("barn_no_data", "معايير الحظائر غير متوفرة")
+                else:
+                    c1, c2, c3 = st.columns(3)
+                    with c1:
+                        barn_a = st.selectbox(
+                            "🐾 الحيوان:",
+                            list(barn_stds.keys()),
+                            format_func=lambda k: barn_stds[k].get("name_ar", k),
+                            key="barn_animal_v1111",
+                        )
+                    with c2:
+                        barn_c = st.number_input("🔢 العدد:", 1, 100000, 1000, 50,
+                                                  key="barn_count_v1111")
+                    with c3:
+                        barn_s = st.selectbox("🏠 النظام:",
+                                               ["أرضي مفتوح", "بطاريات"],
+                                               key="barn_system_v1111")
+
+                    _voice("barn_regular_show",
+                           f"حساب حظيرة {barn_stds.get(barn_a, {}).get('name_ar', barn_a)} "
+                           f"لعدد {barn_c}")
+
+                    dims = _call_if_exists("calculate_barn_dimensions",
+                                            barn_a, barn_c, barn_s)
+                    if dims:
+                        k1, k2, k3, k4 = st.columns(4)
+                        k1.metric("📏 المساحة", f"{dims.get('total_area_m2', 0)} م²")
+                        k2.metric("📐 الأبعاد",
+                                   f"{dims.get('length_m', 0)}×{dims.get('width_m', 0)} م")
+                        k3.metric("🏔️ القمة", f"{dims.get('ridge_height_m', 0)} م")
+                        k4.metric("📦 الحجم", f"{dims.get('volume_m3', 0)} م³")
+
+                        v1, v2, v3, v4 = st.columns(4)
+                        v1.metric("🌀 مراوح نفق", f"{dims.get('tunnel_fans_count', 0)}")
+                        v2.metric("🌀 مراوح جانبية", f"{dims.get('side_fans_count', 0)}")
+                        v3.metric(
+                            "❄️ ألواح تبريد",
+                            f"{dims.get('cooling_pad_area_m2', 0)} م²"
+                            if dims.get("cooling_pad_enabled") else "—",
+                        )
+                        v4.metric("💧 ماء/يوم",
+                                   f"{float(dims.get('water_per_day_L', 0) or 0):,.0f} لتر")
+
+                        fig3d = _call_if_exists("create_barn_3d_figure", dims)
+                        if fig3d:
+                            st.plotly_chart(fig3d, use_container_width=True)
+
+                        try:
+                            pdf_b = _call_if_exists("generate_barn_pdf_report", dims)
+                            if pdf_b:
+                                _call_if_exists(
+                                    "render_pdf_download_with_approval",
+                                    pdf_bytes=pdf_b,
+                                    file_name=f"Barn_{barn_a}_{datetime.now():%Y%m%d}.pdf",
+                                    doc_title=f"حظيرة {barn_a} — {barn_c} رأس",
+                                    user_role=role,
+                                    user_name=st.session_state.get("chat_username", "مستخدم"),
+                                    doc_context={
+                                        "الحيوان": barn_a,
+                                        "العدد": str(barn_c),
+                                        "المساحة": f"{dims.get('total_area_m2', 0)} م²",
+                                    },
+                                    key_suffix="barn_v1111",
+                                )
+                        except Exception as e:
+                            st.error(f"⚠️ PDF: {e}")
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+            with st.expander("التفاصيل"):
+                st.code(traceback.format_exc())
+
+
+# ═══ 📊 الجدوى ═══
+if "📊 الجدوى" in tab_map:
+    with tab_map["📊 الجدوى"]:
+        try:
+            st.markdown('<div class="section-title">📊 دراسة الجدوى</div>',
+                        unsafe_allow_html=True)
+
+            # ✅ إصلاح #1: صوت شرح التبويب
+            _tab_voice_intro(
+                "feasibility",
+                "دراسة الجدوى: اختر النوع — فنية أو اقتصادية — لرؤية الأبعاد "
+                "والتكاليف والإيرادات التقديرية."
+            )
+
+            barn_stds = _g("BARN_DESIGN_STANDARDS", {}) or {}
+            if not barn_stds:
+                st.warning("⚠️ معايير الجدوى غير متوفرة")
+                _voice("feas_no_data", "معايير الجدوى غير متوفرة")
+            else:
+                mode = st.radio("النوع:",
+                                 ["🔬 فنية", "💰 اقتصادية"],
+                                 horizontal=True, key="feas_mode_v1111")
+                # ✅ صوت تبديل النمط
+                if "اقتصادية" in mode:
+                    _voice("feas_mode_econ", "دراسة الجدوى الاقتصادية")
+                else:
+                    _voice("feas_mode_tech", "دراسة الجدوى الفنية")
+
+                f1, f2 = st.columns(2)
+                fp = 350.0
+                pp = 2.5
+                with f1:
+                    # ملاحظة #9: هذه القائمة تعرض مفاتيح BARN_DESIGN_STANDARDS
+                    # الكاملة (بما فيها مثل "دواجن_لاحم"). للتبسيط في دراسة الجدوى
+                    # نقبل هذا كمستوى أول. يمكن لاحقًا تصفيتها إلى الحيوان فقط.
+                    feas_k = st.selectbox(
+                        "الحيوان:",
+                        list(barn_stds.keys()),
+                        format_func=lambda k: barn_stds[k].get("name_ar", k),
+                        key="feas_animal_v1111",
+                    )
+                    feas_c = st.number_input("العدد:", 1, 100000, 1000, 50,
+                                              key="feas_count_v1111")
+                with f2:
+                    if "اقتصادية" in mode:
+                        fp = st.number_input("💵 سعر العلف ($/طن):",
+                                              50.0, 5000.0, 350.0, 10.0,
+                                              key="feas_fp_v1111")
+                        pp = st.number_input("💵 سعر المنتج ($/كجم):",
+                                              0.1, 10000.0, 2.5, 0.1,
+                                              key="feas_pp_v1111")
+
+                dims = _call_if_exists("calculate_barn_dimensions", feas_k, feas_c)
+                if dims:
+                    fc1, fc2, fc3, fc4 = st.columns(4)
+                    fc1.metric("📏 المساحة", f"{dims.get('total_area_m2', 0)} م²")
+                    fc2.metric("📦 الحجم", f"{dims.get('volume_m3', 0)} م³")
+                    fc3.metric("💧 ماء/يوم",
+                                f"{float(dims.get('water_per_day_L', 0) or 0):,.0f} لتر")
+                    fc4.metric("💰 تكلفة الحظيرة",
+                                f"${float(dims.get('cost_total_usd', 0) or 0):,.0f}")
+
+                    if "اقتصادية" in mode:
+                        est_feed_tons = float(feas_c) * 0.08 * 30.0 / 1000.0
+                        est_prod_kg = float(feas_c) * 1.8
+                        est_feed_cost = est_feed_tons * float(fp)
+                        est_rev = est_prod_kg * float(pp)
+                        e1, e2, e3 = st.columns(3)
+                        e1.metric("🌾 علف تقديري/دورة", f"{est_feed_tons:.1f} طن")
+                        e2.metric("💵 تكلفة علف تقديرية", f"${est_feed_cost:,.0f}")
+                        e3.metric("📈 إيراد تقديري", f"${est_rev:,.0f}")
+
+                        # ✅ صوت النتيجة الاقتصادية
+                        _voice("feas_econ_done",
+                               f"إيراد تقديري {est_rev:.0f} دولار، "
+                               f"تكلفة علف {est_feed_cost:.0f} دولار")
+                        _audit("FEAS_ECON",
+                               f"{feas_k} — {feas_c} — إيراد={est_rev:.0f}")
+                    else:
+                        _voice("feas_tech_done",
+                               f"المساحة {dims.get('total_area_m2', 0):.0f} متر مربع")
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ 🐔 المزارع ═══
+if "🐔 المزارع" in tab_map:
+    with tab_map["🐔 المزارع"]:
+        try:
+            st.markdown('<div class="section-title">🐔 إدارة المزارع</div>',
+                        unsafe_allow_html=True)
+
+            # ✅ إصلاح #1: صوت شرح التبويب
+            _tab_voice_intro(
+                "farms",
+                "إدارة المزارع: أنشئ مزرعة جديدة ثم سجّل قراءات يومية "
+                "لمتابعة نسبة الحيوية ومتوسط الوزن."
+            )
+
+            farms = st.session_state.setdefault("broiler_farms", {})
+            with st.form("new_farm_v1111", clear_on_submit=True):
+                c1, c2 = st.columns(2)
+                with c1:
+                    nf_name = st.text_input("اسم المزرعة *", key="nf_n_v1111")
+                    nf_strain = st.selectbox("السلالة",
+                                              ["Ross 308", "Cobb 500"],
+                                              key="nf_s_v1111")
+                with c2:
+                    nf_birds = st.number_input("الطيور:", 100, 100000, 1000, 50,
+                                                key="nf_b_v1111")
+                    nf_date = st.date_input("التاريخ", key="nf_d_v1111")
+                if (st.form_submit_button("💾 حفظ", type="primary",
+                                          use_container_width=True)
+                        and nf_name.strip()):
+                    clean_name = nf_name.strip()
+                    if clean_name not in farms:
+                        farms[clean_name] = {
+                            "strain": nf_strain,
+                            "start_birds": int(nf_birds),
+                            "start_date": str(nf_date),
+                            "records": [],
+                        }
+                        # ✅ إصلاح #8: صوت + audit
+                        _voice("farm_saved",
+                               f"تم حفظ مزرعة {clean_name} بسلالة {nf_strain} "
+                               f"و {nf_birds} طائر")
+                        _audit("FARM_SAVED",
+                               f"{clean_name} — {nf_strain} — {nf_birds} طائر")
+                        st.success(f"✅ {clean_name}")
+                        st.rerun()
+                    else:
+                        st.warning("⚠️ موجودة")
+                        _voice("farm_exists", "المزرعة موجودة مسبقًا")
+
+            if farms:
+                sel = st.selectbox("اختر مزرعة:", list(farms.keys()),
+                                    key="farm_sel_v1111")
+                farm = farms[sel]
+                safe_sel_key = abs(hash(sel)) % 1000000
+                st.markdown(f"### 📝 {html.escape(str(farm.get('strain', '')))} — قراءة يومية")
+                with st.form(f"rec_{safe_sel_key}_v1111"):
+                    rc = st.columns(3)
+                    with rc[0]:
+                        age = st.number_input("العمر", 1, 60, 1,
+                                               key=f"r_age_{safe_sel_key}")
+                    with rc[1]:
+                        alive = st.number_input(
+                            "حي", 0,
+                            int(farm.get("start_birds", 1000)),
+                            value=int(farm.get("start_birds", 1000)),
+                            key=f"r_alive_{safe_sel_key}",
+                        )
+                    with rc[2]:
+                        wt = st.number_input("وزن (كجم)", 0.01, 5.0, 0.045, 0.005,
+                                              key=f"r_wt_{safe_sel_key}")
+                    if st.form_submit_button("➕ تسجيل", type="primary",
+                                              use_container_width=True):
+                        farm.setdefault("records", []).append({
+                            "date": str(datetime.now().date()),
+                            "age": int(age),
+                            "alive": int(alive),
+                            "wt": float(wt),
+                        })
+                        # ✅ إصلاح #8: صوت + audit
+                        _voice("farm_record_saved",
+                               f"تم تسجيل قراءة اليوم {age}: "
+                               f"{alive} حي، الوزن {wt:.3f} كجم")
+                        _audit("FARM_RECORD", f"{sel} — age={age} — alive={alive}")
+                        st.success("✅")
+                        st.rerun()
+
+                if farm.get("records"):
+                    latest = farm["records"][-1]
+                    start_b = max(1, int(farm.get("start_birds", 1)))
+                    liv = float(latest.get("alive", 0)) / start_b * 100.0
+                    m = st.columns(3)
+                    m[0].metric("🐦 حيوية", f"{liv:.1f}%")
+                    m[1].metric("⚖️ الوزن", f"{float(latest.get('wt', 0.0)):.3f} كجم")
+                    m[2].metric("📅 العمر", f"{latest.get('age', 0)} يوم")
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ تبويبات المالك ═══
+if role == "owner":
+    if "🏭 المستودعات" in tab_map:
+        with tab_map["🏭 المستودعات"]:
+            try:
+                st.markdown('<div class="section-title">🏭 المستودعات</div>',
+                            unsafe_allow_html=True)
+                _tab_voice_intro(
+                    "warehouse",
+                    "المستودعات: عرض وتحديث كميات المواد الخام في المخزون "
+                    "مع تحديد الحد الأدنى للتنبيه."
+                )
+                inv = st.session_state.setdefault("inventory", {})
+                q = [float(v.get("quantity", 0.0) or 0.0)
+                     for v in inv.values() if isinstance(v, dict)]
+                c1, c2, c3, c4 = st.columns(4)
+                c1.metric("📦 المواد", len(inv))
+                c2.metric("🟢 آمنة", sum(1 for x in q if x >= 5.0))
+                c3.metric("🟡 منخفضة", sum(1 for x in q if 0.0 < x < 5.0))
+                c4.metric("🔴 نافذة", sum(1 for x in q if x <= 0.0))
+
+                inv_df = pd.DataFrame([
+                    {"المادة": name,
+                     "الكمية (طن)": float(inv[name].get("quantity", 0.0) or 0.0),
+                     "الحد الأدنى": float(inv[name].get("min_threshold", 0.0) or 0.0)}
+                    for name in inv.keys()
+                    if isinstance(inv[name], dict)
+                ])
+                edited = st.data_editor(
+                    inv_df, use_container_width=True, hide_index=True,
+                    column_config={
+                        "المادة": st.column_config.TextColumn(disabled=True),
+                        "الكمية (طن)": st.column_config.NumberColumn(
+                            min_value=0.0, step=1.0),
+                        "الحد الأدنى": st.column_config.NumberColumn(
+                            min_value=0.0, step=1.0),
+                    },
+                    key="inv_editor_v1111",
+                )
+                if st.button("💾 حفظ", type="primary",
+                             use_container_width=True, key="inv_save_v1111"):
+                    updated = 0
+                    for _, r in edited.iterrows():
+                        name = r["المادة"]
+                        if name in inv:
+                            inv[name]["quantity"] = float(r["الكمية (طن)"] or 0.0)
+                            inv[name]["min_threshold"] = float(r["الحد الأدنى"] or 0.0)
+                            updated += 1
+                    # ✅ إصلاح #8: صوت + audit
+                    _voice("warehouse_saved",
+                           f"تم حفظ {updated} مادة في المخزون")
+                    _audit("WAREHOUSE_SAVED", f"{updated} مادة")
+                    st.success("✅")
+                    st.rerun()
+            except Exception as e:
+                st.error(f"⚠️ {e}")
+
+    if "📋 طلبات PDF" in tab_map:
+        with tab_map["📋 طلبات PDF"]:
+            try:
+                _call_if_exists("render_pdf_requests_admin")
+            except Exception as e:
+                st.error(f"⚠️ {e}")
+                with st.expander("التفاصيل"):
+                    st.code(traceback.format_exc())
+
+    if "🧾 الفواتير" in tab_map:
+        with tab_map["🧾 الفواتير"]:
+            try:
+                st.markdown('<div class="section-title">🧾 الفواتير</div>',
+                            unsafe_allow_html=True)
+                _tab_voice_intro(
+                    "invoices",
+                    "نظام الفواتير: قيد الإنشاء. سيتم إضافة إصدار "
+                    "فواتير كاملة مع أرقام ضريبية قريبًا."
+                )
+                st.info("💡 نظام فواتير كامل — قيد الإنشاء في إصدار قادم")
+            except Exception as e:
+                st.error(f"⚠️ {e}")
+
+    if "🖨️ الديباجة" in tab_map:
+        with tab_map["🖨️ الديباجة"]:
+            try:
+                st.markdown('<div class="section-title">🖨️ الديباجة</div>',
+                            unsafe_allow_html=True)
+                _tab_voice_intro(
+                    "letterhead",
+                    "الديباجة الرسمية: معاينة رأس الورق الرسمي للمنصة "
+                    "مع اسم المشرف والتاريخ والدعاء."
+                )
+                st.markdown(
+                    f"""<div style="border:3px solid #1b5e20;
+                    padding:50px 30px; border-radius:15px;
+                    background:linear-gradient(135deg,#f1f8e9,#e8f5e9);
+                    direction:rtl; text-align:center;">
+                    <h1 style="color:#1b5e20;">{html.escape(str(_g("APP_NAME", "تاور نولجي")))}</h1>
+                    <h3 style="color:#1565C0;">{html.escape(str(_g("APP_TAGLINE", "")))}</h3>
+                    <h2 style="color:#c62828;">{html.escape(str(_g("SUPERVISOR", "")))}</h2>
+                    <p style="color:#0d47a1;">{html.escape(str(_g("SUPERVISOR_TITLE", "")))}</p>
+                    <p>📅 {datetime.now():%Y-%m-%d}</p>
+                    <p style="color:#c62828;">🤲 {html.escape(str(_g("DUA_SHORT", "")))} 🤲</p>
+                </div>""",
+                    unsafe_allow_html=True,
+                )
+            except Exception as e:
+                st.error(f"⚠️ {e}")
+
+    if "📈 التحليلات" in tab_map:
+        with tab_map["📈 التحليلات"]:
+            try:
+                st.markdown('<div class="section-title">📈 التحليلات</div>',
+                            unsafe_allow_html=True)
+                _tab_voice_intro(
+                    "analytics",
+                    "التحليلات: لوحة إحصائية لعدد الخلطات والمزارع "
+                    "والمواد في المخزون."
+                )
+                history = st.session_state.get("formulation_history", [])
+                m1, m2, m3 = st.columns(3)
+                m1.metric("🧬 خلطات", len(history))
+                m2.metric("🐔 مزارع", len(st.session_state.get("broiler_farms", {})))
+                m3.metric("📦 مواد", len(st.session_state.get("inventory", {})))
+                if history:
+                    st.dataframe(pd.DataFrame(history),
+                                 use_container_width=True, hide_index=True)
+            except Exception as e:
+                st.error(f"⚠️ {e}")
+                # ═══ 💬 غرفة التواصل ═══
+if "💬 غرفة التواصل" in tab_map:
+    with tab_map["💬 غرفة التواصل"]:
+        try:
+            st.markdown('<div class="section-title">💬 غرفة التواصل</div>',
+                        unsafe_allow_html=True)
+            st.caption("🔒 نقاش علمي — مشاركة العلفة والنتائج")
+
+            # ✅ إصلاح #1: صوت شرح التبويب
+            _tab_voice_intro(
+                "chat",
+                "غرفة التواصل: نقاش علمي واقتصادي بين المستخدمين، "
+                "مع إمكانية إرفاق التركيبة الحالية للرسالة."
+            )
+
+            rooms = dict(_call_if_exists("_load_chat_rooms", default={}) or {})
+            for dr in ["🌾 النقاش العام", "🧬 نقاش علمي", "💰 نقاش اقتصادي"]:
+                if dr not in rooms:
+                    rooms[dr] = []
+            _call_if_exists("_save_chat_rooms", rooms)
+
+            c1, c2, c3 = st.columns([0.5, 0.25, 0.25])
+            with c1:
+                current_room = st.selectbox("🏠 الغرفة:", list(rooms.keys()),
+                                             key="comm_room_v1111")
+            with c2:
+                if role in ("owner", "specialist"):
+                    if st.button("➕ غرفة جديدة", use_container_width=True,
+                                 key="comm_new_v1111"):
+                        st.session_state["show_new_room"] = True
+            with c3:
+                if role == "owner" and st.button("🗑️ حذف",
+                                                   use_container_width=True,
+                                                   key="comm_del_v1111"):
+                    # ✅ إصلاح #4: تحذير واضح عند محاولة حذف آخر غرفة
+                    if len(rooms) <= 1:
+                        st.warning("⚠️ لا يمكن حذف آخر غرفة")
+                        _voice("chat_delete_last", "لا يمكن حذف آخر غرفة في المنتدى")
+                    elif current_room in rooms:
+                        del rooms[current_room]
+                        _call_if_exists("_save_chat_rooms", rooms)
+                        _voice("chat_room_deleted",
+                               f"تم حذف الغرفة {current_room}")
+                        _audit("CHAT_ROOM_DELETED", current_room)
+                        st.rerun()
+
+            if st.session_state.get("show_new_room"):
+                nr = st.text_input("اسم الغرفة:", key="comm_nr_v1111")
+                if st.button("إنشاء", key="comm_nr_btn_v1111") and nr.strip():
+                    clean_nr = nr.strip()[:40]
+                    if _call_if_exists("create_chat_room", clean_nr, default=False):
+                        st.session_state["show_new_room"] = False
+                        # ✅ إصلاح #5: صوت + audit
+                        _voice("chat_room_created",
+                               f"تم إنشاء الغرفة {clean_nr}")
+                        _audit("CHAT_ROOM_CREATED", clean_nr)
+                        st.rerun()
+                    else:
+                        st.warning("⚠️ اسم الغرفة مكرر أو غير صالح")
+                        _voice("chat_room_duplicate", "اسم الغرفة مكرر أو غير صالح")
+
+            username = _call_if_exists(
+                "_safe_username",
+                default=st.session_state.get("chat_username", "مستخدم"),
+            )
+            msgs = (rooms.get(current_room) or [])[-80:]
+            st.caption(f"👤 {username} | 🏠 {current_room} | عدد: {len(msgs)}")
+
+            # ✅ إصلاح #11: صوت عند وصول رسالة جديدة
+            if msgs:
+                last_msg = msgs[-1]
+                last_msg_id = f"{last_msg.get('user','')}|{last_msg.get('ts','')}|{last_msg.get('msg','')[:30]}"
+                seen_key = f"_chat_seen_{current_room}"
+                if st.session_state.get(seen_key) != last_msg_id:
+                    prev_id = st.session_state.get(seen_key)
+                    st.session_state[seen_key] = last_msg_id
+                    if prev_id is not None and last_msg.get("user") != username:
+                        _voice("chat_new_message",
+                               f"رسالة جديدة من {last_msg.get('user','مجهول')}")
+
+            chat_html = (
+                '<div style="background:#fafafa; padding:15px; border-radius:14px; '
+                'height:450px; overflow-y:auto; border:1px solid #e0e0e0; direction:rtl;">'
+            )
+            if not msgs:
+                chat_html += '<p style="text-align:center;color:#999;">لا رسائل — كن أول من يكتب 👋</p>'
+            for m in msgs:
+                is_mine = m.get("user") == username
+                role_icon = {"owner": "👑", "specialist": "🔬", "guest": "👥"}.get(
+                    m.get("role", "guest"), ""
+                )
+                bg = "#dcedc8" if is_mine else "#e3f2fd"
+                nc = "#1b5e20" if is_mine else "#1565c0"
+                safe_user = html.escape(str(m.get("user", "")))
+                safe_ts = html.escape(str(m.get("ts", "")))
+                safe_msg = html.escape(str(m.get("msg", ""))).replace("\n", "<br>")
+                chat_html += (
+                    f'<div style="background:{bg}; padding:8px 14px; border-radius:10px; '
+                    f'margin-bottom:6px; border-right:3px solid {nc};">'
+                    f'<b style="color:{nc};">{role_icon} {safe_user}</b> '
+                    f'<small style="color:#888;">{safe_ts}</small><br>'
+                    f'<span style="white-space:pre-wrap;">{safe_msg}</span></div>'
+                )
+            chat_html += "</div>"
+            st.markdown(chat_html, unsafe_allow_html=True)
+
+            # ✅ إصلاح #2: مفتاح ثابت عبر الجلسات بدل hash() غير الحتمي
+            try:
+                _room_hash_src = f"{current_room}|{username}".encode("utf-8")
+                safe_room_key = int(hashlib.md5(_room_hash_src).hexdigest()[:8], 16) % 1000000
+            except Exception:
+                safe_room_key = abs(sum(ord(c) for c in str(current_room))) % 1000000
+
+            with st.form(f"comm_form_{safe_room_key}_v1111", clear_on_submit=True):
+                msg_text = st.text_area("✍️ رسالتك:", height=80,
+                                         key=f"comm_msg_{safe_room_key}_v1111")
+                cc1, cc2 = st.columns([0.75, 0.25])
+                with cc1:
+                    share_formula = st.checkbox("📎 إرفاق التركيبة", value=False,
+                                                 key="comm_attach_v1111")
+                with cc2:
+                    send = st.form_submit_button("📤 إرسال", type="primary",
+                                                  use_container_width=True)
+                if send:
+                    # ✅ إصلاح #3: تحقق قبل الإرسال
+                    if not msg_text.strip() and not share_formula:
+                        st.warning("⚠️ اكتب رسالة أو فعّل إرفاق التركيبة")
+                        _voice("chat_empty_send",
+                               "الرجاء كتابة رسالة أو تفعيل إرفاق التركيبة")
+                    else:
+                        rate_ok = _call_if_exists(
+                            "check_rate_limit", "comm",
+                            max_calls=30, window=60, default=True,
+                        )
+                        if not rate_ok:
+                            st.warning("⏳ تهدئة — أرسل ببطء أكثر")
+                            _voice("chat_rate_limited",
+                                   "الرجاء الانتظار قبل إرسال رسائل أخرى")
+                        else:
+                            final_msg = msg_text.strip()
+                            if share_formula:
+                                active = st.session_state.get("active_formula") or {}
+                                if active:
+                                    fs = " | ".join(
+                                        f"{k}: {float(v):.1f}%"
+                                        for k, v in active.items()
+                                    )
+                                    final_msg = (
+                                        f"{final_msg}\n\n📋 التركيبة:\n{fs}"
+                                    ).strip()
+
+                            if final_msg and _call_if_exists(
+                                "add_chat_message", current_room,
+                                username, final_msg, default=False,
+                            ):
+                                _voice("chat_sent",
+                                       "تم إرسال رسالتك")
+                                _audit("CHAT_SENT",
+                                       f"{current_room} | {len(final_msg)} حرف")
+                                st.rerun()
+                            else:
+                                st.error("⚠️ فشل الإرسال")
+                                _voice("chat_send_fail", "فشل إرسال الرسالة")
+
+            if st.button("🔄 تحديث", key="comm_refresh_v1111"):
+                _voice("chat_refresh", "تحديث الرسائل")
+                st.rerun()
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ 🎬 الاستديو ═══
+if "🎬 الاستديو" in tab_map:
+    with tab_map["🎬 الاستديو"]:
+        try:
+            st.markdown('<div class="section-title">🎬 الاستديو</div>',
+                        unsafe_allow_html=True)
+
+            # ✅ إصلاح #1: صوت شرح التبويب
+            _tab_voice_intro(
+                "studio",
+                "الاستديو: مكتبة فيديوهات وشرائح وملاحظات علمية "
+                "يمكن لجميع المستخدمين إضافة محتوى إليها."
+            )
+
+            studio = dict(_call_if_exists("_load_studio", default={}) or {})
+            studio.setdefault("videos", [])
+            studio.setdefault("slides", [])
+            studio.setdefault("notes", [])
+
+            sub_s1, sub_s2, sub_s3 = st.tabs(
+                ["📹 فيديوهات", "📊 شرائح", "📝 ملاحظات"]
+            )
+
+            with sub_s1:
+                with st.form("sv_v1111", clear_on_submit=True):
+                    vt = st.text_input("العنوان:", key="vid_t_v1111")
+                    vu = st.text_input("رابط:", key="vid_u_v1111")
+                    vd = st.text_area("الوصف:", key="vid_d_v1111")
+                    if (st.form_submit_button("➕ إضافة", type="primary")
+                            and vt.strip() and vu.strip()):
+                        if not _is_safe_url(vu.strip()):
+                            st.error("⚠️ يرجى إدخال رابط يبدأ بـ http:// أو https://")
+                            _voice("studio_video_bad_url", "الرابط غير آمن")
+                        else:
+                            sanitize = lambda x, n: _call_if_exists(
+                                "_sanitize_message", x, n, default=x
+                            )
+                            studio["videos"].append({
+                                "title": sanitize(vt.strip(), 100),
+                                "url": vu.strip()[:500],
+                                "desc": sanitize(vd.strip(), 500),
+                                "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                            })
+                            _call_if_exists("_save_studio", studio)
+                            # ✅ إصلاح #6: صوت + audit
+                            _voice("studio_video_added",
+                                   f"تم إضافة فيديو {sanitize(vt.strip(), 50)}")
+                            _audit("STUDIO_VIDEO_ADDED", vt.strip()[:80])
+                            st.rerun()
+
+                for i, v in enumerate(list(studio["videos"])):
+                    with st.expander(f"🎬 {v.get('title', '')} — {v.get('ts', '')}"):
+                        if _is_safe_url(v.get("url", "")):
+                            st.markdown(f"🔗 [فتح]({v.get('url', '')})")
+                        else:
+                            st.caption(f"🔗 {v.get('url', '')}")
+                        if v.get("desc"):
+                            st.caption(v["desc"])
+                        if st.button("🗑️", key=f"del_vid_{i}_v1111"):
+                            studio["videos"].pop(i)
+                            _call_if_exists("_save_studio", studio)
+                            _voice("studio_video_deleted",
+                                   "تم حذف الفيديو")
+                            _audit("STUDIO_VIDEO_DELETED",
+                                   v.get("title", "")[:80])
+                            st.rerun()
+
+            with sub_s2:
+                with st.form("ss_v1111", clear_on_submit=True):
+                    s_title = st.text_input("العنوان:", key="sl_t_v1111")
+                    s_url = st.text_input("رابط الصورة:", key="sl_u_v1111")
+                    if (st.form_submit_button("➕ إضافة", type="primary")
+                            and s_title.strip() and s_url.strip()):
+                        if not _is_safe_url(s_url.strip()):
+                            st.error("⚠️ يرجى إدخال رابط صورة يبدأ بـ http:// أو https://")
+                            _voice("studio_slide_bad_url", "الرابط غير آمن")
+                        else:
+                            sanitize = lambda x, n: _call_if_exists(
+                                "_sanitize_message", x, n, default=x
+                            )
+                            studio["slides"].append({
+                                "title": sanitize(s_title.strip(), 100),
+                                "url": s_url.strip()[:500],
+                                "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                            })
+                            _call_if_exists("_save_studio", studio)
+                            _voice("studio_slide_added",
+                                   f"تم إضافة شريحة {sanitize(s_title.strip(), 50)}")
+                            _audit("STUDIO_SLIDE_ADDED", s_title.strip()[:80])
+                            st.rerun()
+
+                for i, s in enumerate(list(studio["slides"])):
+                    st.markdown(f"**{s.get('title', '')}**")
+                    if _is_safe_url(s.get("url", "")):
+                        try:
+                            st.image(s.get("url", ""), use_container_width=True)
+                        except Exception:
+                            st.caption(f"🔗 {s.get('url', '')}")
+                    else:
+                        st.caption(f"🔗 {s.get('url', '')}")
+                    if st.button("🗑️", key=f"del_sl_{i}_v1111"):
+                        studio["slides"].pop(i)
+                        _call_if_exists("_save_studio", studio)
+                        _voice("studio_slide_deleted", "تم حذف الشريحة")
+                        _audit("STUDIO_SLIDE_DELETED", s.get("title", "")[:80])
+                        st.rerun()
+
+            with sub_s3:
+                with st.form("sn_v1111", clear_on_submit=True):
+                    nt = st.text_area("ملاحظة:", key="note_t_v1111")
+                    if (st.form_submit_button("➕ حفظ", type="primary")
+                            and nt.strip()):
+                        sanitize = lambda x, n: _call_if_exists(
+                            "_sanitize_message", x, n, default=x
+                        )
+                        author = _call_if_exists(
+                            "_safe_username",
+                            default=st.session_state.get("chat_username", "مستخدم"),
+                        )
+                        studio["notes"].append({
+                            "text": sanitize(nt.strip(), 1000),
+                            "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                            "author": author,
+                        })
+                        _call_if_exists("_save_studio", studio)
+                        _voice("studio_note_added", "تم حفظ الملاحظة")
+                        _audit("STUDIO_NOTE_ADDED",
+                               f"{author} | {len(nt.strip())} حرف")
+                        st.rerun()
+
+                total_notes = len(studio["notes"])
+                for i, n in enumerate(reversed(list(studio["notes"]))):
+                    ri = total_notes - 1 - i
+                    st.markdown(
+                        f'<div class="formula-item">'
+                        f'<b>{html.escape(str(n.get("author", "")))}</b> — '
+                        f'<small>{html.escape(str(n.get("ts", "")))}</small><br>'
+                        f'{html.escape(str(n.get("text", ""))).replace(chr(10), "<br>")}'
+                        f'</div>',
+                        unsafe_allow_html=True,
+                    )
+                    if st.button("🗑️", key=f"del_note_{ri}_v1111"):
+                        if 0 <= ri < len(studio["notes"]):
+                            studio["notes"].pop(ri)
+                            _call_if_exists("_save_studio", studio)
+                            _voice("studio_note_deleted", "تم حذف الملاحظة")
+                            _audit("STUDIO_NOTE_DELETED", f"idx={ri}")
+                            st.rerun()
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ 📚 المراجع ═══
+if "📚 المراجع" in tab_map:
+    with tab_map["📚 المراجع"]:
+        try:
+            st.markdown('<div class="section-title">📚 المراجع</div>',
+                        unsafe_allow_html=True)
+
+            # ✅ إصلاح #1: صوت شرح التبويب
+            _tab_voice_intro(
+                "references",
+                "المراجع العلمية: يعرض المرجع الأساسي والجدول والمعادلات "
+                "لكل حالة إنتاج وفق NRC و INRA و FAO."
+            )
+
+            st.markdown("### 🎯 مراجع حسب الحالة")
+            ref_animal = st.selectbox(
+                "اختر الحيوان:",
+                ["أبقار", "أغنام", "ماعز", "إبل", "خيول",
+                 "دواجن", "سمان", "أسماك", "أرانب"],
+                key="ref_animal_v1111",
+            )
+            ref_prod_map = {
+                "أبقار": ["حليب_عالي", "حليب_متوسط", "حليب_منخفض",
+                          "تسمين_مكثف", "تسمين_عادي", "حمل_أخير", "صيانة"],
+                "أغنام": ["تسمين_مكثف", "تسمين_عادي", "حملان_تيد",
+                          "مرضعات", "حامل_أخير", "حامل_متوسط", "صيانة"],
+                "ماعز": ["تسمين_جديان", "تيوس", "حلابة_عالي",
+                         "حلابة_متوسط", "حامل_أخير", "صيانة"],
+                "إبل": ["نمو", "تسمين", "حليب", "سباق", "صيانة"],
+                "خيول": ["رياضة_مكثف", "رياضة_عادي", "نمو_أمهار",
+                         "مرضعات", "صيانة", "مربط"],
+                "دواجن": ["لاحم", "بياض"],
+                "سمان": ["تسمين", "بياض"],
+                "أسماك": ["بادئ زريعة", "نمو", "تسمين"],
+                "أرانب": ["تسمين", "حليب", "صيانة"],
+            }
+            ref_prod = st.selectbox(
+                "نوع الإنتاج:", ref_prod_map.get(ref_animal, ["عام"]),
+                key="ref_prod_v1111",
+            )
+
+            refs = _call_if_exists("get_references",
+                                    ref_animal, ref_prod, default={}) or {}
+            eqs = _call_if_exists("get_reference_equations",
+                                   ref_animal, ref_prod, default={}) or {}
+
+            # ✅ صوت عند اختيار مرجع جديد
+            _voice("reference_shown",
+                   f"المرجع لـ {ref_animal} — {ref_prod} هو: "
+                   f"{refs.get('primary', 'غير محدد')[:60]}")
+
+            st.markdown(
+                f"""<div class="physio-card">
+                <h4>📖 المرجع الأساسي</h4>
+                <p style="color:#1a237e; font-size:1.15rem; font-weight:700; margin:0;">
+                    {html.escape(str(refs.get('primary', '—')))}
+                </p>
+                <p style="color:#555; margin:8px 0 0 0;">
+                    📑 <b>الجدول:</b> {html.escape(str(refs.get('table', '—')))}
+                </p>
+            </div>""",
+                unsafe_allow_html=True,
+            )
+
+            if eqs:
+                st.markdown("### 📐 المعادلات المرجعية")
+                eq_data = [
+                    {"المؤشر": k, "المعادلة": v}
+                    for k, v in eqs.items()
+                    if k not in ("source", "example")
+                ]
+                if eq_data:
+                    # ✅ إصلاح #8: dataframe بدل table (قابل للفرز والبحث)
+                    st.dataframe(
+                        pd.DataFrame(eq_data),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                if eqs.get("source"):
+                    st.caption(f"📖 المصدر: {eqs['source']}")
+                if eqs.get("example"):
+                    st.info(f"💡 **مثال:** {eqs['example']}")
+
+            if refs.get("secondary"):
+                st.markdown("### 📚 مراجع داعمة")
+                for s in refs["secondary"]:
+                    st.markdown(f"- {s}")
+
+            gen_refs = _g("GENERAL_REFERENCES", []) or []
+            if gen_refs:
+                st.markdown("---")
+                st.markdown("### 📖 المراجع العامة")
+                for i, ref in enumerate(gen_refs, 1):
+                    st.markdown(f"{i}. {ref}")
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══ 📖 الدليل ═══
+if "📖 الدليل" in tab_map:
+    with tab_map["📖 الدليل"]:
+        try:
+            st.markdown('<div class="section-title">📖 دليل المستخدم</div>',
+                        unsafe_allow_html=True)
+
+            # ✅ إصلاح #1: صوت شرح التبويب
+            _tab_voice_intro(
+                "guide",
+                "دليل المستخدم: نظرة عامة على ميزات المنصة "
+                "وطرق التواصل مع المشرف."
+            )
+
+            app_n = _g("APP_NAME", "تاور نولجي")
+            app_v = _g("APP_VERSION", "11.11.1")
+            oils_cnt = len(_call_if_exists("get_oil_ingredients", default={}) or {})
+            wa_num = _g("WHATSAPP_NUMBER", "")
+            own_mail = _g("OWNER_EMAIL", "")
+            dua_f = _g("DUA_FULL", "")
+
+            st.markdown(f"""
+### 🎯 الغرض
+**{app_n} v{app_v}** — منصة ذكية لتركيب الأعلاف.
+
+### ✨ الميزات الرئيسية
+- 🐄 9 قطاعات × متغيرات متعددة
+- 🌰 {oils_cnt} زيتاً + معايير
+- 🧬 DP/CP
+- ✅ ضمان جودة ≥ 70%
+- 🎯 محرك NLP (SLSQP)
+- 📏 شريط قياس بصور حيوانات مع أسهم
+- 🧪 مختبر بالمكتبة الكاملة
+- 💬 غرفة تواصل
+- 🎬 استديو
+- 📷 OCR
+- 🏗️ حظائر 3D + **إسطبلات خيول كاملة**
+- 📊 جدوى
+- 🍼 بدائل حليب
+- 📄 PDF بختم رسمي + مراجع NRC + **نظام موافقة**
+- 📱 مشاركة واتساب + بريد + **استشارة مباشرة**
+
+### 🔐 بوابات الدخول
+- 👑 **المالك:** كود آمن + تحميل PDF مباشر + إدارة طلبات
+- 🔬 **المختص:** دخول مباشر (PDF بموافقة المالك)
+- 👥 **الزائر:** مجاني بحاسبة + مختبر + PDF (بموافقة)
+
+### 📞 التواصل
+📧 {own_mail}
+📱 {wa_num}
+
+---
+{dua_f}
+""")
+        except Exception as e:
+            st.error(f"⚠️ {e}")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# التذييل
+# ═══════════════════════════════════════════════════════════════════════
+_app_ver = _g("APP_VERSION", "11.11.1")
+_year_now = datetime.now().year
+
+st.markdown(
+    f'<div class="mini-signature">'
+    f'🌾 {html.escape(str(_g("APP_NAME", "تاور نولجي")))} '
+    f'v{html.escape(str(_app_ver))} | '
+    f'{html.escape(str(_g("SUPERVISOR", "")))} '
+    f'© {_year_now}</div>',
+    unsafe_allow_html=True,
+)
+
+if _g("DUA_SHORT", ""):
+    st.markdown(
+        f'<div class="dua-fixed-banner">'
+        f'🤲 {html.escape(str(_g("DUA_SHORT", "")))} 🤲'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+st.markdown("</div>", unsafe_allow_html=True)
